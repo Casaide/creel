@@ -93,14 +93,20 @@ def core_state_hash() -> int:
         for(col) v: h = mix(h, v)
     for(hook_building_cols) col:
         for(col) v: h = mix(h, v)
-    let ucols = unit_columns()
     h = mix(h, u_x.length)
-    for(UNIT_CORE_COLUMNS) n:
-        for(ucols[find(UNIT_COLUMN_NAMES): _ == n]) v: h = mix(h, v)
-    let bcols = building_columns()
+    for(core_unit_columns()) col:
+        for(col) v: h = mix(h, v)
     h = mix(h, b_id.length)
-    for(BUILDING_CORE_COLUMNS) n:
-        for(bcols[find(BUILDING_COLUMN_NAMES): _ == n]) v: h = mix(h, v)
+    for(core_building_columns()) col:
+        for(col) v: h = mix(h, v)
+    for(unit_columns_added) a:  // (an addon's own columns, unless it hashes the whole state itself)
+        let f = a.cols
+        for(f()) col:
+            for(col) v: h = mix(h, v)
+    for(building_columns_added) a:
+        let f = a.cols
+        for(f()) col:
+            for(col) v: h = mix(h, v)
     h = bodies_hash(h)
     return control_hash(h)
 
@@ -170,12 +176,10 @@ def sim_schedule():
 var trace_tick = -1
 
 def unit_line(i:int) -> string:
-    var s = ""
-    for(unit_columns()) col, k:
-        if k < UNIT_HASHED:
-            if k: s += " "
-            s += string(col[i])
-    return s
+    if unit_lines.length:
+        let f = unit_lines[0].run
+        return f(i)
+    return concat_string(map(core_unit_columns()) col: string(col[i]), " ")
 
 // Every unit's fields at the start of the tick's moves, after them and after separation (export.gd's trace:<tick>).
 def trace(what:string):

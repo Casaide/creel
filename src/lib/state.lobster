@@ -107,48 +107,69 @@ var u_vx = []::int  // its velocity: milli-tiles a tick (#346)
 var u_vy = []::int
 var u_hp = []::int
 var u_foe = []::int
-var u_cooldown = []::int
 var u_stance = []::int   // Combat NONE / ORDERED / AUTO / ATTACK_MOVE / RETURN
 var u_posture = []::int  // Combat AGGRESSIVE / DEFENSIVE / STAND / PASSIVE
-var u_gx = []::int
-var u_gy = []::int
 var u_amx = []::int
 var u_amy = []::int
 var u_amc = []::int
 var u_task = []::int        // Economy NONE / GATHER / RETURN / BUILD
-var u_target = []::int      // resource cell (GATHER) or building id (RETURN, BUILD)
 var u_home = []::int        // resource cell to go back to after a drop-off, or -1
 var u_gspot = []::int       // its standing spot round `home`, or -1
-var u_carry_kind = []::int  // resource index + 1, or 0
-var u_carry = []::int
 var u_work = []::int   // ticks into the current gather (or build, or wait)
 var u_reach = []::int  // 0: arrive at (tx, ty); 1: next to the rect below; 2: (tx, ty), its place beside the rect
 var u_rx0 = []::int
 var u_ry0 = []::int
 var u_rx1 = []::int
 var u_ry1 = []::int
-var u_patient = []::int  // healers: the unit id being healed (or walked to), or 0
-var u_route = []::int    // trade carts: the home market's id (target: the far one), or 0
-var u_ready = []::int    // packing engines: ticks stood unpacking, or below 0 while packing up (World._pack)
 var u_perch = []::int    // walls you stand on (walls.gd), cells + 1: the walkway cell it stands on (0: the ground)
-var u_wgoal = []::int    // on a wall: the cell it walks to + 1; climbing: where it goes once up
-var u_wnext = []::int    // on a wall: the next cell on its way + 1
-var u_wexit = []::int    // on a wall: the way down it is leaving by (a building or siege tower id), or 0
-var u_wtime = []::int    // on a wall: ticks left climbing down, or 0
-var u_hull = []::int     // a turret: the way its hull last moved (tenths of a degree)
-var u_lx = []::int       // a turret: where the hull was when that was worked out
-var u_ly = []::int
 var u_mount = []::[int]   // per unit: its mounts' aim, target and cooldown, in threes (combat.lobster)
 var u_inside = []::[int]  // per unit: units riding inside it (a siege tower, lib/board): REC_SIZE ints each, by id
 var u_orders = []::[Cmd]  // per unit: shift-queued orders, oldest first (units.orders)
 
-// The columns in unit_fields order (the hash, the scenario file), then the rest.
-def unit_columns() -> [[int]]:
+// Core's unit columns. The RTS kit's movement still reads some that are the kit's by meaning (foe, task, stance, perch
+// ...): they move with it (#272's follow-up). An addon or game adds its own with unit_columns_add; unit_columns() is
+// core's, then theirs, in the order they were added.
+def core_unit_columns() -> [[int]]:
     return [ u_id, u_x, u_y, u_tx, u_ty, u_moving, u_arrive, u_wx, u_wy, u_group, u_stuck, u_prog, u_fkey, u_pace,
-             u_hp, u_foe, u_cooldown, u_stance, u_posture, u_gx, u_gy, u_amx, u_amy, u_amc,
-             u_task, u_target, u_home, u_gspot, u_carry_kind, u_carry, u_work, u_reach, u_rx0, u_ry0, u_rx1, u_ry1, u_patient,
-             u_route, u_ready, u_perch, u_wgoal, u_wnext, u_wexit, u_wtime, u_hull, u_lx, u_ly,
+             u_hp, u_foe, u_stance, u_posture, u_amx, u_amy, u_amc,
+             u_task, u_home, u_gspot, u_work, u_reach, u_rx0, u_ry0, u_rx1, u_ry1, u_perch,
              u_owner, u_kind, u_speed, u_radius, u_mclass, u_block, u_bx, u_by, u_vx, u_vy ]
+
+// Columns an addon or a game adds to every unit or building (#272): their names and a function giving the arrays (a
+// function, since loading a save puts new arrays in the globals). Kept in step with the units: removed, padded and
+// cleared with core's. Whoever adds them makes a new unit's values. Not state: registered as the program loads.
+def columns_fn() -> [[int]]
+class AddedColumns:
+    owner:string
+    names:[string]
+    cols:columns_fn
+var unit_columns_added = []::AddedColumns
+var building_columns_added = []::AddedColumns
+
+def unit_columns_add(owner:string, names:[string], cols:columns_fn):
+    assert names.length == cols().length
+    unit_columns_added.push(AddedColumns { owner, names, cols })
+
+def building_columns_add(owner:string, names:[string], cols:columns_fn):
+    assert names.length == cols().length
+    building_columns_added.push(AddedColumns { owner, names, cols })
+
+def added_columns(added:[AddedColumns]) -> [[int]]:
+    let out = []::[int]
+    for(added) a:
+        let f = a.cols
+        append_into(out, f())
+    return out
+
+def unit_columns() -> [[int]]: return append(core_unit_columns(), added_columns(unit_columns_added))
+
+// A unit's line for the trace (trace:<tick>): its core columns, space-separated, or the line an addon sets in its place.
+def unit_line_fn(i:int) -> string
+class UnitLine:
+    owner:string
+    run:unit_line_fn
+var unit_lines = []::UnitLine  // not state
+def unit_line_set(owner:string, run:unit_line_fn): unit_lines = [ UnitLine { owner, run } ]
 
 // What hooks keep (hooks/active.lobster's hook_declare): saved and hashed like the sim's own. A column per name; a unit's
 // by its id, so it stays with the unit through a garrison and needn't change when units come and go.
@@ -184,8 +205,6 @@ def hook_declare_player(name:string, players:int) -> int:
     hook_player_names.push(name)
     hook_player_cols.push(map(players): 0)
     return hook_player_names.length - 1
-
-let UNIT_HASHED = 47    // the columns hashed (unit_fields)
 
 // This tick's events (World.events), for the bots: hits, deaths, shots. Not state.
 let EV_HIT = 0     // a: by, b: to, c: damage
@@ -246,10 +265,6 @@ var b_sy = []::int
 var b_hp = []::int
 var b_progress = []::int
 var b_done = []::int
-var b_train = []::int
-var b_rally_x = []::int
-var b_rally_y = []::int
-var b_cooldown = []::int  // shooting buildings: ticks until the next volley
 var b_diag = []::int      // 0: the whole rect; 1 or 2: a diagonal gate, the cells on one diagonal of its square
 var b_queue = []::[int]   // unit type indexes, head first
 var b_inside = []::[int]  // units sheltering inside (garrison.gd): REC_SIZE ints each, by id
@@ -283,8 +298,10 @@ def hook_building_set(col:int, b:int, v:int):
     while hook_building_cols[col].length <= id: hook_building_cols[col].push(0)
     hook_building_cols[col][id] = v
 
-def building_columns() -> [[int]]:
-    return [ b_id, b_owner, b_kind, b_cx, b_cy, b_sx, b_sy, b_hp, b_progress, b_done, b_train, b_rally_x, b_rally_y, b_cooldown, b_diag ]
+// Core's building columns, then those an addon or game added (building_columns_add).
+def core_building_columns() -> [[int]]: return [ b_id, b_owner, b_kind, b_cx, b_cy, b_sx, b_sy, b_hp, b_progress, b_done, b_diag ]
+
+def building_columns() -> [[int]]: return append(core_building_columns(), added_columns(building_columns_added))
 
 // Shooting buildings and garrisons, per building type (buildings.json attack, garrison).
 var bt_attacks = []::int  // 1 if it has an attack
@@ -460,23 +477,6 @@ def remove_building(b:int):
     b_coming.remove(b)
     b_make.remove(b)
     b_site.remove(b)
-
-// A unit back in the arrays under an id it had before (out of a building), in its place by id
-// (Units.insert, with units.gd _put's defaults). Its slot.
-def insert_unit(uid:int, owner:int, k:int, x:int, y:int, speed:int, radius:int, hp:int) -> int:
-    let found, at = binary_search(u_id, uid)
-    assert not found
-    let v = [ uid, x, y, x, y, 0, 0, x, y, 0, 0, -1, -1, 0,
-              hp, 0, 0, 0, 0, x, y, 0, 0, -1,
-              0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-              0, 0, 0, 0, 0, 0, 0, 0, x, y,
-              owner, k, speed, radius, 0, 0, 0, 0, 0, 0 ]
-    unit_changes++
-    for(unit_columns()) col, n: col.insert(at, v[n])
-    u_orders.insert(at, [])
-    u_mount.insert(at, [])
-    u_inside.insert(at, [])
-    return at
 
 var t_hero = []::int         // per unit type: 1 for a hero
 var fog_seen = []::[[int]]   // per player: enemy buildings remembered as last seen (fog.lobster remember)

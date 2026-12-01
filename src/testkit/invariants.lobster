@@ -73,11 +73,15 @@ def inv_on_map() -> string:
     return ""
 
 // What a unit carries: never below nothing, and always of a resource.
+// (Units carry only with an addon's "carry" and "carry_kind" columns: the RTS kit's, #272.)
 def inv_carry() -> string:
     for(u_id) uid, i:
-        if u_carry[i] < 0: return "unit {uid} carries {u_carry[i]}"
-        if u_carry_kind[i] < 0 or u_carry_kind[i] > resource_names.length: return "unit {uid} carries resource {u_carry_kind[i] - 1}"
-        if u_carry[i] > 0 and u_carry_kind[i] == 0: return "unit {uid} carries {u_carry[i]} of nothing"
+        let carry, has = column_value("unit", "carry", i)
+        if not has: return ""
+        let kind, _ = column_value("unit", "carry_kind", i)
+        if carry < 0: return "unit {uid} carries {carry}"
+        if kind < 0 or kind > resource_names.length: return "unit {uid} carries resource {kind - 1}"
+        if carry > 0 and kind == 0: return "unit {uid} carries {carry} of nothing"
     return ""
 
 def inv_stock() -> string:

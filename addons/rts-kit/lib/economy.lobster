@@ -12,7 +12,7 @@ def ev_goods(kind:int, uid:int, b:int, r:int, n:int):
     if events_on: events.push(Event { kind, uid, b_id[b], r, b_cx[b] * TILE + b_sx[b] * TILE / 2, b_cy[b] * TILE + b_sy[b] * TILE / 2, n })
 
 def add_building(bid:int, owner:int, k:int, cx:int, cy:int, sx:int, sy:int, diag:int) -> int:
-    for(building_columns()) col, n:
+    for(kit_building_layout()) col, n:
         col.push([ bid, owner, k, cx, cy, sx, sy, 1, 0, 0, 0, -1, -1, 0, diag ][n])
     b_queue.push([]::int)
     b_inside.push([]::int)
@@ -95,15 +95,32 @@ def repair_cost(player:int, k:int, cells:[int]) -> [int]:
 
 // ---- units
 
+// A unit back in the arrays under an id it had before (out of a building), in its place by id
+// (Units.insert, with units.gd _put's defaults). Its slot.
+def insert_unit(uid:int, owner:int, k:int, x:int, y:int, speed:int, radius:int, hp:int) -> int:
+    let found, at = binary_search(u_id, uid)
+    assert not found
+    let v = [ uid, x, y, x, y, 0, 0, x, y, 0, 0, -1, -1, 0,
+              hp, 0, 0, 0, 0, x, y, 0, 0, -1,
+              0, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+              0, 0, 0, 0, 0, 0, 0, 0, x, y,
+              owner, k, speed, radius, 0, 0, 0, 0, 0, 0 ]
+    unit_changes++
+    for(kit_unit_layout()) col, n: col.insert(at, v[n])
+    u_orders.insert(at, [])
+    u_mount.insert(at, [])
+    u_inside.insert(at, [])
+    return at
+
 def add_unit(owner:int, k:int, x:int, y:int) -> int:
-    // units.gd _put's defaults, in unit_columns order
+    // units.gd _put's defaults, in kit_unit_layout order
     let v = [ next_id, x, y, x, y, 0, 0, x, y, 0, 0, -1, -1, 0,
               t_hp[k], 0, 0, 0, t_posture[k], x, y, 0, 0, -1,
               T_NONE, -1, -1, -1, 0, 0, 0, 0, 0, 0, 0, 0, 0,
               0, 0, 0, 0, 0, 0, 0, 0, x, y,
               owner, k, t_speed[k], t_radius[k], t_mclass[k], 0, 0, 0, 0, 0 ]
     unit_changes++
-    for(unit_columns()) col, n: col.push(v[n])
+    for(kit_unit_layout()) col, n: col.push(v[n])
     u_orders.push([])
     u_mount.push([])
     u_inside.push([])

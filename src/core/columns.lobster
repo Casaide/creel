@@ -6,17 +6,25 @@
 //
 // It's a view of the state, not where it lives: the columns stay plain arrays, saved and hashed as they are.
 
-// The engine's unit columns, in unit_columns() order, and who they're for.
+// Core's unit and building columns, in core_unit_columns() and core_building_columns() order. An addon's or game's own
+// (unit_columns_add) follow, by the names they were added with.
 let UNIT_COLUMN_NAMES = [ "id", "x", "y", "tx", "ty", "moving", "arrive", "wx", "wy", "group", "stuck", "prog", "fkey", "pace",
-    "hp", "foe", "cooldown", "stance", "posture", "gx", "gy", "amx", "amy", "amc",
-    "task", "target", "home", "gspot", "carry_kind", "carry", "work", "reach", "rx0", "ry0", "rx1", "ry1", "patient",
-    "route", "ready", "perch", "wgoal", "wnext", "wexit", "wtime", "hull", "lx", "ly",
+    "hp", "foe", "stance", "posture", "amx", "amy", "amc",
+    "task", "home", "gspot", "work", "reach", "rx0", "ry0", "rx1", "ry1", "perch",
     "owner", "kind", "speed", "radius", "mclass", "block", "bx", "by", "vx", "vy" ]
-let UNIT_CORE_COLUMNS = [ "id", "x", "y", "tx", "ty", "moving", "arrive", "wx", "wy", "group", "stuck", "prog", "fkey", "pace",
-    "owner", "kind", "speed", "radius", "mclass", "block", "bx", "by", "vx", "vy", "hp" ]
-let BUILDING_COLUMN_NAMES = [ "id", "owner", "kind", "cx", "cy", "sx", "sy", "hp", "progress", "done", "train", "rally_x",
-    "rally_y", "cooldown", "diag" ]
-let BUILDING_CORE_COLUMNS = [ "id", "owner", "kind", "cx", "cy", "sx", "sy", "hp", "diag" ]
+let BUILDING_COLUMN_NAMES = [ "id", "owner", "kind", "cx", "cy", "sx", "sy", "hp", "progress", "done", "diag" ]
+
+// Every unit's and building's column names, core's then the added ones: unit_columns() and building_columns() order.
+def unit_column_names() -> [string]:
+    let out = copy(UNIT_COLUMN_NAMES)
+    for(unit_columns_added) a: append_into(out, a.names)
+    return out
+
+def building_column_names() -> [string]:
+    let out = copy(BUILDING_COLUMN_NAMES)
+    for(building_columns_added) a: append_into(out, a.names)
+    return out
+
 let BODY_COLUMN_NAMES = [ "id", "owner", "kind", "x", "y", "vx", "vy", "rot", "radius", "life", "mask", "stop", "skip", "last",
     "alive" ]
 
@@ -35,14 +43,12 @@ class ColumnInfo:
 // Every column: the engine's, the added ones, and the packs'.
 def columns_all() -> [ColumnInfo]:
     let out = []::ColumnInfo
-    // (the RTS kit's columns are listed only when it's installed: a game on core alone keeps them, but never sees them, #268)
-    let kit = schedule_has_owner("rts-kit")
-    for(UNIT_COLUMN_NAMES) n:
-        let core = (find(UNIT_CORE_COLUMNS): _ == n) >= 0
-        if core or kit: out.push(ColumnInfo { n, if core: "core" else: "rts-kit", "unit" })
-    for(BUILDING_COLUMN_NAMES) n:
-        let core = (find(BUILDING_CORE_COLUMNS): _ == n) >= 0
-        if core or kit: out.push(ColumnInfo { n, if core: "core" else: "rts-kit", "building" })
+    for(UNIT_COLUMN_NAMES) n: out.push(ColumnInfo { n, "core", "unit" })
+    for(unit_columns_added) a:
+        for(a.names) n: out.push(ColumnInfo { n, a.owner, "unit" })
+    for(BUILDING_COLUMN_NAMES) n: out.push(ColumnInfo { n, "core", "building" })
+    for(building_columns_added) a:
+        for(a.names) n: out.push(ColumnInfo { n, a.owner, "building" })
     for(BODY_COLUMN_NAMES) n: out.push(ColumnInfo { n, "core", "body" })
     for(columns_added) c: out.push(ColumnInfo { c.name, c.owner, c.per })
     for(hook_unit_names) n: out.push(ColumnInfo { n, "pack", "unit" })
@@ -53,12 +59,12 @@ def columns_all() -> [ColumnInfo]:
 // Column `name`'s value for slot i of `per`, and whether there's such a column.
 def column_value(per:string, name:string, i:int) -> int, bool:
     if per == "unit":
-        let k = find(UNIT_COLUMN_NAMES): _ == name
+        let k = find(unit_column_names()): _ == name
         if k >= 0: return unit_columns()[k][i], true
         let h = find(hook_unit_names): _ == name
         if h >= 0: return hook_unit_get(h, i), true
     elif per == "building":
-        let k = find(BUILDING_COLUMN_NAMES): _ == name
+        let k = find(building_column_names()): _ == name
         if k >= 0: return building_columns()[k][i], true
         let h = find(hook_building_names): _ == name
         if h >= 0: return hook_building_get(h, i), true
