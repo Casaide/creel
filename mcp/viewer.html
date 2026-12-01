@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel viewer</title>
+<style>
+  :root { --bg: #15171a; --panel: #1f2226; --line: #33373d; --text: #e6e6e6; --dim: #9aa0a6; --accent: #7cc4ff; --warn: #ffb74d; --ok: #81c995; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
+  #app { display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr auto; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
+  header .title { font-weight: 600; margin-right: 6px; }
+  header .tick { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 120px; }
+  button { background: #2b3036; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; cursor: pointer; font: inherit; }
+  button:hover { border-color: var(--accent); }
+  button.on { background: #24425c; border-color: var(--accent); }
+  #stage { position: relative; overflow: hidden; background: #000; }
+  canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+  #timeline { grid-column: 1 / 2; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); }
+  #timeline input[type=range] { flex: 1; }
+  aside { grid-row: 2 / 4; grid-column: 2; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+  aside section { padding: 10px; border-bottom: 1px solid var(--line); }
+  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 6px; }
+  #picked { color: var(--dim); min-height: 2.8em; white-space: pre-wrap; }
+  textarea { width: 100%; min-height: 70px; background: #15181b; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px; font: inherit; resize: vertical; }
+  #notes { flex: 1; overflow: auto; padding: 6px 10px; }
+  .note { border: 1px solid var(--line); border-radius: 6px; padding: 7px; margin-bottom: 7px; cursor: pointer; }
+  .note:hover { border-color: var(--accent); }
+  .note .meta { color: var(--dim); font-size: 11px; display: flex; justify-content: space-between; }
+  .note .reply { margin-top: 5px; padding-left: 7px; border-left: 2px solid var(--accent); color: #cfe7ff; }
+  .status-open { color: var(--warn); } .status-seen { color: var(--accent); } .status-done { color: var(--ok); }
+  .hint { color: var(--dim); font-size: 11px; }
+  label.check { display: flex; gap: 5px; align-items: center; color: var(--dim); font-size: 12px; margin: 6px 0; }
+  @media (max-width: 720px) { #app { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto auto; } aside { grid-row: 4; grid-column: 1; border-left: 0; } header { grid-column: 1; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="title" id="title">Creel</span>
+    <button id="play">Pause</button>
+    <button id="live" class="on" title="Follow the newest tick">Live</button>
+    <select id="speed" title="Playback speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
+    <span class="tick" id="tick">waiting for a match</span>
+    <button id="fit" title="Show the whole map">Fit</button>
+  </header>
+  <div id="stage"><canvas id="view"></canvas></div>
+  <div id="timeline"><input id="scrub" type="range" min="0" max="0" value="0"><span class="hint" id="span"></span></div>
+  <aside>
+    <section>
+      <h2>Picked</h2>
+      <div id="picked">Click the map to pause there and pick a unit, building or spot.</div>
+    </section>
+    <section>
+      <h2>Note for the agent</h2>
+      <textarea id="text" placeholder="What's wrong here, or what should happen instead?"></textarea>
+      <label class="check" id="tellrow"><input type="checkbox" id="tell" checked> Tell Claude in the chat now</label>
+      <button id="send">Send note</button>
+      <div class="hint">It goes with the tick, the spot, what you picked and a picture of the view.</div>
+    </section>
+    <div id="notes"></div>
+  </aside>
+</div>
+<script>
+'use strict'
+// ---------------------------------------------------------------- transport: the MCP server's HTTP side, or an MCP App
+// host's bridge (CREEL_MODE set to app when the server hands this page out as a ui:// resource).
+const APP = window.CREEL_MODE === 'app'
+const bridge = (() => {
+  let next = 1
+  const waiting = new Map()
+  const onTool = []
+  window.addEventListener('message', (ev) => {
+    const m = ev.data
+    if (!m || m.jsonrpc !== '2.0') return
+    if (m.id !== undefined && waiting.has(m.id) && (m.result !== undefined || m.error)) {
+      const w = waiting.get(m.id); waiting.delete(m.id)
+      m.error ? w.reject(new Error(m.error.message || 'error')) : w.resolve(m.result)
+      return
+    }
+    if (m.method === 'ui/resource-teardown' && m.id !== undefined) { window.parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*'); return }
+    if (m.method === 'ui/notifications/tool-result') onTool.forEach((f) => f(m.params))
+    if (m.id !== undefined && m.method) window.parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*')
+  })
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = next++
+    waiting.set(id, { resolve, reject })
+    window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*')
+  })
+  const notify = (method, params) => window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*')
+  return { request, notify, onTool }
+})()
+
+async function tool (name, args) {
+  const r = await bridge.request('tools/call', { name, arguments: args || {} })
+  if (r.isError) throw new Error(r.content && r.content[0] ? r.content[0].text : 'error')
+  return JSON.parse(r.content[0].text)
+}
+const api = APP ? {
+  map: () => tool('creel_map'),
+  frames: (since) => tool('creel_frames', { since }),
+  notes: () => tool('creel_note_list'),
+  add: (n) => tool('creel_note', n)
+} : {
+  map: () => fetch('api/map').then((r) => r.json()),
+  frames: (since) => fetch('api/frames?since=' + since).then((r) => r.json()),
+  notes: () => fetch('api/notes').then((r) => r.json()),
+  add: (n) => fetch('api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(n) }).then((r) => r.json())
+}
+
+// ---------------------------------------------------------------- the picture (the colours are mcp/raster.js's)
+const PLAYER = ['#4285f4', '#ea4335', '#fbbc05', '#34a853', '#ab47bc', '#00acc1', '#ff7043', '#9e9d24']
+function terrainColour (name, k) {
+  const n = String(name || '').toLowerCase()
+  const rgb = /water|sea|ocean|lake|river/.test(n) ? [52, 92, 140] : /shallow|ford|marsh|swamp/.test(n) ? [70, 120, 130]
+    : /forest|tree|wood|jungle/.test(n) ? [40, 84, 48] : /grass|meadow|field|plain/.test(n) ? [86, 124, 66]
+      : /sand|desert|beach|dune/.test(n) ? [190, 170, 120] : /rock|stone|mountain|cliff|hill/.test(n) ? [120, 116, 110]
+        : /snow|ice/.test(n) ? [220, 226, 232] : /road|dirt|mud/.test(n) ? [130, 104, 76] : /space|void|vacuum/.test(n) ? [8, 10, 18]
+          : (() => { const g = 70 + ((k * 37) % 60); return [g, g + 8, g] })()
+  return 'rgb(' + rgb.join(',') + ')'
+}
+const playerColour = (p) => (p >= 0 ? PLAYER[p % PLAYER.length] : '#c8c8c8')
+
+function parseFrame (text) {
+  const [tick, u, b, d] = typeof text === 'string' ? JSON.parse(text) : text
+  const units = []; for (let i = 0; i + 4 < u.length; i += 5) units.push({ id: u[i], owner: u[i + 1], x: u[i + 2], y: u[i + 3], r: u[i + 4] })
+  const buildings = []; for (let i = 0; i + 5 < b.length; i += 6) buildings.push({ id: b[i], owner: b[i + 1], x0: b[i + 2], y0: b[i + 3], x1: b[i + 4], y1: b[i + 5] })
+  const bodies = []; for (let i = 0; i + 4 < d.length; i += 5) bodies.push({ id: d[i], owner: d[i + 1], x: d[i + 2], y: d[i + 3], r: d[i + 4] })
+  return { tick, units, buildings, bodies }
+}
+
+const $ = (id) => document.getElementById(id)
+const canvas = $('view')
+const ctx = canvas.getContext('2d')
+let map = null
+let ground = null  // the terrain, drawn once
+let frames = []
+let at = 0  // index into frames
+let playing = true
+let live = true
+let speed = 1
+let cam = { x: 0, y: 0, scale: 0.01 }  // sim units to pixels
+let picked = null  // { x, y, entity, what }
+let notes = []
+let tickHz = 20
+
+function fit () {
+  if (!map) return
+  const r = canvas.getBoundingClientRect()
+  const ww = map.w * map.tile; const wh = map.h * map.tile
+  cam.scale = Math.min(r.width / ww, r.height / wh) * 0.96
+  cam.x = ww / 2; cam.y = wh / 2
+}
+const toScreen = (x, y) => { const r = canvas.getBoundingClientRect(); return [(x - cam.x) * cam.scale + r.width / 2, (y - cam.y) * cam.scale + r.height / 2] }
+const toWorld = (sx, sy) => { const r = canvas.getBoundingClientRect(); return [(sx - r.width / 2) / cam.scale + cam.x, (sy - r.height / 2) / cam.scale + cam.y] }
+
+function makeGround () {
+  ground = document.createElement('canvas')
+  ground.width = map.w; ground.height = map.h
+  const g = ground.getContext('2d')
+  const cols = (map.terrains || []).map((n, k) => terrainColour(n, k))
+  for (let y = 0; y < map.h; y++) for (let x = 0; x < map.w; x++) { const t = map.terrain[y * map.w + x]; g.fillStyle = cols[t] || terrainColour('', t); g.fillRect(x, y, 1, 1) }
+}
+
+function draw () {
+  const r = canvas.getBoundingClientRect()
+  const dpr = window.devicePixelRatio || 1
+  if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr) }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, r.width, r.height)
+  if (!map || !frames.length) return
+  const f = frames[at]
+  const [gx, gy] = toScreen(0, 0)
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(ground, gx, gy, map.w * map.tile * cam.scale, map.h * map.tile * cam.scale)
+  for (const b of f.buildings) {
+    const [x0, y0] = toScreen(b.x0, b.y0); const [x1, y1] = toScreen(b.x1, b.y1)
+    ctx.fillStyle = playerColour(b.owner); ctx.globalAlpha = 0.5; ctx.fillRect(x0, y0, x1 - x0, y1 - y0); ctx.globalAlpha = 1
+    ctx.strokeStyle = playerColour(b.owner); ctx.lineWidth = 1.5; ctx.strokeRect(x0, y0, x1 - x0, y1 - y0)
+  }
+  for (const u of f.units) {
+    const [x, y] = toScreen(u.x, u.y)
+    ctx.fillStyle = playerColour(u.owner); ctx.beginPath(); ctx.arc(x, y, Math.max(2, u.r * cam.scale), 0, 7); ctx.fill()
+  }
+  ctx.fillStyle = '#fff'
+  for (const d of f.bodies) { const [x, y] = toScreen(d.x, d.y); ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, d.r * cam.scale), 0, 7); ctx.fill() }
+  // the notes near this tick, and what's picked
+  for (const n of notes) {
+    if (Math.abs(n.tick - f.tick) > tickHz * 10) continue
+    const [x, y] = toScreen(n.x, n.y)
+    ctx.fillStyle = n.status === 'done' ? '#81c995' : '#ffb74d'
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y - 14); ctx.lineTo(x + 6, y - 14); ctx.fill()
+  }
+  if (picked) {
+    let px = picked.x; let py = picked.y
+    const e = picked.entity && findEntity(f, picked.entity)
+    if (e) { px = e.x !== undefined ? e.x : (e.x0 + e.x1) / 2; py = e.y !== undefined ? e.y : (e.y0 + e.y1) / 2 }
+    const [x, y] = toScreen(px, py)
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke()
+  }
+}
+
+function findEntity (f, id) { return f.units.find((u) => u.id === id) || f.buildings.find((b) => b.id === id) || f.bodies.find((d) => d.id === id) }
+
+function pick (wx, wy) {
+  const f = frames[at]
+  let best = null; let bestD = 18 / cam.scale
+  for (const u of f.units.concat(f.bodies)) { const d = Math.hypot(u.x - wx, u.y - wy) - u.r; if (d < bestD) { bestD = d; best = u } }
+  if (!best) for (const b of f.buildings) if (wx >= b.x0 && wx <= b.x1 && wy >= b.y0 && wy <= b.y1) best = b
+  const what = !best ? 'the ground' : f.units.includes(best) ? 'unit' : f.bodies.includes(best) ? 'body' : 'building'
+  picked = { x: Math.round(wx), y: Math.round(wy), entity: best ? best.id : 0, what }
+  const cell = map ? `cell ${Math.floor(wx / map.tile)}, ${Math.floor(wy / map.tile)}` : ''
+  $('picked').textContent = best ? `${what} ${best.id} (player ${best.owner})\nat ${picked.x}, ${picked.y}, ${cell}, tick ${f.tick}` : `the ground at ${picked.x}, ${picked.y}, ${cell}, tick ${f.tick}`
+}
+
+function showTick () {
+  if (!frames.length) return
+  const f = frames[at]
+  const t = f.tick; const s = Math.floor(t / tickHz)
+  $('tick').textContent = `tick ${t}  ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
+  $('scrub').max = frames.length - 1; $('scrub').value = at
+  $('span').textContent = `${frames[0].tick}–${frames[frames.length - 1].tick}`
+}
+
+function renderNotes () {
+  const box = $('notes'); box.textContent = ''
+  const h = document.createElement('h2'); h.textContent = `Notes (${notes.length})`; box.appendChild(h)
+  for (const n of notes.slice().reverse()) {
+    const d = document.createElement('div'); d.className = 'note'
+    const meta = document.createElement('div'); meta.className = 'meta'
+    const a = document.createElement('span'); a.textContent = `#${n.id} · tick ${n.tick}${n.entity ? ' · ' + n.what + ' ' + n.entity : ''}`
+    const st = document.createElement('span'); st.className = 'status-' + n.status; st.textContent = n.status === 'open' ? 'not read yet' : n.status === 'seen' ? 'read' : 'done'
+    meta.append(a, st)
+    const t = document.createElement('div'); t.textContent = n.text
+    d.append(meta, t)
+    if (n.reply) { const r = document.createElement('div'); r.className = 'reply'; r.textContent = n.reply; d.appendChild(r) }
+    d.onclick = () => jumpTo(n)
+    box.appendChild(d)
+  }
+}
+
+function jumpTo (n) {
+  let k = frames.findIndex((f) => f.tick >= n.tick)
+  if (k < 0) k = frames.length - 1
+  at = Math.max(0, k); playing = false; live = false; syncButtons()
+  cam.x = n.x; cam.y = n.y
+  picked = { x: n.x, y: n.y, entity: n.entity, what: n.what }
+  showTick(); draw()
+}
+
+function syncButtons () { $('play').textContent = playing ? 'Pause' : 'Play'; $('live').classList.toggle('on', live) }
+
+function snapshot () {
+  const max = 800
+  const s = Math.min(1, max / Math.max(canvas.width, canvas.height))
+  const c = document.createElement('canvas'); c.width = Math.round(canvas.width * s); c.height = Math.round(canvas.height * s)
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height)
+  return c.toDataURL('image/png')
+}
+
+async function send () {
+  const text = $('text').value.trim()
+  if (!text || !frames.length) return
+  const f = frames[at]
+  const p = picked || { x: Math.round(cam.x), y: Math.round(cam.y), entity: 0, what: 'the view' }
+  const note = { tick: f.tick, x: p.x, y: p.y, entity: p.entity || 0, what: p.what, text, image: snapshot() }
+  $('send').disabled = true
+  try {
+    const r = await api.add(note)
+    $('text').value = ''
+    if (APP && $('tell').checked) {
+      bridge.request('ui/message', { role: 'user', content: { type: 'text', text: `Note #${r.id} on the game at tick ${note.tick}` + (note.entity ? ` (${note.what} ${note.entity})` : '') + `: ${text}\n(creel_notes has the spot and a picture; creel_rewind goes to that tick.)` } }).catch(() => {})
+    }
+    await refreshNotes()
+  } catch (e) { alert('The note didn\'t send: ' + e.message) } finally { $('send').disabled = false }
+}
+
+async function refreshNotes () { try { notes = (await api.notes()).notes || [] ; renderNotes() } catch (e) {} }
+
+async function poll () {
+  try {
+    if (!map) {
+      const m = await api.map()
+      if (m && m.w) { map = m; tickHz = m.tick_hz || 20; makeGround(); fit(); $('title').textContent = m.name || 'Creel' }
+    }
+    if (map) {
+      const last = frames.length ? frames[frames.length - 1].tick : -1
+      const r = await api.frames(last + 1)
+      if (r.restarted) { frames = []; map = null; return }
+      if (frames.length && r.first > frames[frames.length - 1].tick) frames = []
+      const got = (r.frames || []).map(parseFrame)
+      if (got.length && frames.length && got[0].tick <= frames[frames.length - 1].tick) frames = frames.filter((f) => f.tick < got[0].tick)
+      frames.push(...got)
+      if (live && frames.length) at = frames.length - 1
+      showTick()
+    }
+  } catch (e) {} finally { setTimeout(poll, APP ? 1500 : 800) }
+}
+
+// playback: ticks advance at tickHz x speed
+let lastT = performance.now(); let carry = 0
+function loop (t) {
+  const dt = (t - lastT) / 1000; lastT = t
+  if (playing && !live && frames.length > 1) {
+    carry += dt * tickHz * speed
+    const step = frames.length > 1 ? Math.max(1, frames[1].tick - frames[0].tick) : 1
+    while (carry >= step && at < frames.length - 1) { at++; carry -= step }
+    if (at >= frames.length - 1) { carry = 0 }
+    showTick()
+  }
+  draw()
+  requestAnimationFrame(loop)
+}
+
+// input
+let drag = null
+canvas.addEventListener('mousedown', (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false } })
+window.addEventListener('mousemove', (e) => {
+  if (!drag) return
+  const dx = e.clientX - drag.x; const dy = e.clientY - drag.y
+  if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true
+  if (drag.moved) { cam.x = drag.cx - dx / cam.scale; cam.y = drag.cy - dy / cam.scale }
+})
+window.addEventListener('mouseup', (e) => {
+  if (drag && !drag.moved && frames.length) {
+    const r = canvas.getBoundingClientRect()
+    const [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top)
+    playing = false; live = false; syncButtons(); pick(wx, wy); $('text').focus()
+  }
+  drag = null
+})
+canvas.addEventListener('wheel', (e) => {
+  e.preventDefault()
+  const r = canvas.getBoundingClientRect()
+  const [wx, wy] = toWorld(e.clientX - r.left, e.clientY - r.top)
+  cam.scale *= e.deltaY < 0 ? 1.15 : 1 / 1.15
+  const [nx, ny] = toWorld(e.clientX - r.left, e.clientY - r.top)
+  cam.x += wx - nx; cam.y += wy - ny
+}, { passive: false })
+$('play').onclick = () => { playing = !playing; if (playing && at >= frames.length - 1) live = true; syncButtons() }
+$('live').onclick = () => { live = !live; if (live) playing = true; syncButtons() }
+$('speed').onchange = (e) => { speed = Number(e.target.value) }
+$('scrub').oninput = (e) => { at = Number(e.target.value); live = false; syncButtons(); showTick() }
+$('fit').onclick = fit
+$('send').onclick = send
+$('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send() })
+if (!APP) $('tellrow').style.display = 'none'
+
+async function start () {
+  if (APP) {
+    try {
+      await bridge.request('ui/initialize', { appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }, clientInfo: { name: 'creel-viewer', version: '0.1.0' }, protocolVersion: '2026-01-26' })
+      bridge.notify('ui/notifications/initialized', {})
+      bridge.notify('ui/notifications/size-changed', { width: 960, height: 620 })
+    } catch (e) {}
+  }
+  poll(); refreshNotes(); setInterval(refreshNotes, 3000)
+  requestAnimationFrame(loop)
+}
+start()
+</script>
+</body>
+</html>

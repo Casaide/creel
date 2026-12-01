@@ -73,7 +73,24 @@ is missing is left out.
 | `creel_entity` | Any entity by id, unit, building or body: what, where, whose, who commands it, what it rides, and its own fields. |
 | `creel_bodies` | Bodies (shots, probes, anything a script spawns), filtered like units. |
 | `creel_eval` | Runs Lua against the sim as it is, read-only, and gives what it returns: an agent's question ("what does a ray from here hit?"), never a move. It works before a match too, for the maths. |
+| `creel_viewer` | Opens the viewer: a page on this machine that plays the match as the agent runs it, with a timeline back to the start. A client that shows MCP Apps shows it inline. |
+| `creel_notes`, `creel_note_reply` | The notes the person left on the viewer (the tick, the spot, what they picked, a picture of what they saw), and an answer that shows under the note. |
+| `creel_rewind` | Goes back to a tick: the match starts again from the same args and every order is given again at its tick, so it's the match exactly as it was there. |
+| `creel_clip` | A contact sheet of frames recorded as the match ran, top-down, for a look at what happened. |
 | `creel_restart` | Starts a fresh sim process, after a code or data change. |
+
+## Watching and steering
+
+The agent works headless; the person looks in when they like. The sim side records a frame every 5 ticks (every
+entity's id, owner and place), and `creel_viewer` serves a page that plays them: pan, zoom, scrub back to the start,
+follow the newest tick. Clicking pauses there and picks a unit, building or spot; a note sent from there carries the
+tick, the place, what was picked and a picture of the view. `creel_notes` hands it to the agent, `creel_rewind` takes the
+match back to that exact tick (the sim is deterministic, so replaying the start and the orders is the same match), and
+`creel_note_reply` answers on the page.
+
+The same page is an MCP App (`ui://creel/viewer`, linked from `creel_viewer`): a client that shows them embeds it, talks
+to it through the client instead of over HTTP, and the person's note can also go into the chat so the agent picks it up
+at once. Clients that don't show apps get the address of the local page.
 
 ## The runner
 

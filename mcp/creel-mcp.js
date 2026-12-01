@@ -13,6 +13,8 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
+const { Viewer, Notes, frames, mapOf, viewerHtml } = require('./viewer.js')
+const raster = require('./raster.js')
 
 const PREFIX = '@mcp '
 const LINE_MAX = 900 // get_line reads at most 999 characters a line, so longer requests go in pieces
@@ -70,6 +72,9 @@ class Sim {
     this.nextId = 1
     this.ready = null
     this.startArgs = {}  // the last creel_start's args, for {start.<key>} in the capture command
+    this.tick = 0        // the match's tick as the last reply gave it
+    this.orders = []     // every order since the start, with the tick it was given at (creel_rewind plays them again)
+    this.rewindable = false  // (a load breaks the chain from the start)
   }
 
   start () {
@@ -87,7 +92,9 @@ class Sim {
         const line = buf.slice(0, n).replace(/\r$/, '')
         buf = buf.slice(n + 1)
         if (!line.startsWith(PREFIX)) { early.push(line); this.log(line); continue }
-        const msg = JSON.parse(line.slice(PREFIX.length))
+        if (line[PREFIX.length] === '+') { this.piece = (this.piece || '') + line.slice(PREFIX.length + 1); continue }  // (a long reply, in pieces)
+        const msg = JSON.parse((this.piece || '') + line.slice(PREFIX.length))
+        this.piece = ''
         if (msg.ready) { readyOk(); continue }
         const w = this.waiting.get(msg.id)
         if (w) { this.waiting.delete(msg.id); w(msg) }
@@ -128,6 +135,7 @@ class Sim {
 
 // ---------------------------------------------------------------- the tools
 
+const VIEWER_URI = 'ui://creel/viewer'
 const ids = { type: 'array', items: { type: 'integer' } }
 const filters = {
   ids,
@@ -158,6 +166,15 @@ function tools (cfg) {
     { name: 'creel_entity', description: 'Any entity by id, whatever it is (a unit, a building or a body): what, where, whose, who commands it (controller, -1: its owner), what it rides (attached_to, 0: nothing), and its own fields.', inputSchema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] } },
     { name: 'creel_bodies', description: 'Bodies (entities that fly: shots, probes, anything a script spawns) with position, velocity, radius, life and mask, filtered.', inputSchema: { type: 'object', properties: filters } },
     { name: 'creel_eval', description: 'Run Lua against the sim as it is now, read-only (the Lua API\'s and core\'s functions; any that would change the sim fail), and give what it returns. A bare expression is returned as is: "raycast(0, 0, 9000, 0)", "#overlap_circle(5000, 5000, 2000)". For questions, not moves: orders go through creel_order.', inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } },
+    { name: 'creel_viewer', description: 'Open the viewer: a page on this machine that plays the match as the agent runs it (pan, zoom, a timeline back to the start), where the person can pause, click a unit or a spot and leave a note. Gives its address to share with the person; a client that shows MCP Apps shows it inline.', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: VIEWER_URI } } },
+    { name: 'creel_notes', description: 'The notes the person left on the viewer: what they said, the tick, the spot (x, y in sim units), what they picked (an entity id) and a picture of what they saw. New ones by default (they\'re then marked read); all with all. To see the moment, creel_rewind to its tick.', inputSchema: { type: 'object', properties: { all: { type: 'boolean' } } } },
+    { name: 'creel_note_reply', description: 'Answer a note: the person sees the reply under it on the viewer. done marks it handled.', inputSchema: { type: 'object', properties: { id: { type: 'integer' }, text: { type: 'string' }, done: { type: 'boolean' } }, required: ['id'] } },
+    { name: 'creel_rewind', description: 'Go back to a tick: the match starts again from the same args and every order is given again at its tick, so it\'s exactly the match as it was there (the sim is deterministic). Orders after that tick are dropped. Not after a creel_load.', inputSchema: { type: 'object', properties: { tick: { type: 'integer', minimum: 0 } }, required: ['tick'] } },
+    { name: 'creel_clip', description: 'A picture of the match over time: frames recorded as it ran, from tick from to tick to, top-down side by side (terrain, buildings as boxes, units as dots in their owner\'s colour). For a quick look at what happened without the game\'s own drawing.', inputSchema: { type: 'object', properties: { from: { type: 'integer' }, to: { type: 'integer' }, count: { type: 'integer', minimum: 1, maximum: 12 } } } },
+    { name: 'creel_map', description: 'The viewer\'s map (for the viewer app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
+    { name: 'creel_frames', description: 'The viewer\'s recorded frames from a tick (for the viewer app).', inputSchema: { type: 'object', properties: { since: { type: 'integer' } } }, _meta: { ui: { visibility: ['app'] } } },
+    { name: 'creel_note', description: 'Leave a note on the match (for the viewer app).', inputSchema: { type: 'object', properties: { tick: { type: 'integer' }, x: { type: 'integer' }, y: { type: 'integer' }, entity: { type: 'integer' }, what: { type: 'string' }, text: { type: 'string' }, image: { type: 'string' } }, required: ['text'] }, _meta: { ui: { visibility: ['app'] } } },
+    { name: 'creel_note_list', description: 'Every note and its reply (for the viewer app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_restart', description: 'Stop the sim process; the next call starts a fresh one (after a code or data change).', inputSchema: { type: 'object', properties: {} } }
   ]
   if (cfg.capture) t.push({ name: 'creel_capture', description: 'A picture of the match as it is now, drawn by the game. ' + (cfg.capture_help || ''), inputSchema: { type: 'object', properties: { args: { type: 'object', description: 'the capture\'s own options' } } } })
@@ -184,8 +201,10 @@ async function call (cfg, sim, name, a) {
   a = a || {}
   const simCall = async (cmd, fields) => {
     const r = await sim.request(cmd, fields)
+    if (r.ok && r.result && typeof r.result.tick === 'number') sim.tick = r.result.tick
     return r.ok ? text(r.result) : text(r.error, true)
   }
+  const notes = () => { if (!sim.notes) sim.notes = new Notes(cfg.scratch); return sim.notes }
   const savePath = n => {
     if (!NAME_RE.test(n || '')) throw new Error('a save name is letters, digits, - and _ only')
     return path.join(cfg.scratch, n + '.save')
@@ -193,12 +212,12 @@ async function call (cfg, sim, name, a) {
   switch (name) {
     case 'creel_start': {
       const r = await simCall('start', { args: a.args || {} })
-      if (!r.isError) sim.startArgs = a.args || {}
+      if (!r.isError) { sim.startArgs = a.args || {}; sim.orders = []; sim.rewindable = true; sim.tick = 0 }
       return r
     }
     case 'creel_pack_tests': {
       const r = await simCall('pack_tests', { pack: a.pack, args: a.args || {} })
-      if (!r.isError) sim.startArgs = a.args || {}
+      if (!r.isError) { sim.startArgs = a.args || {}; sim.rewindable = false }
       return r
     }
     case 'creel_state': return simCall('state', {})
@@ -225,9 +244,83 @@ async function call (cfg, sim, name, a) {
     case 'creel_entity': return simCall('entity', { entity: a.id })
     case 'creel_bodies': return simCall('bodies', a)
     case 'creel_eval': return simCall('eval', { code: String(a.code || '') })
-    case 'creel_order': return simCall('order', a)
+    case 'creel_order': {
+      const at = sim.tick
+      const r = await simCall('order', a)
+      if (!r.isError) sim.tick = at  // (an order's reply gives the tick it runs at, not now)
+      if (!r.isError) sim.orders.push({ tick: at, q: a })
+      return r
+    }
     case 'creel_save': return simCall('save', { path: savePath(a.name) })
-    case 'creel_load': return simCall('load', { path: savePath(a.name) })
+    case 'creel_load': {
+      const r = await simCall('load', { path: savePath(a.name) })
+      if (!r.isError) sim.rewindable = false
+      return r
+    }
+    case 'creel_rewind': {
+      if (!sim.rewindable) return text('no match to rewind: creel_rewind works from a creel_start, not after a creel_load or pack tests', true)
+      const target = Math.max(0, Math.floor(Number(a.tick) || 0))
+      const keep = sim.orders.filter((o) => o.tick < target)
+      let r = await sim.request('start', { args: sim.startArgs })
+      if (!r.ok) return text('the match didn\'t start again: ' + r.error, true)
+      let now = 0
+      const stepTo = async (t) => {
+        while (now < t) {
+          const n = Math.min(72000, t - now)
+          const s = await sim.request('step', { ticks: n, invariants: false })
+          if (!s.ok) throw new Error(s.error)
+          now = s.result.tick
+        }
+      }
+      for (const o of keep) {
+        await stepTo(o.tick)
+        const g = await sim.request('order', o.q)
+        if (!g.ok) return text('an order didn\'t give again at tick ' + o.tick + ': ' + g.error, true)
+      }
+      await stepTo(target)
+      sim.orders = keep
+      sim.tick = now
+      r = await sim.request('state', {})
+      return text(Object.assign({ orders_replayed: keep.length }, r.ok ? r.result : {}))
+    }
+    case 'creel_viewer': {
+      if (!sim.viewer) sim.viewer = new Viewer(cfg, sim, notes(), () => {})
+      const url = await sim.viewer.start()
+      return text({ url, how: 'Open it in a browser on this machine. Click the map to pause and pick; write a note; it reaches creel_notes.' })
+    }
+    case 'creel_notes': {
+      const list = notes().all.filter((n) => a.all || n.status === 'open')
+      const content = [{ type: 'text', text: JSON.stringify({ notes: list.map(({ image, ...n }) => n), open_left: 0 }) }]
+      for (const n of list.slice(-6)) {
+        if (n.image && fs.existsSync(n.image)) {
+          content.push({ type: 'text', text: 'Note #' + n.id + ', tick ' + n.tick + ', what the person saw:' })
+          content.push({ type: 'image', data: fs.readFileSync(n.image).toString('base64'), mimeType: 'image/png' })
+        }
+      }
+      for (const n of list) if (n.status === 'open') notes().reply(n.id, undefined, false)
+      return { content }
+    }
+    case 'creel_note_reply': return text(notes().reply(Math.floor(Number(a.id)), a.text, !!a.done))
+    case 'creel_note': return text({ id: notes().add(a).id })
+    case 'creel_note_list': return text({ notes: notes().public() })
+    case 'creel_map': return text(await mapOf(sim, cfg))
+    case 'creel_frames': return text(await frames(sim, a.since))
+    case 'creel_clip': {
+      const m = await mapOf(sim, cfg)
+      if (m.waiting) return text('no match yet: start one first', true)
+      const from = Math.max(0, Math.floor(Number(a.from) || 0))
+      const got = await frames(sim, from)
+      let fs_ = (got.frames || []).map((f) => raster.parseFrame(f))
+      if (a.to !== undefined) fs_ = fs_.filter((f) => f.tick <= Number(a.to))
+      if (!fs_.length) return text('no frames recorded from tick ' + from, true)
+      const count = Math.min(12, Math.max(1, Math.floor(Number(a.count) || 6)))
+      const picks = []
+      for (let k = 0; k < count; k++) picks.push(fs_[Math.round(k * (fs_.length - 1) / Math.max(1, count - 1))])
+      const uniq = picks.filter((f, k) => picks.indexOf(f) === k)
+      const cols = Math.min(3, uniq.length)
+      const png = raster.contactSheet(m, uniq, 320, cols)
+      return { content: [{ type: 'text', text: 'Ticks ' + uniq.map((f) => f.tick).join(', ') + ', left to right, top to bottom.' }, { type: 'image', data: png.toString('base64'), mimeType: 'image/png' }] }
+    }
     case 'creel_restart': sim.stop(); return text('stopped; the next call starts a fresh sim')
     case 'creel_capture': {
       if (!cfg.capture) break
@@ -274,7 +367,7 @@ function main () {
       queue = queue.then(() => handle(msg)).catch(e => log(e.stack || e))
     }
   })
-  process.stdin.on('end', () => { queue.then(() => { sim.stop(); process.exit(0) }) })
+  process.stdin.on('end', () => { queue.then(() => { sim.stop(); if (sim.viewer) sim.viewer.stop(); process.exit(0) }) })
 
   async function handle (msg) {
     const reply = result => { if (msg.id !== undefined) send({ jsonrpc: '2.0', id: msg.id, result }) }
@@ -283,12 +376,18 @@ function main () {
       case 'initialize':
         return reply({
           protocolVersion: (msg.params && msg.params.protocolVersion) || '2025-06-18',
-          capabilities: { tools: {} },
+          capabilities: { tools: {}, resources: {} },
           serverInfo: { name: 'creel' + (cfg.name ? '-' + cfg.name : ''), version: '0.1.0' },
           instructions: cfg.instructions || 'A headless match of a game on Creel. creel_start, then creel_step and the queries; creel_names maps kinds and resources to names.'
         })
       case 'ping': return reply({})
       case 'tools/list': return reply({ tools: tools(cfg) })
+      case 'resources/list': return reply({ resources: [{ uri: VIEWER_URI, name: 'Creel viewer', description: 'The match as the agent runs it, with notes for the agent', mimeType: 'text/html;profile=mcp-app' }] })
+      case 'resources/read': {
+        const uri = msg.params && msg.params.uri
+        if (uri !== VIEWER_URI) return fail(-32002, 'no resource ' + uri)
+        return reply({ contents: [{ uri: VIEWER_URI, mimeType: 'text/html;profile=mcp-app', text: viewerHtml('app'), _meta: { ui: { prefersBorder: true } } }] })
+      }
       case 'tools/call': {
         const p = msg.params || {}
         try { return reply(await call(cfg, sim, p.name, p.arguments)) } catch (e) { return reply(text(String(e.message || e), true)) }

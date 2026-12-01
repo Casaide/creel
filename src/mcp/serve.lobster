@@ -16,6 +16,7 @@ import testkit.invariants
 import testkit.pack_tests
 
 let MCP_PREFIX = "@mcp "
+let MCP_REPLY_PIECE = 60000
 let MCP_MAX_STEP = 72000  // one hour of ticks a request at most
 
 // The command codes by name, in their order in lib/consts (CMD_MOVE is 0).
@@ -36,9 +37,72 @@ def mcp_ev_kind(v:JV) -> int:  // (a name or a code)
         return ev_kind(v.s)
     return as_int(v)
 
+// ---- what the viewer plays (#264): a frame every MCP_FRAME_EVERY ticks, every entity as ints, kept on this side so
+// stepping a thousand ticks costs one request. A frame is "[tick,[units],[buildings],[bodies]]": a unit is id, owner,
+// x, y, radius; a building id, owner, x0, y0, x1, y1; a body id, owner, x, y, radius. Sim units.
+let MCP_FRAME_EVERY = 5
+let MCP_FRAMES_KEPT = 12000
+var mcp_frames = []::string
+var mcp_frame_ticks = []::int
+
+def mcp_frame_text() -> string:
+    var s = "[{tick},["
+    for(u_id) id, i:
+        if i: s += ","
+        s += "{id},{u_owner[i]},{u_x[i]},{u_y[i]},{u_radius[i]}"
+    s += "],["
+    for(b_id) id, b:
+        let x0, y0, x1, y1 = building_rect(b)
+        if b: s += ","
+        s += "{id},{b_owner[b]},{x0},{y0},{x1},{y1}"
+    s += "],["
+    var first = true
+    for(bd_id) id, j:
+        if bd_alive[j] != 0:
+            if not first: s += ","
+            first = false
+            s += "{id},{bd_owner[j]},{bd_x[j]},{bd_y[j]},{bd_radius[j]}"
+    return s + "]]"
+
+def mcp_record():
+    while mcp_frame_ticks.length and top(mcp_frame_ticks) >= tick:  // (a load or a rewind went back)
+        mcp_frames.pop()
+        mcp_frame_ticks.pop()
+    mcp_frames.push(mcp_frame_text())
+    mcp_frame_ticks.push(tick)
+    if mcp_frames.length > MCP_FRAMES_KEPT:
+        mcp_frames.remove_range(0, mcp_frames.length - MCP_FRAMES_KEPT)
+        mcp_frame_ticks.remove_range(0, mcp_frame_ticks.length - MCP_FRAMES_KEPT)
+
+// The frames from tick `since` on, at most `limit`.
+def mcp_frames_of(q:JV) -> JV:
+    let since = gint(q, "since", 0)
+    let limit = gint(q, "limit", 400)
+    let out = []::JV
+    for(mcp_frames) f, k:
+        if mcp_frame_ticks[k] >= since and out.length < limit: out.push(jstr(f))
+    let o = jobj()
+    o.set("tick", jint(tick))
+    o.set("first", jint(if mcp_frame_ticks.length: mcp_frame_ticks[0] else: -1))
+    o.set("frames", jarr(out))
+    return o
+
+// The map the frames stand on: its size, tile, players and teams, and each cell's terrain (by index into terrains).
+def mcp_map() -> JV:
+    let o = jobj()
+    o.set("w", jint(W))
+    o.set("h", jint(H))
+    o.set("tile", jint(TILE))
+    o.set("players", jint(num_players))
+    o.set("teams", mcp_ints(teams))
+    o.set("terrains", jstrs(tr_names))
+    o.set("terrain", mcp_ints(terrain))
+    return o
+
 // One tick the game's way, its events kept.
 def mcp_tick():
     mcp_step()
+    if tick % MCP_FRAME_EVERY == 0: mcp_record()
     for(events) e:
         mcp_events.push(e)
         mcp_event_ticks.push(tick - 1)
@@ -91,7 +155,13 @@ def mcp_reply(id:int, ok:bool, v:JV):
     o.set("id", jint(id))
     o.set("ok", jbool(ok))
     o.set(if ok: "result" else: "error", v)
-    print MCP_PREFIX + stringify(o)
+    let text = stringify(o)
+    // (a print holds 100,000 characters at most: a long reply goes in pieces, each but the last marked "+")
+    var k = 0
+    while text.length - k > MCP_REPLY_PIECE:
+        print MCP_PREFIX + "+" + substring(text, k, MCP_REPLY_PIECE)
+        k += MCP_REPLY_PIECE
+    print MCP_PREFIX + substring(text, k, text.length - k)
     flush_output()
 
 def mcp_ints(xs:[int]) -> JV: return jarr(map(xs) x: jint(x))
@@ -492,6 +562,9 @@ def mcp_handle(q:JV) -> string, JV:
         mcp_events = []
         mcp_event_ticks = []
         mcp_events_dropped = 0
+        mcp_frames = []
+        mcp_frame_ticks = []
+        mcp_record()
         return "", mcp_state()
     if cmd == "pack_tests":  // (#190: a pack's tests/*.lua, each in a fresh match from args; the last one's is left running)
         let id = gstr(q, "pack", "")
@@ -554,11 +627,14 @@ def mcp_handle(q:JV) -> string, JV:
         case "query": return mcp_query(q)
         case "entity": return mcp_entity(q)
         case "bodies": return "", mcp_bodies(q)
+        case "frames": return "", mcp_frames_of(q)
+        case "map": return "", mcp_map()
         case "save", "load":
             let path = gstr(q, "path", "")
             if not path.length: return "no path", jnull()
             let err = if cmd == "save": mcp_save(path) else: mcp_load(path)
             if err.length: return err, jnull()
+            if cmd == "load": mcp_record()
             return "", mcp_state()
         default: return "no command \"{cmd}\"", jnull()
 

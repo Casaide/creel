@@ -95,6 +95,36 @@ async function main () {
   check(ev5.isError, 'eval: a budget, so a loop ends (' + JSON.stringify(ev5).slice(0, 200) + ')')
   const q0 = await tool('creel_query', { shape: 'ray', x0: 0, y0: 0, x1: 100, y1: 0 })
   check(q0.isError && /start one first/.test(body(q0)), 'query before start is refused')
+  // Watching and steering (#264): the viewer, notes, rewind, clips, the MCP App resource
+  for (const n of ['creel_viewer', 'creel_notes', 'creel_note_reply', 'creel_rewind', 'creel_clip']) check(list.includes(n), 'tools/list has ' + n)
+  const listed = (await rpc('tools/list', {})).result.tools
+  check(listed.find(t => t.name === 'creel_viewer')._meta.ui.resourceUri === 'ui://creel/viewer' && listed.find(t => t.name === 'creel_frames')._meta.ui.visibility[0] === 'app', 'the viewer tool names its UI, and the app\'s own tools are for the app')
+  const res = (await rpc('resources/read', { uri: 'ui://creel/viewer' })).result
+  check(res && res.contents[0].mimeType === 'text/html;profile=mcp-app' && /CREEL_MODE = 'app'/.test(res.contents[0].text), 'the viewer is an MCP App resource')
+  check(init.result.capabilities.resources, 'initialize offers resources')
+  const rw = await tool('creel_rewind', { tick: 10 })
+  check(rw.isError && /no match to rewind/.test(body(rw)), 'nothing to rewind before a start')
+  const vw = body(await tool('creel_viewer', {}))
+  check(/^http:\/\/127\.0\.0\.1:\d+\/$/.test(vw.url), 'the viewer serves on this machine only (' + vw.url + ')')
+  const page = await (await fetch(vw.url)).text()
+  check(/Note for the agent/.test(page) && !/CREEL_MODE = 'app'/.test(page), 'its page (' + page.slice(0, 120) + ')')
+  const mp = await (await fetch(vw.url + 'api/map')).json()
+  check(mp.waiting === true, 'no map before a match')
+  const before = body(await tool('creel_note_list', {})).notes.length
+  const png = require('../raster.js').contactSheet({ w: 2, h: 2, tile: 1000, terrain: [0, 1, 1, 0], terrains: ['grass', 'water'] }, [{ tick: 0, units: [{ id: 1, owner: 0, x: 500, y: 500, r: 300 }], buildings: [], bodies: [] }], 16, 1)
+  check(png.slice(1, 4).toString() === 'PNG', 'a picture of a frame is a PNG')
+  const added = await (await fetch(vw.url + 'api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ tick: 40, x: 1500, y: 2500, entity: 7, what: 'unit', text: 'this one is stuck', image: 'data:image/png;base64,' + png.toString('base64') }) })).json()
+  check(added.id > 0, 'the page leaves a note (' + JSON.stringify(added) + ')')
+  const foreign = await fetch(vw.url + 'api/notes', { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://elsewhere.example' }, body: JSON.stringify({ text: 'x' }) })
+  check(foreign.status === 403, 'but not from another site')
+  const got = await tool('creel_notes', { all: true })
+  const mine = JSON.parse(got.content[0].text).notes.find(n => n.id === added.id)
+  check(mine && mine.tick === 40 && mine.entity === 7 && mine.text === 'this one is stuck' && got.content.some(c => c.type === 'image'), 'creel_notes gives it, with its picture')
+  check(body(await tool('creel_note_list', {})).notes.length === before + 1, 'one more note')
+  const fresh = JSON.parse((await tool('creel_notes', {})).content[0].text).notes
+  check(!fresh.some(n => n.id === added.id), 'and once read it isn\'t new')
+  const rp = body(await tool('creel_note_reply', { id: added.id, text: 'unstuck: the gate was shut', done: true }))
+  check(rp.status === 'done' && rp.reply === 'unstuck: the gate was shut', 'a reply the page shows under it')
   const unknown = await rpc('no/such', {})
   check(unknown.error && unknown.error.code === -32601, 'an unknown method is an error')
 
