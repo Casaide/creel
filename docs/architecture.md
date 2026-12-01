@@ -31,9 +31,10 @@ These are what let addons and games plug in without core knowing what they are:
 
 - **The tick is a schedule** (`src/core/schedule.lobster`): named stages, and systems registered into them in order.
   `lib/world`'s `step()` runs the schedule; the RTS systems register themselves into it.
-- **Columns are registered** (`src/core/columns.lobster`): entity, player and global state is declared with a name,
-  an owner (core, an addon or a game) and whether it's hashed and saved. The MCP reads the registry to show any game's
-  state without knowing its words.
+- **Columns are registered** (next: `src/core/columns.lobster`): entity, player and global state declared with a
+  name, an owner (core, an addon or a game) and whether it's hashed and saved, so the MCP can show any game's state
+  without knowing its words. Until then the reset and save generator (below) finds the sim's globals by scanning, and
+  `creel_entity` and `creel_schema` give what core knows.
 - **Commands, events and Lua functions are registered** by name, with the owner that declared them: events with
   `event_kind_add` (`lib/state`), Lua functions with `lua_ext_add` (`src/lua/core_api.lobster`).
 - **The tick rate is one constant** (`TICK_HZ` in `src/core/state.lobster`, 20): every duration in data and every
