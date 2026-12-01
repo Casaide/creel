@@ -30,7 +30,7 @@ changes without notice.
 - **Playing** (`src/game`): the camera, selection and orders, control groups, placing buildings and walls, the
   minimap.
 - **Network** (`src/net`): lockstep over TCP, and finding games on the local network.
-- **Sound** (`src/audio`, `src/game/audio.lobster`): an offline synth and the in-game player.
+- **Sound** (`src/game/audio.lobster`, and the `synth` addon in `addons/synth`): the in-game player, and an offline synth.
 
 ## Docs
 

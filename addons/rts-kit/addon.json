@@ -1,0 +1,38 @@
+{
+  "name": "rts-kit",
+  "version": "0.1.0",
+  "summary": "The RTS kit: combat, gathering and carrying, recipes, research, garrisons, the match's win rules, the bot, and the controls that drive them.",
+  "requires": [
+    "core",
+    "visibility"
+  ],
+  "modules": [
+    "src/lib/combat.lobster",
+    "src/lib/economy.lobster",
+    "src/lib/carry.lobster",
+    "src/lib/recipes.lobster",
+    "src/lib/tech.lobster",
+    "src/lib/garrison.lobster",
+    "src/lib/match.lobster",
+    "src/lib/bot.lobster",
+    "src/lib/eco_bot.lobster",
+    "src/lib/expand.lobster",
+    "src/lib/scout.lobster",
+    "src/lib/land.lobster",
+    "src/lib/ai_cfg.lobster",
+    "src/game/controls.lobster",
+    "src/game/order_marks.lobster"
+  ],
+  "systems": [
+    "train",
+    "tech",
+    "work",
+    "trade",
+    "recipes",
+    "carry",
+    "garrison",
+    "combat",
+    "match"
+  ],
+  "status": "mapped"
+}

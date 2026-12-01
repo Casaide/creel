@@ -5,7 +5,7 @@
 LOBSTER="${LOBSTER:-$HOME/Dev/lobster/bin/lobster}"
 cd "$(dirname "$0")/examples/plain/src" || exit 1
 bad=0
-for prog in sim_only.lobster all_modules.lobster mcp_server.lobster; do
+for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster; do
 	out="$("$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
 	if [ -n "$out" ]; then
 		echo "$prog:"
@@ -55,6 +55,12 @@ echo "$out" | grep -q "test_edge_scroll: .* 0 failed" || bad=1
 out="$("$LOBSTER" test_pack_fx.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
 echo "$out" | grep -q "test_pack_fx: .* 0 failed" || bad=1
+# (and the line between core and addons: tools/boundary.js)
+if command -v node >/dev/null; then
+	out="$(node ../../../tools/boundary.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "; 0 problems" || { echo "$out"; bad=1; }
+fi
 # (and the MCP, driven as an agent would, where there's a Node: mcp/test/test.js)
 if command -v node >/dev/null; then
 	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/test.js 2>&1)"

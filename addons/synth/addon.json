@@ -1,0 +1,16 @@
+{
+  "name": "synth",
+  "version": "0.1.0",
+  "summary": "Sound made from numbers: oscillators, envelopes, instruments and a score, rendered to sample buffers.",
+  "requires": [
+    "core"
+  ],
+  "modules": [
+    "addons/synth/audio/synth.lobster",
+    "addons/synth/audio/instruments.lobster",
+    "addons/synth/audio/score.lobster"
+  ],
+  "systems": [],
+  "status": "moved",
+  "import_from": "addons/synth"
+}

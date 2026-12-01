@@ -1,0 +1,29 @@
+{
+  "name": "iso-world",
+  "version": "0.1.0",
+  "summary": "The isometric look: ground, relief and levels, doodads, voxel units and models, and the world drawn from them.",
+  "requires": [
+    "core",
+    "fog-look"
+  ],
+  "modules": [
+    "src/game/ground.lobster",
+    "src/game/relief.lobster",
+    "src/game/levels.lobster",
+    "src/game/doodads.lobster",
+    "src/game/world_draw.lobster",
+    "src/game/world_view.lobster",
+    "src/game/voxel_units.lobster",
+    "src/view/voxel.lobster",
+    "src/view/voxel_grid.lobster",
+    "src/view/voxel_mesh.lobster",
+    "src/view/vox.lobster",
+    "src/model/base.lobster",
+    "src/model/flat.lobster",
+    "src/model/grng.lobster",
+    "src/model/kit.lobster",
+    "src/model/vox_mesh.lobster"
+  ],
+  "systems": [],
+  "status": "mapped"
+}

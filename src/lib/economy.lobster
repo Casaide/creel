@@ -10,10 +10,6 @@
 def ev_goods(kind:int, uid:int, b:int, r:int, n:int):
     if events_on: events.push(Event { kind, uid, b_id[b], r, b_cx[b] * TILE + b_sx[b] * TILE / 2, b_cy[b] * TILE + b_sy[b] * TILE / 2, n })
 
-def b_index_of(bid:int) -> int:
-    let found, at = binary_search(b_id, bid)
-    return if found: at else: -1
-
 // The cells under building b, row by row (a diagonal gate's: its diagonal).
 def footprint(b:int) -> [int]: return cells_of(b_cx[b], b_cy[b], b_sx[b], b_sy[b], b_diag[b])
 
@@ -311,17 +307,6 @@ def stock_settle():
             stock_add(r, p, n)
 
 // ---- rects
-
-def cell_rect(cell:int) -> int, int, int, int:
-    let x = (cell % W) * TILE
-    let y = (cell / W) * TILE
-    return x, y, x + TILE - 1, y + TILE - 1
-
-def building_rect(b:int) -> int, int, int, int:
-    if b_diag[b] != 0: return cell_rect((b_cy[b] + b_sy[b] / 2) * W + b_cx[b] + b_sx[b] / 2)
-    let x = b_cx[b] * TILE
-    let y = b_cy[b] * TILE
-    return x, y, x + b_sx[b] * TILE - 1, y + b_sy[b] * TILE - 1
 
 // The tile in front of building b's door: the middle of its bottom edge, a row below it (the doors-on-roads hooks' too).
 def door_cell(b:int) -> int: return min(b_cy[b] + b_sy[b], H - 1) * W + b_cx[b] + b_sx[b] / 2

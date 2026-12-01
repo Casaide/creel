@@ -1,0 +1,16 @@
+{
+  "name": "transport-swarm",
+  "version": "0.1.0",
+  "summary": "Matches over a peer-to-peer swarm: the sidecar and the lockstep transport that talks to it.",
+  "requires": [
+    "core"
+  ],
+  "modules": [
+    "src/net/swarm.lobster"
+  ],
+  "systems": [],
+  "status": "mapped",
+  "files": [
+    "sidecar/"
+  ]
+}

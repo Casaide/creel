@@ -1,0 +1,15 @@
+{
+  "name": "visibility",
+  "version": "0.1.0",
+  "summary": "Fog of war's sim side: what each team sees and has seen, per cell, from its units' and buildings' sight; restamped on a cycle; line of sight over levels and blockers.",
+  "requires": [
+    "core"
+  ],
+  "modules": [
+    "src/lib/fog.lobster"
+  ],
+  "systems": [
+    "fog"
+  ],
+  "status": "mapped"
+}

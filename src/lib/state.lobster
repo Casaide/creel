@@ -739,3 +739,21 @@ def pad_saved_columns():
         while col.length < u_id.length: col.push(0)
     for(building_columns()) col:
         while col.length < b_id.length: col.push(0)
+
+// ---- buildings by id and the ground they cover (core: queries and attachment read them, not only the RTS kit)
+
+def b_index_of(bid:int) -> int:
+    let found, at = binary_search(b_id, bid)
+    return if found: at else: -1
+
+// A cell's box in sim units (inclusive).
+def cell_rect(cell:int) -> int, int, int, int:
+    let x = (cell % W) * TILE
+    let y = (cell / W) * TILE
+    return x, y, x + TILE - 1, y + TILE - 1
+
+def building_rect(b:int) -> int, int, int, int:
+    if b_diag[b] != 0: return cell_rect((b_cy[b] + b_sy[b] / 2) * W + b_cx[b] + b_sx[b] / 2)
+    let x = b_cx[b] * TILE
+    let y = b_cy[b] * TILE
+    return x, y, x + b_sx[b] * TILE - 1, y + b_sy[b] * TILE - 1

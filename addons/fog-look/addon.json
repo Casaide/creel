@@ -1,0 +1,14 @@
+{
+  "name": "fog-look",
+  "version": "0.1.0",
+  "summary": "How the fog looks: shades for ground, props and the fog mesh from what visibility says a player sees.",
+  "requires": [
+    "core",
+    "visibility"
+  ],
+  "modules": [
+    "src/game/fog_look.lobster"
+  ],
+  "systems": [],
+  "status": "mapped"
+}

@@ -69,7 +69,7 @@ What every game builds on, in core:
 | `lib/fog` | Addon: visibility |
 | `game/fog_look` | Addon: fog-look |
 | `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `voxel_units`, `view/voxel*`, `view/vox`, `model/*`, the shade and low-fog parts of `view/atmosphere` | Addon: iso-world |
-| `src/audio` | Addon: synth |
+| `src/audio` | Addon: synth (moved: `addons/synth`) |
 | `sidecar/`, `net/swarm` | Addon: transport-swarm |
 | `lib/heal`, `heroes`, `abilities`, `siege`, `walls`, `walls_ai`, `bridges`, `trails`, `trade`, `animals`, `gen/datalib`'s race builder | Age of Anything |
 | `lua/parse`, `lua/lua`, the generic part of `lua/api`, `process{}` | Core |
