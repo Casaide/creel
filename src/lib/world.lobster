@@ -2,6 +2,8 @@
 // The tick in the order World.step runs the systems, the command stream (issue, take), the state
 // hash export.gd checks, and the scenario loader. Imported last: it uses every module.
 
+import core.schedule
+
 // ------------------------------------------------------------------ the tick
 
 var scenario_mode = ""
@@ -44,53 +46,68 @@ def step():
             run(cmds[next_cmd])
             next_cmd++
         for(take_pending()) c: run(c)
-    train()
-    grow_scratch()
-    tech_tick()
-    work()
-    trade_tick()
-    recipes_tick()
-    hook_tick()
-    carry_tick()
-    pack_tick()
-    repair_tick()
-    garrison_tick()
-    walls_tick()
-    board_tick()
-    animals_tick()
-    grow_scratch()  // (a lamb born in a pen)
-    spatial_build()
-    let alive = unit_changes
-    heal_tick()
-    combat_tick()
-    hero_tick()
-    if hook_tick_types.length:
-        for(u_kind) k, i:
-            if contains(hook_tick_types, k): hook_unit_tick(i)
-    match_tick()
-    fog_tick()
-    trails_tick()
-    grows_tick()
-    abilities_tick()
-    if unit_changes != alive: spatial_build()
-    next_orders()
-    trace("start")
-    sync_map()
-    solve_queued()
-    solid_before()
-    move()
-    trace("move")
-    spatial_build()
-    if r_solid != 0:
-        solid_tick()
-        spatial_build()
-        solid_before()  // (separate()'s pushes are steps too: none into another's body)
-    separate()
-    if r_solid != 0:
-        spatial_build()
-        solid_tick()
-    trace("separate")
+    if not schedule_set: sim_schedule()
+    schedule_run()
     tick++
+
+// The systems every match ran before the schedule (#264), in World.step's order, by who will own them: core (Lua's
+// hooks, the spatial index, the tile map, movement), the RTS kit, and visibility. A game adds its own, or takes one out,
+// after this and before the first tick.
+var units_before_fight = 0  // unit_changes before healing and fighting: the spatial index is rebuilt if they changed it
+
+def sim_schedule():
+    schedule_set = true
+    schedule_add("train", "rts-kit"): train()
+    schedule_add("grow_scratch", "core"): grow_scratch()
+    schedule_add("tech", "rts-kit"): tech_tick()
+    schedule_add("work", "rts-kit"): work()
+    schedule_add("trade", "rts-kit"): trade_tick()
+    schedule_add("recipes", "rts-kit"): recipes_tick()
+    schedule_add("lua_tick", "core"): hook_tick()
+    schedule_add("carry", "rts-kit"): carry_tick()
+    schedule_add("pack_tick", "core"): pack_tick()
+    schedule_add("repair", "rts-kit"): repair_tick()
+    schedule_add("garrison", "rts-kit"): garrison_tick()
+    schedule_add("walls", "rts-kit"): walls_tick()
+    schedule_add("board", "rts-kit"): board_tick()
+    schedule_add("animals", "rts-kit"): animals_tick()
+    schedule_add("grow_scratch_born", "core"): grow_scratch()  // (a lamb born in a pen)
+    schedule_add("spatial", "core"):
+        spatial_build()
+        units_before_fight = unit_changes
+    schedule_add("heal", "rts-kit"): heal_tick()
+    schedule_add("combat", "rts-kit"): combat_tick()
+    schedule_add("heroes", "rts-kit"): hero_tick()
+    schedule_add("lua_unit_tick", "core"):
+        if hook_tick_types.length:
+            for(u_kind) k, i:
+                if contains(hook_tick_types, k): hook_unit_tick(i)
+    schedule_add("match", "rts-kit"): match_tick()
+    schedule_add("fog", "visibility"): fog_tick()
+    schedule_add("trails", "rts-kit"): trails_tick()
+    schedule_add("grows", "rts-kit"): grows_tick()
+    schedule_add("abilities", "rts-kit"): abilities_tick()
+    schedule_add("spatial_after_deaths", "core"):
+        if unit_changes != units_before_fight: spatial_build()
+    schedule_add("orders", "rts-kit"): next_orders()
+    schedule_add("trace_start", "core"): trace("start")
+    schedule_add("map_sync", "core"): sync_map()
+    schedule_add("paths", "core"): solve_queued()
+    schedule_add("move", "core"):
+        solid_before()
+        move()
+        trace("move")
+        spatial_build()
+        if r_solid != 0:
+            solid_tick()
+            spatial_build()
+            solid_before()  // (separate()'s pushes are steps too: none into another's body)
+    schedule_add("separate", "core"):
+        separate()
+        if r_solid != 0:
+            spatial_build()
+            solid_tick()
+        trace("separate")
 
 var trace_tick = -1
 
