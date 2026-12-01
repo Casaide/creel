@@ -5,7 +5,7 @@
 LOBSTER="${LOBSTER:-$HOME/Dev/lobster/bin/lobster}"
 cd "$(dirname "$0")/examples/plain/src" || exit 1
 bad=0
-for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster; do
+for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster; do
 	out="$("$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
 	if [ -n "$out" ]; then
 		echo "$prog:"
@@ -61,6 +61,10 @@ if command -v node >/dev/null; then
 	echo "$out" | tail -1
 	echo "$out" | grep -q "; 0 problems" || { echo "$out"; bad=1; }
 fi
+# (and 3D cameras and wireframe meshes, headless: test_wire.lobster)
+out="$("$LOBSTER" test_wire.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_wire: .* 0 failed" || bad=1
 # (and the creel command: bin/test/test.js)
 if command -v node >/dev/null; then
 	out="$(LOBSTER="$LOBSTER" node ../../../bin/test/test.js 2>&1)"

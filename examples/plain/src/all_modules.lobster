@@ -67,6 +67,7 @@ import net.lan
 import net.swarm
 import net.room
 import game.audio
+import view.wire
 import game.pack
 import game.relief
 import game.fog_look
