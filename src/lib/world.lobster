@@ -52,45 +52,26 @@ def step():
     schedule_run()
     tick++
 
-// The systems every match ran before the schedule (#264), in World.step's order, by who will own them: core (Lua's
-// hooks, the spatial index, the tile map, movement) and the RTS kit; then the addons imported install theirs. A game adds
-// its own, or takes one out, after this and before the first tick.
+// Core's systems (#264), in World.step's order: Lua's hooks, the spatial index, the tile map, movement, bodies. Then the
+// addons the program imported install theirs, in import order (the RTS kit's around these, visibility's fog after the
+// kit's "match"). A game adds its own, or takes one out, after this and before the first tick.
 var units_before_fight = 0  // unit_changes before healing and fighting: the spatial index is rebuilt if they changed it
 
 def sim_schedule():
     schedule_set = true
-    schedule_add("train", "rts-kit"): train()
     schedule_add("grow_scratch", "core"): grow_scratch()
-    schedule_add("tech", "rts-kit"): tech_tick()
-    schedule_add("work", "rts-kit"): work()
-    schedule_add("trade", "rts-kit"): trade_tick()
-    schedule_add("recipes", "rts-kit"): recipes_tick()
     schedule_add("lua_tick", "core"): hook_tick()
-    schedule_add("carry", "rts-kit"): carry_tick()
     schedule_add("pack_tick", "core"): pack_tick()
-    schedule_add("repair", "rts-kit"): repair_tick()
-    schedule_add("garrison", "rts-kit"): garrison_tick()
-    schedule_add("walls", "rts-kit"): walls_tick()
-    schedule_add("board", "rts-kit"): board_tick()
-    schedule_add("animals", "rts-kit"): animals_tick()
     schedule_add("grow_scratch_born", "core"): grow_scratch()  // (a lamb born in a pen)
     schedule_add("spatial", "core"):
         spatial_build()
         units_before_fight = unit_changes
-    schedule_add("heal", "rts-kit"): heal_tick()
-    schedule_add("combat", "rts-kit"): combat_tick()
-    schedule_add("heroes", "rts-kit"): hero_tick()
     schedule_add("lua_unit_tick", "core"):
         if hook_tick_types.length:
             for(u_kind) k, i:
                 if contains(hook_tick_types, k): hook_unit_tick(i)
-    schedule_add("match", "rts-kit"): match_tick()
-    schedule_add("trails", "rts-kit"): trails_tick()
-    schedule_add("grows", "rts-kit"): grows_tick()
-    schedule_add("abilities", "rts-kit"): abilities_tick()
     schedule_add("spatial_after_deaths", "core"):
         if unit_changes != units_before_fight: spatial_build()
-    schedule_add("orders", "rts-kit"): next_orders()
     schedule_add("trace_start", "core"): trace("start")
     schedule_add("map_sync", "core"): sync_map()
     schedule_add("paths", "core"): solve_queued()
@@ -111,7 +92,7 @@ def sim_schedule():
         trace("separate")
     schedule_add("bodies", "core"): bodies_tick()
     schedule_add("attachments", "core"): attachments_tick()
-    installs_run()  // (the addons the program imported: visibility's fog, after "match")
+    installs_run()  // (the addons the program imported: the RTS kit, then visibility's fog after "match")
 
 var trace_tick = -1
 
