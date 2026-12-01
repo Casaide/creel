@@ -65,6 +65,10 @@ fi
 out="$("$LOBSTER" test_wire.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
 echo "$out" | grep -q "test_wire: .* 0 failed" || bad=1
+# (and input actions, headless: test_actions.lobster)
+out="$("$LOBSTER" test_actions.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_actions: .* 0 failed" || bad=1
 # (and the creel command: bin/test/test.js)
 if command -v node >/dev/null; then
 	out="$(LOBSTER="$LOBSTER" node ../../../bin/test/test.js 2>&1)"

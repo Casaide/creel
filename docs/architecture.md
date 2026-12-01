@@ -58,6 +58,10 @@ What every game builds on, in core:
 - **Seats**: which player's input may command which entities, as sim state changed by commands and rules.
 - **Attachment**: an entity carried by another.
 - **Ending a match** from rules, with a result per player.
+- **3D cameras and wireframe meshes** (`src/view/wire.lobster`): a camera by yaw, pitch and roll or its own axes,
+  meshes of lines whose back edges hide, clipped at the near plane, checkable headless.
+- **Input actions** (`src/game/actions.lobster`): named actions bound to keys, mouse and pad buttons and stick
+  directions, rebindable and saved as JSON; code asks about the action, never the key.
 
 ## Where today's code is going
 

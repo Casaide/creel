@@ -113,7 +113,7 @@ for (const [file, who] of Object.entries(owner).sort()) {
   const may = who === 'core' ? null : allowed(who.slice('addon:'.length))
   const seen = new Set(locals(texts[file]))  // (a name the module binds itself is its own)
   for (const line of texts[file]) {
-    for (const w of line.match(/[A-Za-z_]\w*/g) || []) {
+    for (const w of (line.replace(/\.\s*[A-Za-z_]\w*/g, ' ').match(/[A-Za-z_]\w*/g)) || []) {  // (a field, after a dot, is its object's)
       if (seen.has(w)) continue
       seen.add(w)
       const files = declaredBy[w]
