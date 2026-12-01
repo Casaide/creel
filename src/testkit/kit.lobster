@@ -25,8 +25,8 @@ def check(ok:bool, what:string):
 
 def clock(t:int) -> string:
     if t < 0: return "-"
-    let s = t / 20 % 60
-    return "{t / 1200}:" + (if s < 10: "0" else: "") + string(s)
+    let s = t / TICK_HZ % 60
+    return "{t / (TICK_HZ * 60)}:" + (if s < 10: "0" else: "") + string(s)
 
 // A float with `places` decimals.
 def fixed_str(f:float, places:int) -> string:

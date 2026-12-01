@@ -233,9 +233,18 @@ let EV_SENT = 20     // carrier a was sent with a delivery: n of c to building b
 let EV_STOCK_TAKEN = 21  // a pack's rules took n of c from player a's pooled goods (lua stock_take, #222)
 let EV_STOCK_PUT = 22    // a pack's rules put n of c into player a's pooled goods (lua stock_put)
 let EV_PACK = 100    // a pack's own (lua emit): EV_PACK + its code
-// The kinds by name ("" for none); a pack's own are "pack:<code>".
+// The kinds by name ("" for none); a pack's own are "pack:<code>". A game or addon adds its own with event_kind_add.
 let EV_NAMES = [ "hit", "die", "shot", "miss", "heal", "splash", "", "", "", "", "pick", "drop", "gather", "made", "used", "built",
     "trained", "lost", "taken", "put", "sent", "stock_taken", "stock_put", "contact", "expired" ]
+
+// A new kind of event named `name` (or the one it already is), below EV_PACK. Games and addons call it once at load, in a
+// fixed order, so every machine numbers them alike. Events aren't state: the number only has to agree within a build.
+def event_kind_add(name:string) -> int:
+    let k = find(EV_NAMES): _ == name
+    if k >= 0: return k
+    assert EV_NAMES.length < EV_PACK
+    EV_NAMES.push(name)
+    return EV_NAMES.length - 1
 
 def ev_name(k:int) -> string: return if k >= EV_PACK: "pack:{k - EV_PACK}" else: if k < EV_NAMES.length: EV_NAMES[k] else: string(k)
 

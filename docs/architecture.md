@@ -34,8 +34,15 @@ These are what let addons and games plug in without core knowing what they are:
 - **Columns are registered** (`src/core/columns.lobster`): entity, player and global state is declared with a name,
   an owner (core, an addon or a game) and whether it's hashed and saved. The MCP reads the registry to show any game's
   state without knowing its words.
-- **Commands, events and Lua functions are registered** by name, with the owner that declared them.
-- **The tick rate is a setting** (`TICK_HZ`, 20 by default).
+- **Commands, events and Lua functions are registered** by name, with the owner that declared them: events with
+  `event_kind_add` (`lib/state`), Lua functions with `lua_ext_add` (`src/lua/core_api.lobster`).
+- **The tick rate is one constant** (`TICK_HZ` in `src/core/state.lobster`, 20): every duration in data and every
+  draw between ticks goes through it, so a build can change it. It's fixed per build, since replays count ticks.
+- **Reset and save code is generated from the sim's globals** (`src/build/globals.lobster`): a game's generator
+  calls `creel_sim_files()` (core/ and lib/), adds its own files, and writes `reset_world`, `stash_world`,
+  `unstash_world` and its save record's fields with `reset_source`, `save_fields_source`, `save_args_source` and
+  `load_source`. A var whose line says `// not state` is left out. A game that still scans only lib/ misses core's
+  state (bodies, seats, attachment, the sim seed) in its saves, so switch generators when bumping the pin.
 
 ## The primitives
 

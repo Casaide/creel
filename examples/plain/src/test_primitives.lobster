@@ -2,6 +2,7 @@
 // the same from Lua. ../../../check.sh runs it.
 //   lobster test_primitives.lobster
 import sim_modules
+import build.globals
 
 var fails = 0
 var passes = 0
@@ -174,5 +175,19 @@ rng_tick = -1
 check(call("draws")[0] != d1[0], "and others for another seed")
 check(call("seat")[0] == 1, "seats from Lua")
 check(call("bad")[0] == -999, "a bad call is the pack\'s error, not a crash")
+
+// ---- event kinds a game adds
+let ek = event_kind_add("docked")
+check(ek > EV_EXPIRED and ek < EV_PACK and event_kind_add("docked") == ek and ev_kind("docked") == ek and ev_name(ek) == "docked", "an event kind of the game\'s own")
+
+// ---- the sim's globals, for a game's reset and save code
+let gfiles = creel_sim_files()
+check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")
+let globs = sim_globals(gfiles)
+check((find(globs) g: g.name == "bd_id" and g.full == "[int]") >= 0, "core\'s state is found")
+check((find(globs) g: g.name == "systems" or g.name == "seat_running") < 0, "what isn\'t state is left out")
+let rsrc = reset_source(globs, "// test")
+check(find_string(rsrc, "    bd_id = []::int\n") >= 0 and find_string(rsrc, "    stashed_sim_seed = sim_seed\n") >= 0, "reset and stash code")
+check(find_string(save_fields_source(globs), "    bodies_made:int\n") >= 0, "a save record\'s fields")
 
 print "test_primitives: {passes} passed, {fails} failed"

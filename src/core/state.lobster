@@ -2,6 +2,10 @@
 // The globals of core's own modules (core/bodies, core/control), declared before any module that reads them: lib/state
 // imports this first. Saved and hashed with the sim.
 
+// The sim's rate: ticks a second. Every duration in data (seconds) becomes ticks by it; the view draws between ticks by
+// it. Fixed for a build, since replays and network matches count ticks.
+let TICK_HZ = 20
+
 // Bodies (core/bodies)
 var bd_id = []::int
 var bd_owner = []::int

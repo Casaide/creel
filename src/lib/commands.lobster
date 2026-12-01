@@ -168,7 +168,7 @@ def town_builds() -> bool: return gbool(rules_part("economy"), "town_builds", fa
 // Seats (core/control): a command for entities its player commands but doesn't own runs as their owner's, one owner at
 // a time (the player's own first, then by owner), and entities it may not command are left out. With no grants or
 // controllers, nothing changes.
-var seat_running = false
+var seat_running = false  // not state: true while a seated command runs as its owner
 
 def run_seated(c:Cmd) -> bool:
     if seat_running or (ctrl_by.length == 0 and ctrl_ent.length == 0): return false

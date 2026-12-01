@@ -6,7 +6,6 @@
 // heroes, the match and the fog. What export.gd writes for the same match, scenario_text writes
 // back (scenario_out.lobster), so the two can be compared token by token.
 
-let TICK_HZ = 20
 let SPEED_SCALE = 5
 let MAX_RADIUS = 500
 let CLASS_NAMES = [ "ground", "amphibious", "flying" ]

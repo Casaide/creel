@@ -12,8 +12,8 @@ class System:
     owner:string  // "core", an addon's name, or the game's
     run:system_fn
 
-var systems = []::System
-var schedule_set = false  // the default systems are in (lib/world's sim_schedule)
+var systems = []::System  // not state: the game sets them up at load
+var schedule_set = false  // not state: the default systems are in (lib/world's sim_schedule)
 
 // The system's place in the schedule, or -1.
 def system_at(name:string) -> int: return find(systems): _.name == name
