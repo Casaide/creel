@@ -7,8 +7,10 @@
 
 <h1 align="center">Creel</h1>
 
-An engine for classic-style real-time strategy games, written in [Lobster](https://github.com/aardappel/lobster).
-It was built for Age of Anything and split out of it so other games can stand on it.
+A deterministic, lockstep game engine, written in [Lobster](https://github.com/aardappel/lobster), with an RTS kit
+among its addons. It was built for Age of Anything and split out of it so other games can stand on it: Smyana, a
+survival game, runs on it too. Core holds what any engine has plus what keeps the sim deterministic; addons hold
+off-the-shelf systems a game can take or leave; the rest is each game's ([docs/architecture.md](docs/architecture.md)).
 
 It's early. The engine runs a full game today, but it has only ever had one game on it, so expect rough edges and
 changes without notice.
@@ -36,6 +38,7 @@ changes without notice.
   up to date as they are added.
 - [`docs/atmosphere.md`](docs/atmosphere.md): the atmosphere pass in full: every mood knob and its range, mood blending,
   glows, and the shade buffer's shaders, channels and draw order.
+- [`docs/architecture.md`](docs/architecture.md): core, addons and games, and where each part of the code is going.
 - [`docs/roadmap.md`](docs/roadmap.md): what is still to move into the engine.
 
 ## Using it
