@@ -7,7 +7,10 @@
 //   creel check                       compile the game's programs (creel.json "check") and run its tests
 //   creel run [args ...]              run the game (creel.json "main")
 //   creel mcp                         serve the game's MCP over stdio (what .mcp.json starts)
-//   creel replay <script.json> [out]  drive the headless sim from a script (mcp/creel-run.js)
+//   creel replay <script.json> [out] [--html page.html]
+//                                     drive the headless sim from a script (mcp/creel-run.js); --html: the run as a page
+//   creel call <tool> ['<json>'] ...  MCP tools from the command line, one sim for the list (pictures saved: --out <dir>)
+//   creel update                      Creel's newest main, for a game that follows it rather than pinning a commit
 //   creel addons                      the addons there are, and which the game uses
 //   creel add <addon>                 use an addon: into creel.json, and the import line to add
 //   creel pack <dir> [--sign <key>]   a mod or content pack as a zip, its pack.json checked, with a content hash;
@@ -107,42 +110,44 @@ function cmdNew (args) {
   const from = { bare: 'bare', rts: 'plain' }[template]
   if (!from) die(`no template "${template}": bare (core alone, any game) or rts (with the RTS kit, fog and the isometric look)`)
   const root = path.resolve(dir)
-  if (fs.existsSync(root) && fs.readdirSync(root).length) die(root + ' is there and not empty')
+  // A folder may already hold git's files and Creel itself, as a submodule (git submodule add <creel> creel): then the
+  // game uses that Creel, at creel/ (#266).
+  const here = path.join(root, 'creel')
+  const inside = fs.existsSync(path.join(here, 'bin', 'creel.js'))
+  const allowed = new Set(['.git', '.gitmodules', '.gitignore', ...(inside ? ['creel'] : [])])
+  const extra = fs.existsSync(root) ? fs.readdirSync(root).filter((n) => !allowed.has(n)) : []
+  if (extra.length) die(root + ' is there and not empty (' + extra.slice(0, 5).join(', ') + '); only git\'s files and a creel/ of Creel may be')
+  const creelAt = inside ? here : CREEL
   const src = path.join(root, 'src')
   fs.mkdirSync(path.join(src, 'hooks'), { recursive: true })
-  const creelRel = path.relative(root, CREEL).split(path.sep).join('/')
-  const fromSrc = path.relative(src, CREEL).split(path.sep).join('/')
+  const creelRel = path.relative(root, creelAt).split(path.sep).join('/')
+  const fromSrc = path.relative(src, creelAt).split(path.sep).join('/')
   const tpl = path.join(CREEL, 'examples', from, 'src')
   for (const h of fs.readdirSync(path.join(tpl, 'hooks'))) fs.copyFileSync(path.join(tpl, 'hooks', h), path.join(src, 'hooks', h))
   const mods = fs.readFileSync(path.join(tpl, 'sim_modules.lobster'), 'utf8').split('import from "../../../').join(`import from "${fromSrc}/`)
   fs.writeFileSync(path.join(src, 'sim_modules.lobster'), mods)
   const bare = template === 'bare'
-  if (bare) fs.copyFileSync(path.join(tpl, 'main.lobster'), path.join(src, 'main.lobster'))  // (a window on it: creel run)
-  fs.writeFileSync(path.join(src, 'mcp_server.lobster'), [
-    `// ${name}'s side of Creel's MCP (${creelRel}/mcp/README.md): how a match starts, steps and saves.`,
-    'import sim_modules',
-    'import mcp.serve',
-    '',
-    ...(bare
-      ? ['// A match: an empty world (w by h tiles of 1000) and bodies in it, [owner, kind, x, y, vx, vy, radius] each. Make it',
-          '// the game\'s own: what a match starts with, from its data.',
-          'def mcp_start(args:JV) -> string:',
-          '    world_new(gint(args, "w", 64), gint(args, "h", 48), gint(args, "players", 2))',
-          '    for(glist(args, "bodies")) b:',
-          '        let v = map(b.a) n: as_int(n)',
-          '        if v.length < 7: return "a body is [owner, kind, x, y, vx, vy, radius]"',
-          '        body_spawn(v[0], v[1], v[2], v[3], v[4], v[5], v[6], -1, Q_BODIES, 0, 0)',
-          '    return ""']
-      : ['def mcp_start(args:JV) -> string: return "no match yet: write mcp_start in src/mcp_server.lobster"']),
-    '',
-    'def mcp_step(): step()',
-    '',
-    'def mcp_save(path:string) -> string: return "no saves yet"',
-    '',
-    'def mcp_load(path:string) -> string: return "no saves yet"',
-    '',
-    'mcp_serve()',
-    ''].join('\n'))
+  const ours = (f) => fs.readFileSync(path.join(tpl, f), 'utf8').split('examples/bare').join(name).split('gl.window("bare"').join(`gl.window("${name}"`).split('../../../mcp/README.md').join(`${creelRel}/mcp/README.md`)
+  if (bare) {
+    // the match (its start and its tick), the MCP's side of it, and a window that rebuilds the agent's match for creel_capture
+    for (const f of ['game_match.lobster', 'mcp_server.lobster', 'main.lobster']) fs.writeFileSync(path.join(src, f), ours(f))
+  } else {
+    fs.writeFileSync(path.join(src, 'mcp_server.lobster'), [
+      `// ${name}'s side of Creel's MCP (${creelRel}/mcp/README.md): how a match starts, steps and saves.`,
+      'import sim_modules',
+      'import mcp.serve',
+      '',
+      'def mcp_start(args:JV) -> string: return "no match yet: write mcp_start in src/mcp_server.lobster"',
+      '',
+      'def mcp_step(): step()',
+      '',
+      'def mcp_save(path:string) -> string: return "no saves yet"',
+      '',
+      'def mcp_load(path:string) -> string: return "no saves yet"',
+      '',
+      'mcp_serve()',
+      ''].join('\n'))
+  }
   fs.writeFileSync(path.join(src, 'test_game.lobster'), [
     `// ${name}'s first test, headless: creel test runs it.`,
     'import sim_modules',
@@ -175,7 +180,11 @@ function cmdNew (args) {
     check: bare ? ['main.lobster', 'mcp_server.lobster', 'test_game.lobster'] : ['mcp_server.lobster', 'test_game.lobster'],
     tests: { game: ['{lobster}', 'test_game.lobster'] },
     addons: Object.fromEntries(uses.map((n) => [n, addons()[n].version])),  // (the template's sim takes these)
-    mcp: { server: 'mcp_server.lobster', start_help: bare ? 'args: {"w": 64, "h": 48, "players": 2, "bodies": [[owner, kind, x, y, vx, vy, radius], ...]} (a tile is 1000 across)' : 'args: the game\'s own (write them here once mcp_start reads them)' }
+    mcp: {
+      server: 'mcp_server.lobster',
+      start_help: bare ? 'args: {"w": 64, "h": 48, "players": 2, "bodies": [[owner, kind, x, y, vx, vy, radius], ...]} (a tile is 1000 across)' : 'args: the game\'s own (write them here once mcp_start reads them)',
+      ...(bare ? { capture: ['{lobster}', 'main.lobster', '--', 'shot:{png}', 'replay:{replay}'], capture_help: 'the window, drawn at the tick the match is at' } : {})
+    }
   }
   fs.writeFileSync(path.join(root, 'creel.json'), JSON.stringify(project, null, 2) + '\n')
   fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { [name]: { command: 'node', args: [`${creelRel}/bin/creel.js`, 'mcp'] } } }, null, 2) + '\n')
@@ -183,7 +192,7 @@ function cmdNew (args) {
   fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](${creelRel})${bare ? '' : ' with the RTS kit'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
   say(`made ${name} in ${root}`)
   say(`  creel.json, .mcp.json, src/sim_modules.lobster, src/mcp_server.lobster, src/test_game.lobster, src/hooks/`)
-  say(`  next: cd ${dir} && creel test   (creel is ${path.join(CREEL, 'bin', 'creel.js')}; npm link in ${CREEL} puts it on the PATH)`)
+  say(`  next: cd ${dir} && creel test   (creel is ${path.join(creelAt, 'bin', 'creel.js')}; npm link in ${creelAt} puts it on the PATH)`)
 }
 
 function cmdTest (args) {
@@ -230,9 +239,92 @@ function cmdMcp () {
   child.on('exit', (c) => process.exit(c === null ? 1 : c))
 }
 
+// MCP tools from the command line (#266), for an agent or a person without the game's MCP attached: one sim for the whole
+// list, so a start, steps and queries follow on. Each tool is a name (creel_ may be left off), then its args as JSON if it
+// has any. Text goes to stdout, a line a result; pictures are saved as files in --out (the current folder by default).
+//   creel call start '{"args":{}}' step '{"ticks":600}' bodies clip --out shots
+function cmdCall (args) {
+  const p = loadProject()
+  const [rest, f] = flags(args, ['out'])
+  const calls = []
+  for (let k = 0; k < rest.length; k++) {
+    const name = rest[k].startsWith('creel_') ? rest[k] : 'creel_' + rest[k]
+    let a = {}
+    if (k + 1 < rest.length && /^\s*\{/.test(rest[k + 1])) {
+      try { a = JSON.parse(rest[++k]) } catch (e) { die(`${name}'s args aren't JSON: ${rest[k]}`) }
+    }
+    calls.push([name, a])
+  }
+  if (!calls.length) die('creel call <tool> [\'<args as JSON>\'] [<tool> ...] [--out <dir>]   (the tools: creel call list)')
+  const out = path.resolve(typeof f.out === 'string' ? f.out : '.')
+  const child = spawn(process.execPath, [path.join(CREEL, 'mcp', 'creel-mcp.js'), p.file], { stdio: ['pipe', 'pipe', 'inherit'] })
+  let buf = ''
+  let id = 0
+  const waits = new Map()
+  child.stdout.on('data', (d) => {
+    buf += d
+    let n
+    while ((n = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, n)
+      buf = buf.slice(n + 1)
+      let m = null
+      try { m = JSON.parse(line) } catch (e) { continue }
+      const w = waits.get(m.id)
+      if (w) { waits.delete(m.id); w(m) }
+    }
+  })
+  const rpc = (method, params) => new Promise((resolve) => { const i = ++id; waits.set(i, resolve); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: i, method, params }) + '\n') })
+  return (async () => {
+    let bad = 0
+    let shots = 0
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'creel call', version: '1' } })
+    for (const [name, a] of calls) {
+      if (name === 'creel_list') {
+        const r = await rpc('tools/list', {})
+        for (const t of r.result.tools) say(`${t.name.replace(/^creel_/, '')}: ${t.description.split('. ')[0]}`)
+        continue
+      }
+      const r = await rpc('tools/call', { name, arguments: a })
+      const res = r.result || { isError: true, content: [{ type: 'text', text: JSON.stringify(r.error) }] }
+      if (res.isError) bad++
+      for (const c of res.content || []) {
+        if (c.type === 'text') say(`${name}${res.isError ? ' (error)' : ''}: ${c.text}`)
+        else if (c.type === 'image') {
+          fs.mkdirSync(out, { recursive: true })
+          const file = path.join(out, `${name.replace(/^creel_/, '')}-${++shots}.png`)
+          fs.writeFileSync(file, Buffer.from(c.data, 'base64'))
+          say(`${name}: picture ${file}`)
+        }
+      }
+    }
+    child.stdin.end()
+    child.kill()
+    process.exitCode = bad ? 1 : 0
+  })()
+}
+
+// Creel's newest main, for a game that follows it instead of pinning a commit (#266): the submodule's remote branch, or a
+// pull in a plain clone. Says what it moved from and to.
+function cmdUpdate () {
+  const p = loadProject()
+  const dir = path.resolve(p.root, p.creel || 'creel')
+  const head = () => (spawnSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim()
+  const before = head()
+  if (!before) die(`${dir} isn't a git checkout of Creel`)
+  const rel = path.relative(p.root, dir)
+  const sub = !rel.startsWith('..') && spawnSync('git', ['-C', p.root, 'config', '-f', '.gitmodules', '--get-regexp', 'path'], { encoding: 'utf8' }).stdout.split('\n').some((l) => l.split(' ')[1] === rel.split(path.sep).join('/'))
+  const r = sub
+    ? spawnSync('git', ['-C', p.root, 'submodule', 'update', '--init', '--remote', rel], { stdio: 'inherit' })
+    : spawnSync('git', ['-C', dir, 'pull', '--ff-only'], { stdio: 'inherit' })
+  if (r.status !== 0) return r.status || 1
+  const after = head()
+  say(before === after ? `creel: already at ${after}` : `creel: ${before} to ${after}${sub ? ' (commit the submodule to keep it)' : ''}`)
+  return 0
+}
+
 function cmdReplay (args) {
   const p = loadProject()
-  if (!args[0]) die('creel replay <script.json> [out.json]')
+  if (!args[0]) die('creel replay <script.json> [out.json] [--html page.html]')
   const r = spawnSync(process.execPath, [path.join(CREEL, 'mcp', 'creel-run.js'), p.file].concat(args), { stdio: 'inherit' })
   return r.status === null ? 1 : r.status
 }
@@ -493,6 +585,13 @@ function cmdDoctor () {
   say(`creel: ${CREEL}`)
   const want = fs.readFileSync(path.join(CREEL, 'LOBSTER_VERSION'), 'utf8').trim()
   say(`lobster: ${lobster} ${fs.existsSync(lobster) ? 'found' : 'NOT FOUND (set LOBSTER or creel.json "lobster")'}; Creel was last tested with ${want}`)
+  if (!fs.existsSync(lobster)) {
+    say('  to build it (Linux; macOS has dev/build_osx.sh), with SDL\'s build dependencies installed (on Ubuntu, the list in')
+    say(`  ${path.join(CREEL, '.github', 'workflows', 'android.yml')}):`)
+    say('    git clone https://github.com/Drache93/lobster.git ~/Dev/lobster')
+    say(`    git -C ~/Dev/lobster checkout ${want}`)
+    say('    cd ~/Dev/lobster/dev && cmake -DCMAKE_BUILD_TYPE=Release . && make -j4   (it lands in ~/Dev/lobster/bin/lobster)')
+  }
   say(`node: ${process.version}`)
   if (p) {
     say(`game: ${p.name} (${p.file})`)
@@ -511,6 +610,8 @@ function main (argv) {
     case 'run': return cmdRun(args)
     case 'mcp': return cmdMcp()
     case 'replay': return cmdReplay(args)
+    case 'call': return cmdCall(args)
+    case 'update': return cmdUpdate()
     case 'addons': return cmdAddons()
     case 'add': return cmdAdd(args)
     case 'doctor': return cmdDoctor()
@@ -519,7 +620,8 @@ function main (argv) {
     case 'keygen': return cmdKeygen(args)
     case 'verify': return cmdVerify(args)
     default: {
-      const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 16).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')
+      const lines = fs.readFileSync(__filename, 'utf8').split('\n')
+      const head = lines.slice(2, lines.findIndex((l) => /^\/\/ {3}creel doctor/.test(l)) + 1).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')
       say(head)
       return cmd && cmd !== 'help' && cmd !== '--help' ? 2 : 0
     }

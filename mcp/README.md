@@ -47,7 +47,7 @@ It also adds an `.mcp.json`, so that Claude Code in the game's folder offers the
 { "mcpServers": { "my-game": { "command": "node", "args": ["creel/mcp/creel-mcp.js", "creel-mcp.json"] } } }
 ```
 
-`LOBSTER` in the environment overrides `lobster`, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}` and `{scratch}`. They can
+`LOBSTER` in the environment overrides `lobster`, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}`, `{tick}` and `{scratch}`, and a capture command `{replay}` too. They can
 also use `{start.<key>}`, which is that arg of the last `creel_start`, with a list joined by commas. An argument whose key
 is missing is left out.
 
@@ -66,7 +66,7 @@ is missing is left out.
 | `creel_players`, `creel_cell` | Give each player's population and stock, or one cell's road, building and resource. |
 | `creel_order` | Gives a player's order. Like any player's order, it runs at the start of the turn after next. |
 | `creel_save`, `creel_load` | Save or load a match by name. |
-| `creel_capture` | Takes a picture of the match as it is now. Only offered when the game sets `capture`. |
+| `creel_capture` | Takes a picture of the match as it is now. Only offered when the game sets `capture`. With `{save}` in the command, the game's window loads a save of the match; with `{replay}`, it rebuilds the match from its start and orders (below), so a game with no saves yet has pictures too. |
 | `creel_run_tests` | Runs one of the suites the game names under `tests`. |
 | `creel_schema` | What this build has, in the engine's words: its systems in tick order and who added each (core, an addon, the game), the event kinds, the Lua functions with their owner and whether they change the sim, the commands, the query masks, the tick rate, the tile, the map size and the game's addons. |
 | `creel_query` | Asks the colliders as any engine's physics does: a ray or a swept circle (every hit, nearest first, with the point and the surface normal), or what overlaps a circle or a box. |
@@ -74,7 +74,7 @@ is missing is left out.
 | `creel_column` | One column of state by name across the match (every unit's `hp`, a pack's `meal`), as id and value pairs. `creel_schema` lists the columns and who owns each. |
 | `creel_bodies` | Bodies (shots, probes, anything a script spawns), filtered like units. |
 | `creel_eval` | Runs Lua against the sim as it is, read-only, and gives what it returns: an agent's question ("what does a ray from here hit?"), never a move. It works before a match too, for the maths. |
-| `creel_viewer` | Opens the viewer: a page on this machine that plays the match as the agent runs it, with a timeline back to the start. A client that shows MCP Apps shows it inline. |
+| `creel_viewer` | Opens the viewer: a page on this machine that plays the match as the agent runs it, with a timeline back to the start. A client that shows MCP Apps shows it inline. With `save`, it writes the viewer as one HTML file with the match so far in it instead, for a person who can't reach this machine. |
 | `creel_notes`, `creel_note_reply` | The notes the person left on the viewer (the tick, the spot, what they picked, a picture of what they saw), and an answer that shows under the note. |
 | `creel_rewind` | Goes back to a tick: the match starts again from the same args and every order is given again at its tick, so it's the match exactly as it was there. |
 | `creel_clip` | A contact sheet of frames recorded as the match ran, top-down, for a look at what happened. |
@@ -94,6 +94,32 @@ The same page is an MCP App (`ui://creel/viewer`, linked from `creel_viewer`): a
 to it through the client instead of over HTTP, and the person's note can also go into the chat so the agent picks it up
 at once. Clients that don't show apps get the address of the local page.
 
+A person who can't reach the machine (on a phone, or watching a cloud session) gets a saved page instead:
+`creel_viewer` with `save: "<name>"` writes `<name>.html` in the scratch folder, the viewer with every recorded frame and the
+notes so far taken in, with no server behind it. It plays from the start; publish it or send it as a file. Its notes box is
+hidden, since nothing would hear it: the person answers wherever the page was shared. `creel replay run.json --html
+page.html` does the same for a scripted run.
+
+### Pictures by replay
+
+A capture command with `{replay}` gets a JSON file instead of a save: `{"args": <the last creel_start's>, "orders":
+[{"tick": t, "order": <creel_order's fields>}, ...], "tick": <now>}`. The game's window imports `mcp.serve` (without calling
+`mcp_serve`), defines the same four hooks, and calls `mcp_replay(path)`, which starts the match, gives each order at its tick
+and steps to the tick, so the picture is of the agent's match. It needs a match from `creel_start` (not a `creel_load`).
+`examples/bare` does this, and `creel new` sets it up: the match in `src/game_match.lobster`, its hooks in
+`src/mcp_server.lobster` and `src/main.lobster`, and `"capture": ["{lobster}", "main.lobster", "--", "shot:{png}",
+"replay:{replay}"]`.
+
+### From the command line
+
+`creel call` runs the MCP's tools without an MCP client, for an agent whose session didn't start in the game's folder (so
+didn't read its `.mcp.json`), or a person at a shell. The tools run in turn on one sim; `creel_` can be left off; each takes
+its arguments as JSON after its name; pictures are saved as files (`--out <dir>`). `creel call list` names the tools.
+
+```
+creel call start '{"args":{}}' step '{"ticks":1200}' bodies capture viewer '{"save":"first"}' --out shots
+```
+
 Models get the same loop. `creel_vox` draws a `.vox` for the agent; the models page (`ui://creel/vox`, or `/vox` on the
 viewer's address) turns it in 3D (drag, zoom, iso, front, side and top), and a click picks a voxel. A note from there
 carries the model's file, the voxel in the file's own units and a picture, and comes back through `creel_notes` like the
@@ -109,7 +135,7 @@ the client's light or dark when it says. Each game keeps its notes and saves in 
 window or GPU, and prints one JSON document:
 
 ```
-node creel/mcp/creel-run.js creel-mcp.json run.json [out.json]
+node creel/mcp/creel-run.js creel-mcp.json run.json [out.json] [--html page.html]
 ```
 
 ```json

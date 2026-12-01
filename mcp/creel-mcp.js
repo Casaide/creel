@@ -13,7 +13,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
-const { Viewer, Notes, frames, mapOf, viewerHtml, voxHtml, modelsRoot } = require('./viewer.js')
+const { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, modelsRoot } = require('./viewer.js')
 const vox = require('./vox.js')
 const raster = require('./raster.js')
 
@@ -92,7 +92,7 @@ class Sim {
       while ((n = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, n).replace(/\r$/, '')
         buf = buf.slice(n + 1)
-        if (!line.startsWith(PREFIX)) { early.push(line); this.log(line); continue }
+        if (!line.startsWith(PREFIX)) { if (quiet(line)) { early.push(line); this.log(line) } continue }
         if (line[PREFIX.length] === '+') { this.piece = (this.piece || '') + line.slice(PREFIX.length + 1); continue }  // (a long reply, in pieces)
         const msg = JSON.parse((this.piece || '') + line.slice(PREFIX.length))
         this.piece = ''
@@ -101,7 +101,15 @@ class Sim {
         if (w) { this.waiting.delete(msg.id); w(msg) }
       }
     })
-    proc.stderr.on('data', d => { early.push(d.toString()); this.log(d.toString()) })
+    let errBuf = ''
+    proc.stderr.on('data', d => {  // (by whole lines, so the compiler's noise goes whole)
+      errBuf += d.toString()
+      const k = errBuf.lastIndexOf('\n')
+      if (k < 0) return
+      const t = quiet(errBuf.slice(0, k + 1))
+      errBuf = errBuf.slice(k + 1)
+      if (t) { early.push(t); this.log(t) }
+    })
     proc.on('exit', code => {
       const why = 'the sim stopped (exit ' + code + '): ' + early.slice(-20).join('\n')
       readyFail(new Error(why))
@@ -150,7 +158,7 @@ const filters = {
 
 function tools (cfg) {
   const t = [
-    { name: 'creel_start', description: 'Start a fresh match in the headless sim. ' + (cfg.start_help || 'The args are the game\'s own.'), inputSchema: { type: 'object', properties: { args: { type: 'object' } } } },
+    { name: 'creel_start', description: 'Start a fresh match in the headless sim: {"args": {...the game\'s own...}}. ' + (cfg.start_help || 'The args are the game\'s own.'), inputSchema: { type: 'object', properties: { args: { type: 'object' } } } },
     { name: 'creel_state', description: 'The tick, the state hash and whether a match is running.', inputSchema: { type: 'object', properties: {} } },
     { name: 'creel_step', description: 'Run the sim for this many ticks (20 a second), then give the tick and the hash. With until, it stops early on the first matching event. With invariants, every tick is checked (see creel_invariants) and the run stops on the tick one breaks: broken says which, and where.', inputSchema: { type: 'object', properties: { ticks: { type: 'integer', minimum: 1, maximum: 72000 }, invariants: { type: 'boolean' }, until: { type: 'object', description: 'stop after the tick an event like this happens: kinds, a, b, c as in creel_events; the result\'s event is it, or null' }, stuck_limit: { type: 'integer', minimum: 0, description: 'ticks a walker may be held up before "stuck" breaks (0: not checked; left out, the rules\' invariants.stuck_limit)' } }, required: ['ticks'] } },
     { name: 'creel_events', description: 'What happened since the match started (the newest 20,000 kept): goods picked up, dropped, gathered, made, used and lost; built, trained, hits, deaths; packs\' own (pack:<code>). a is the unit, b the building (or cell), c the resource, n how many. Filter by kinds (names from creel_names or codes), a, b, c, since (a tick).', inputSchema: { type: 'object', properties: { kinds: { type: 'array', items: { type: ['string', 'integer'] } }, a: { type: 'integer' }, b: { type: 'integer' }, c: { type: 'integer' }, since: { type: 'integer' }, limit: { type: 'integer' } } } },
@@ -170,7 +178,7 @@ function tools (cfg) {
     { name: 'creel_column', description: 'One column of state across the match, by name: every unit\'s (or building\'s, body\'s, player\'s) value, as [id, value] pairs. creel_schema lists the columns, with who owns each (core, an addon, the game, a pack).', inputSchema: { type: 'object', properties: { name: { type: 'string' }, per: { type: 'string', enum: ['unit', 'building', 'body', 'player'] }, ids, limit: { type: 'integer' } }, required: ['name'] } },
     { name: 'creel_bodies', description: 'Bodies (entities that fly: shots, probes, anything a script spawns) with position, velocity, radius, life and mask, filtered.', inputSchema: { type: 'object', properties: filters } },
     { name: 'creel_eval', description: 'Run Lua against the sim as it is now, read-only (the Lua API\'s and core\'s functions; any that would change the sim fail), and give what it returns. A bare expression is returned as is: "raycast(0, 0, 9000, 0)", "#overlap_circle(5000, 5000, 2000)". For questions, not moves: orders go through creel_order.', inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } },
-    { name: 'creel_viewer', description: 'Open the viewer: a page on this machine that plays the match as the agent runs it (pan, zoom, a timeline back to the start), where the person can pause, click a unit or a spot and leave a note. Gives its address to share with the person; a client that shows MCP Apps shows it inline.', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { resourceUri: VIEWER_URI } } },
+    { name: 'creel_viewer', description: 'Open the viewer: a page on this machine that plays the match as the agent runs it (pan, zoom, a timeline back to the start), where the person can pause, click a unit or a spot and leave a note. Gives its address to share with the person; a client that shows MCP Apps shows it inline. With save, it instead writes the viewer as one HTML file with the match so far recorded in it (no server needed), for a person who can\'t reach this machine: publish or send the file.', inputSchema: { type: 'object', properties: { save: { type: 'string', description: 'a name (letters, digits, - and _): the page is written to the scratch folder as <name>.html and its path given' } } }, _meta: { ui: { resourceUri: VIEWER_URI } } },
     { name: 'creel_notes', description: 'The notes the person left on the viewer: what they said, the tick, the spot (x, y in sim units), what they picked (an entity id) and a picture of what they saw. New ones by default (they\'re then marked read); all with all. To see the moment, creel_rewind to its tick.', inputSchema: { type: 'object', properties: { all: { type: 'boolean' } } } },
     { name: 'creel_note_reply', description: 'Answer a note: the person sees the reply under it on the viewer. done marks it handled.', inputSchema: { type: 'object', properties: { id: { type: 'integer' }, text: { type: 'string' }, done: { type: 'boolean' } }, required: ['id'] } },
     { name: 'creel_rewind', description: 'Go back to a tick: the match starts again from the same args and every order is given again at its tick, so it\'s exactly the match as it was there (the sim is deterministic). Orders after that tick are dropped. Not after a creel_load.', inputSchema: { type: 'object', properties: { tick: { type: 'integer', minimum: 0 } }, required: ['tick'] } },
@@ -190,6 +198,10 @@ function tools (cfg) {
   return t
 }
 
+// Lobster's advice to declare a global that's never reassigned with let: hundreds of lines on every compile, about globals
+// games may reassign (a save's load does), so it's left out of what the agent and its log see (#266).
+const quiet = (s) => String(s).replace(/^[^\n]*: warning: use `let` to declare `[^`\n]*`\r?(\n|$)/gm, '')
+
 function run (args, cwd, timeoutS) {
   return new Promise(resolve => {
     const p = spawn(args[0], args.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
@@ -198,7 +210,7 @@ function run (args, cwd, timeoutS) {
     p.stderr.on('data', d => { out += d })
     const timer = setTimeout(() => { p.kill(); out += '\n(stopped after ' + timeoutS + ' s)' }, timeoutS * 1000)
     p.on('error', e => { clearTimeout(timer); resolve({ code: -1, out: String(e) }) })
-    p.on('exit', code => { clearTimeout(timer); resolve({ code, out }) })
+    p.on('exit', code => { clearTimeout(timer); resolve({ code, out: quiet(out) }) })
   })
 }
 
@@ -292,6 +304,15 @@ async function call (cfg, sim, name, a) {
       return text(Object.assign({ orders_replayed: keep.length }, r.ok ? r.result : {}))
     }
     case 'creel_viewer': {
+      if (a.save !== undefined) {
+        if (!NAME_RE.test(String(a.save))) return text('a page name is letters, digits, - and _ only', true)
+        const m = await mapOf(sim, cfg)
+        if (m.waiting) return text('no match to save: creel_start one first', true)
+        const f = await frames(sim, 0)
+        const file = path.join(cfg.scratch, a.save + '.html')
+        fs.writeFileSync(file, savedViewerHtml({ map: m, frames: f.frames, notes: notes().all }))
+        return text({ file, frames: f.frames.length, ticks: [f.frames.length ? parseInt(f.frames[0].slice(1)) : 0, sim.tick], bytes: fs.statSync(file).size })
+      }
       if (!sim.viewer) sim.viewer = new Viewer(cfg, sim, notes(), () => {})
       const url = await sim.viewer.start()
       return text({ url, models: url + 'vox', how: 'Open it in a browser on this machine. Click the map to pause and pick; write a note; it reaches creel_notes. The models page turns the game\'s .vox models in 3D, with notes on a voxel.' })
@@ -347,12 +368,20 @@ async function call (cfg, sim, name, a) {
     case 'creel_capture': {
       if (!cfg.capture) break
       const save = path.join(cfg.scratch, '_capture.save')
+      const replay = path.join(cfg.scratch, '_capture.replay.json')
       const png = path.join(cfg.scratch, '_capture.png')
       try { fs.unlinkSync(png) } catch (e) {}
-      const r = await sim.request('save', { path: save })
-      if (!r.ok) return text(r.error, true)
+      if (cfg.capture.some((c) => c.includes('{replay}'))) {  // (the match as its start and orders, for a game with no saves: #266)
+        if (!sim.proc) return text('no match: creel_start one first', true)
+        if (!sim.rewindable) return text('a capture by replay needs a match from creel_start, not a creel_load or pack tests', true)
+        fs.writeFileSync(replay, JSON.stringify({ args: sim.startArgs, orders: sim.orders.map((o) => ({ tick: o.tick, order: o.q })), tick: sim.tick }))
+      }
+      if (cfg.capture.some((c) => c.includes('{save}'))) {
+        const r = await sim.request('save', { path: save })
+        if (!r.ok) return text(r.error, true)
+      }
       const extra = Object.entries(a.args || {}).map(([k, v]) => String(k) + ':' + String(v)).filter(s => /^[\w.,:-]+$/.test(s))
-      const res = await run(fill(cfg.capture, { lobster: cfg.lobster, save, png, scratch: cfg.scratch }, sim.startArgs).concat(extra), cfg.cwd, cfg.timeout_s)
+      const res = await run(fill(cfg.capture, { lobster: cfg.lobster, save, replay, png, tick: String(sim.tick), scratch: cfg.scratch }, sim.startArgs).concat(extra), cfg.cwd, cfg.timeout_s)
       if (!fs.existsSync(png)) return text('no picture (exit ' + res.code + '): ' + res.out.slice(-2000), true)
       return { content: [{ type: 'image', data: fs.readFileSync(png).toString('base64'), mimeType: 'image/png' }] }
     }
@@ -426,4 +455,4 @@ function main () {
 }
 
 if (require.main === module) main()
-module.exports = { loadConfig, tools, fill, Sim }
+module.exports = { loadConfig, tools, fill, quiet, Sim }

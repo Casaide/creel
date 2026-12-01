@@ -39,6 +39,7 @@ function check (ok, what) {
 
 async function main () {
   await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '0' } })
+  const list = (await rpc('tools/list', {})).result.tools.map(t => t.name)
   const names = body(await tool('creel_names', {}))
   check(names.commands.length === 0 && names.unit_types.length === 0, 'no addon: no RTS commands, no unit types (' + JSON.stringify(names.commands) + ')')
   const ships = [[0, 1, 5000, 5000, 100, 0, 500], [1, 2, 30000, 5000, -100, 0, 500]]
@@ -68,6 +69,21 @@ async function main () {
   check(frames.frames.length > 0 && /30000/.test(frames.frames[0]), 'the viewer records the bodies')
   const tests = body(await tool('creel_run_tests', { suite: 'bare' }))
   check(tests.passed === true, 'the game\'s own tests run (' + tests.tail + ')')
+  const replay = body(await tool('creel_run_tests', { suite: 'replay' }))
+  check(replay.passed === true, 'a match rebuilt from a replay is the same match (' + replay.tail + ')')
+  // the viewer saved as one page with the match in it (#266), for a person who can't reach this machine
+  const bad = await tool('creel_viewer', { save: '../out' })
+  check(bad.isError, 'a saved page\'s name stays in the scratch folder')
+  const saved = body(await tool('creel_viewer', { save: 'match' }))
+  const page = saved.file ? fs.readFileSync(saved.file, 'utf8') : ''
+  check(saved.frames > 0 && /window\.CREEL_MODE = 'saved'/.test(page) && /"frames":\["\[0,/.test(page) && /<title>bare<\/title>/.test(page),
+    'the saved page has the viewer and every frame (' + JSON.stringify(saved) + ')')
+  // a picture by replay (#266): the window rebuilds the match from its start and orders, so a game with no saves has one
+  check(list.includes('creel_capture'), 'the bare game offers capture')
+  if (process.env.DISPLAY) {
+    const shot = await tool('creel_capture', {})
+    check(!shot.isError && shot.content[0].type === 'image' && shot.content[0].data.length > 1000, 'a capture by replay gives a picture (' + JSON.stringify(shot).slice(0, 300) + ')')
+  } else console.log('(no DISPLAY: creel_capture not run; xvfb-run ./check.sh runs it)')
   console.log(`test_mcp_bare: ${passed} passed, ${failed} failed`)
   proc.kill()
   process.exit(failed ? 1 : 0)

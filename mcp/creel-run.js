@@ -3,7 +3,7 @@
 // scripts and CI. It runs a game's match from its start args (or a save), steps it, gives orders, asks what's there, and
 // prints one JSON document: every step's result, the hash every `hash_every` ticks, and whether it all held.
 //
-//   node creel/mcp/creel-run.js <creel-mcp.json> <script.json> [out.json]
+//   node creel/mcp/creel-run.js <creel-mcp.json> <script.json> [out.json] [--html page.html]   (--html: the run as a page that plays it)
 //
 // The script (mcp/README.md, "The runner"):
 //   { "start": { <the game's start args> }, "load": "<a save's name, to resume it: optional>",
@@ -17,6 +17,7 @@
 const fs = require('fs')
 const path = require('path')
 const { loadConfig, Sim } = require('./creel-mcp.js')
+const { frames, mapOf, savedViewerHtml } = require('./viewer.js')
 
 const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/
 const STEP_MAX = 72000 // serve.lobster's MCP_MAX_STEP: an hour of ticks a request
@@ -95,9 +96,12 @@ async function runScript (cfg, sim, script) {
 }
 
 async function main () {
-  const [cfgFile, scriptFile, outFile] = process.argv.slice(2)
-  if (!cfgFile || !scriptFile) {
-    process.stderr.write('usage: node creel-run.js <creel-mcp.json> <script.json> [out.json]\n')
+  const argv = process.argv.slice(2)
+  const h = argv.indexOf('--html')
+  const htmlFile = h >= 0 ? argv.splice(h, 2)[1] : null
+  const [cfgFile, scriptFile, outFile] = argv
+  if (!cfgFile || !scriptFile || (h >= 0 && !htmlFile)) {
+    process.stderr.write('usage: node creel-run.js <creel-mcp.json> <script.json> [out.json] [--html page.html]\n')
     process.exit(2)
   }
   const cfg = loadConfig(cfgFile)
@@ -105,6 +109,14 @@ async function main () {
   const sim = new Sim(cfg, s => process.stderr.write(String(s).replace(/\n?$/, '\n')))
   let out
   try { out = await runScript(cfg, sim, script) } catch (e) { out = { ok: false, error: String(e.message || e) } }
+  if (htmlFile) {  // (the run as a page that plays it back: the viewer with its frames in it, #266; a failed run too)
+    try {
+      const m = await mapOf(sim, cfg)
+      if (m.waiting) throw new Error(m.why || 'no match')
+      fs.writeFileSync(htmlFile, savedViewerHtml({ map: m, frames: (await frames(sim, 0)).frames, title: path.basename(scriptFile, '.json') }))
+      out.html = htmlFile
+    } catch (e) { out.html_error = String(e.message || e) }
+  }
   sim.stop()
   const text = JSON.stringify(out, null, 1) + '\n'
   if (outFile) fs.writeFileSync(outFile, text)

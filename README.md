@@ -72,7 +72,9 @@ creel check               # compile the game's programs, then run its tests
 creel test [suite]        # the game's test suites (creel.json "tests")
 creel run                 # the game (creel.json "main")
 creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
-creel replay run.json     # drive the headless sim from a script
+creel replay run.json     # drive the headless sim from a script (--html page.html: the run as a page that plays it)
+creel call start '{"args":{}}' step '{"ticks":600}' bodies   # the MCP's tools from the command line, on one sim
+creel update              # Creel's newest main, for a game that follows it instead of pinning a commit
 creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
 creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a content hash
 creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/packs/my_mod-0.1.0.zip
@@ -83,6 +85,16 @@ creel doctor              # what's found where
 ```
 
 A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same keys as a `creel-mcp.json`).
+
+To keep Creel inside the game's repository and follow its main rather than a pinned commit, add it first and make the
+game around it; `creel new` uses a `creel/` it finds there:
+
+```
+git init my-game && cd my-game
+git submodule add -b main https://github.com/Casaide/creel.git creel
+node creel/bin/creel.js new .
+node creel/bin/creel.js update      # later: Creel's newest main
+```
 
 ## Coming soon
 
