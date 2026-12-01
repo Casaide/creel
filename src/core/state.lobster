@@ -34,3 +34,15 @@ var at_parent = []::int
 var at_dx = []::int
 var at_dy = []::int
 var sim_seed = 0  // the match's seed (gen/start's setup_world): scripts' random streams start from it
+
+// Columns by name (core/columns): the ones core, an addon or a game registers beyond the engine's own. Not state: the
+// program registers them as it loads.
+def column_get_fn(i:int) -> int
+
+class Column:
+    name:string
+    owner:string
+    per:string    // "unit", "building", "body" or "player"
+    get:column_get_fn  // its value for the unit, building or body slot, or the player
+
+var columns_added = []::Column  // not state

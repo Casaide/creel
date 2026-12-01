@@ -180,6 +180,15 @@ check(call("bad")[0] == -999, "a bad call is the pack\'s error, not a crash")
 let ek = event_kind_add("docked")
 check(ek > EV_EXPIRED and ek < EV_PACK and event_kind_add("docked") == ek and ev_kind("docked") == ek and ev_name(ek) == "docked", "an event kind of the game\'s own")
 
+// ---- columns by name
+check(UNIT_COLUMN_NAMES.length == unit_columns().length and BUILDING_COLUMN_NAMES.length == building_columns().length and BODY_COLUMN_NAMES.length == body_columns().length, "every engine column has a name")
+let hpv, hpok = column_value("unit", "x", 0)
+let _nv, nope = column_value("unit", "nope", 0)
+check(hpok and hpv == u_x[0] and not nope, "a column by name")
+column_add("heat", "game", "unit") i: u_x[i] / 100
+let heat, heatok = column_value("unit", "heat", 1)
+check(heatok and heat == u_x[1] / 100 and (find(columns_all()) c: c.name == "heat" and c.owner == "game") >= 0, "a game\'s own column: {heat}")
+
 // ---- the sim's globals, for a game's reset and save code
 let gfiles = creel_sim_files()
 check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0 and (find(gfiles): _ == "lib/fog.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")

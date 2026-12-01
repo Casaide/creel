@@ -71,6 +71,7 @@ is missing is left out.
 | `creel_schema` | What this build has, in the engine's words: its systems in tick order and who added each (core, an addon, the game), the event kinds, the Lua functions with their owner and whether they change the sim, the commands, the query masks, the tick rate, the tile, the map size and the game's addons. |
 | `creel_query` | Asks the colliders as any engine's physics does: a ray or a swept circle (every hit, nearest first, with the point and the surface normal), or what overlaps a circle or a box. |
 | `creel_entity` | Any entity by id, unit, building or body: what, where, whose, who commands it, what it rides, and its own fields. |
+| `creel_column` | One column of state by name across the match (every unit's `hp`, a pack's `meal`), as id and value pairs. `creel_schema` lists the columns and who owns each. |
 | `creel_bodies` | Bodies (shots, probes, anything a script spawns), filtered like units. |
 | `creel_eval` | Runs Lua against the sim as it is, read-only, and gives what it returns: an agent's question ("what does a ray from here hit?"), never a move. It works before a match too, for the maths. |
 | `creel_viewer` | Opens the viewer: a page on this machine that plays the match as the agent runs it, with a timeline back to the start. A client that shows MCP Apps shows it inline. |

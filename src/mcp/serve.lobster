@@ -363,6 +363,13 @@ def mcp_schema() -> JV:
     masks.set("bodies", jint(Q_BODIES))
     masks.set("all", jint(Q_ALL))
     o.set("masks", masks)
+    let cols = map(columns_all()) c:
+        let v = jobj()
+        v.set("name", jstr(c.name))
+        v.set("owner", jstr(c.owner))
+        v.set("per", jstr(c.per))
+        v
+    o.set("columns", jarr(cols))
     o.set("tick_hz", jint(TICK_HZ))
     o.set("tile", jint(TILE))
     o.set("map", mcp_ints([ W, H ]))
@@ -430,9 +437,37 @@ def mcp_entity(q:JV) -> string, JV:
     o.set("owner", jint(entity_owner(id)))
     o.set("controller", jint(controller_of(id)))
     o.set("attached_to", jint(attached_to(id)))
+    let per = if what == E_UNIT: "unit" elif what == E_BUILDING: "building" else: "body"
+    let slot = if what == E_UNIT: index_of(id) elif what == E_BUILDING: b_index_of(id) else: body_index(id)
+    let cv = jobj()
+    for(columns_all()) c:
+        if c.per == per:
+            let v, ok = column_value(per, c.name, slot)
+            if ok: cv.set(c.name, jint(v))
+    o.set("columns", cv)
     if what == E_UNIT: o.set("unit", mcp_unit(index_of(id)))
     elif what == E_BUILDING: o.set("building", mcp_building(b_index_of(id)))
     else: o.set("body", mcp_body(body_index(id)))
+    return "", o
+
+// One column across the match: each unit's, building's, body's or player's value (ids to pick some), at most limit.
+def mcp_column(q:JV) -> string, JV:
+    let name = gstr(q, "name", "")
+    let per = gstr(q, "per", "unit")
+    let limit = gint(q, "limit", 500)
+    let known = exists(columns_all()) c: c.per == per and c.name == name
+    if not known:
+        return "no {per} column \"{name}\" (creel_schema lists them)", jnull()
+    let ids = if per == "unit": u_id elif per == "building": b_id elif per == "body": bd_id else: map(num_players) p: p
+    let out = []::JV
+    for(ids) id, slot:
+        if out.length < limit and mcp_wanted(q, "ids", id) and (per != "body" or bd_alive[slot] != 0):
+            let v, _ok = column_value(per, name, slot)
+            out.push(mcp_ints([ id, v ]))
+    let o = jobj()
+    o.set("per", jstr(per))
+    o.set("name", jstr(name))
+    o.set("values", jarr(out))  // [id (a player's number for per player), value]
     return "", o
 
 def mcp_bodies(q:JV) -> JV:
@@ -528,7 +563,7 @@ def mcp_eval(q:JV) -> string, JV:
 let MCP_INTS = [ "a", "b", "c", "d", "cx", "cy", "id", "limit", "player", "queue", "since", "stuck_limit", "ticks", "x", "y",
     "x0", "y0", "x1", "y1", "r", "skip", "entity" ]
 let MCP_INT_LISTS = [ "ids", "owner", "kind", "rect", "mask" ]
-let MCP_STRS = [ "cmd", "pack", "path", "shape", "code" ]
+let MCP_STRS = [ "cmd", "pack", "path", "shape", "code", "name", "per" ]
 
 def mcp_whole(v:JV) -> bool: return v.kind == J_INT or (v.kind == J_FLOAT and float(int(v.f)) == v.f)  // (the reader reads every number as a float)
 
@@ -628,6 +663,7 @@ def mcp_handle(q:JV) -> string, JV:
         case "entity": return mcp_entity(q)
         case "bodies": return "", mcp_bodies(q)
         case "frames": return "", mcp_frames_of(q)
+        case "column": return mcp_column(q)
         case "map": return "", mcp_map()
         case "save", "load":
             let path = gstr(q, "path", "")
