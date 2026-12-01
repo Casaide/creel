@@ -1,4 +1,4 @@
-// A zip file from a list of { name, data } (deflated), in plain Node: for creel pack (#264).
+// A zip file from a list of { name, data, mode? } (deflated), in plain Node: for creel pack (#264).
 'use strict'
 const zlib = require('zlib')
 const { crc32 } = require('../mcp/raster.js')
@@ -22,9 +22,10 @@ function zip (files) {
     local.writeUInt32LE(packed.length, 18); local.writeUInt32LE(data.length, 22); local.writeUInt16LE(name.length, 26); local.writeUInt16LE(0, 28)
     parts.push(local, name, packed)
     const c = Buffer.alloc(46)
-    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10)
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(f.mode ? 0x0314 : 20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x0800, 8); c.writeUInt16LE(8, 10)
     c.writeUInt16LE(DOS_TIME, 12); c.writeUInt16LE(DOS_DATE, 14); c.writeUInt32LE(crc, 16); c.writeUInt32LE(packed.length, 20)
     c.writeUInt32LE(data.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(offset, 42)
+    if (f.mode) c.writeUInt32LE(((0o100000 | f.mode) << 16) >>> 0, 38)  // (made on Unix: its mode, so a run script stays runnable)
     central.push(c, name)
     offset += 30 + name.length + packed.length
   }

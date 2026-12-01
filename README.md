@@ -73,7 +73,9 @@ creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
 creel replay run.json     # drive the headless sim from a script
 creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
 creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a content hash
+creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/packs/my_mod-0.1.0.zip
 creel build               # the game compiled to a pak beside Lobster and what it ships (creel.json "ship")
+creel build --target windows --zip   # for another OS: the same pak beside that OS's Lobster (creel.json "lobster_for")
 creel doctor              # what's found where
 ```
 
@@ -81,8 +83,8 @@ A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same 
 
 ## Coming soon
 
-- `creel voxel <file>`: open a voxel model or `.vox` file in a live preview, and write one back out.
-- `creel build` for other platforms than the one it runs on (Mac, Steam Deck, Android, Windows), and signed packs.
+- Writing a `.vox` back out (the MCP's `creel_vox` and its models page show them, with notes on a voxel).
+- `creel build` for Android, and Lobster builds for each OS fetched for you instead of named in `"lobster_for"`.
 - Pad and touch play as engine modules. The camera, world drawing, selection, orders, minimap, the kit a HUD is drawn
   with and the steps of a match's frame are here, and `examples/plain/src/loop.lobster` is a plain frame loop to start
   from. A game's own loop, menus and panels (top bar, command panel, tech tree) stay in the game.

@@ -9,8 +9,14 @@
 //   creel replay <script.json> [out]  drive the headless sim from a script (mcp/creel-run.js)
 //   creel addons                      the addons there are, and which the game uses
 //   creel add <addon>                 use an addon: into creel.json, and the import line to add
-//   creel pack <dir>                  a mod or content pack as a zip, its pack.json checked, with a content hash
-//   creel build [program]             a runnable build: the game compiled to a pak, beside Lobster and what it ships
+//   creel pack <dir> [--sign <key>]   a mod or content pack as a zip, its pack.json checked, with a content hash;
+//                                     signed with a key from creel keygen, a .sig beside it
+//   creel keygen [name]               a signing key for packs: keys/<name>.key (keep it) and keys/<name>.pub (share it)
+//   creel verify <zip> [--key <pub>]  a pack's signature: the zip is what was signed, by that key if one is given
+//   creel build [program] [--target <os>] [--zip]
+//                                     a runnable build: the game compiled to a pak, beside Lobster and what it ships;
+//                                     for another OS (linux, macos, windows) with creel.json "lobster_for" naming its
+//                                     Lobster
 //   creel doctor                      what's found where: Lobster, its version, Creel, the game
 //
 // The game's creel.json (found from the current folder up):
@@ -18,7 +24,7 @@
 //     "main": "game.lobster", "check": ["game.lobster", "mcp_server.lobster"],
 //     "tests": { "sim": ["{lobster}", "test_sim.lobster"] },
 //     "addons": { "synth": "0.1.0" },
-//     "ship": ["data", "assets"], "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
+//     "ship": ["data", "assets"], "lobster_for": { "windows": "~/lobster-win/lobster.exe" }, "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
 //     "mcp": { "server": "mcp_server.lobster", "start_help": "...", "capture": [...] } }
 // LOBSTER in the environment overrides "lobster".
 'use strict'
@@ -64,6 +70,17 @@ function addons () {
     if (fs.existsSync(f)) out[n] = JSON.parse(fs.readFileSync(f, 'utf8'))
   }
   return out
+}
+
+// args without its --flags, and the flags: --name value, or --name alone (true).
+function flags (args, valued) {
+  const rest = []; const f = {}
+  for (let k = 0; k < args.length; k++) {
+    const m = /^--([a-z-]+)$/.exec(args[k])
+    if (!m) { rest.push(args[k]); continue }
+    if (valued.includes(m[1])) { if (k + 1 >= args.length) die(`--${m[1]} needs a value`); f[m[1]] = args[++k] } else f[m[1]] = true
+  }
+  return [rest, f]
 }
 
 const fill = (args, p) => args.map((a) => a.replace('{lobster}', p.lobster))
@@ -238,7 +255,8 @@ function filesUnder (dir, rel = '') {
   return out
 }
 
-function cmdPack (args) {
+function cmdPack (argv) {
+  const [args, opt] = flags(argv, ['sign'])
   const dir = path.resolve(args[0] || '.')
   const mf = path.join(dir, 'pack.json')
   if (!fs.existsSync(mf)) die(`no pack.json in ${dir}`)
@@ -268,17 +286,83 @@ function cmdPack (args) {
   const outDir = path.resolve(p ? p.root : '.', 'dist', 'packs')
   fs.mkdirSync(outDir, { recursive: true })
   const out = path.join(outDir, `${m.id}-${m.version}.zip`)
-  fs.writeFileSync(out, require('./zip.js').zip(entries))
+  const zipped = require('./zip.js').zip(entries)
+  fs.writeFileSync(out, zipped)
   say(`${m.id}@${m.version}: ${files.length} files, content ${hash}`)
   say(`  ${out}`)
+  if (opt.sign) {
+    const key = crypto.createPrivateKey(fs.readFileSync(path.resolve(opt.sign)))
+    const pub = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' })
+    const sha = crypto.createHash('sha256').update(zipped).digest('hex')
+    const signed = `creel-pack\n${m.id}\n${m.version}\n${sha}\n`
+    const sig = { id: m.id, version: m.version, sha256: sha, signer: fingerprint(pub), key: pub, signature: crypto.sign(null, Buffer.from(signed), key).toString('base64') }
+    fs.writeFileSync(out + '.sig', JSON.stringify(sig, null, 1) + '\n')
+    say(`  signed by ${sig.signer}: ${out}.sig`)
+  }
   return 0
 }
 
-function cmdBuild (args) {
+// A public key's short name: the first 16 hex of the sha256 of its DER.
+function fingerprint (pubPem) {
+  const crypto = require('crypto')
+  return crypto.createHash('sha256').update(crypto.createPublicKey(pubPem).export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 16)
+}
+
+function cmdKeygen (args) {
+  const crypto = require('crypto')
+  const name = args[0] || 'packs'
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) die('a key name is letters, digits, - and _')
+  const dir = path.resolve('keys')
+  const keyFile = path.join(dir, name + '.key')
+  if (fs.existsSync(keyFile)) die(`${keyFile} is there already: a new key would orphan what it signed`)
+  fs.mkdirSync(dir, { recursive: true })
+  const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
+  fs.writeFileSync(keyFile, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 })
+  const pub = publicKey.export({ type: 'spki', format: 'pem' })
+  fs.writeFileSync(path.join(dir, name + '.pub'), pub)
+  if (!fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), '*.key\n')
+  say(`key ${fingerprint(pub)}: ${keyFile} signs (keep it out of git; keys/.gitignore does), ${name}.pub checks`)
+  return 0
+}
+
+function cmdVerify (argv) {
+  const crypto = require('crypto')
+  const [args, opt] = flags(argv, ['key'])
+  if (!args[0]) die('creel verify <zip> [--key <pub>]')
+  const zipFile = path.resolve(args[0])
+  if (!fs.existsSync(zipFile + '.sig')) { say(`${args[0]}: not signed (no .sig beside it)`); return 1 }
+  let sig
+  try { sig = JSON.parse(fs.readFileSync(zipFile + '.sig', 'utf8')) } catch (e) { say(`${args[0]}.sig isn't JSON`); return 1 }
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(zipFile)).digest('hex')
+  if (sha !== sig.sha256) { say(`${args[0]}: CHANGED since it was signed`); return 1 }
+  const signed = `creel-pack\n${sig.id}\n${sig.version}\n${sha}\n`
+  let ok = false
+  try { ok = crypto.verify(null, Buffer.from(signed), crypto.createPublicKey(sig.key), Buffer.from(sig.signature, 'base64')) } catch (e) {}
+  if (!ok) { say(`${args[0]}: the signature is BAD`); return 1 }
+  if (opt.key && fingerprint(fs.readFileSync(path.resolve(opt.key), 'utf8')) !== fingerprint(sig.key)) {
+    say(`${args[0]}: signed, but by ${fingerprint(sig.key)}, not that key`); return 1
+  }
+  say(`${sig.id}@${sig.version}: signed by ${fingerprint(sig.key)}${opt.key ? ' (that key)' : ''}, unchanged`)
+  return 0
+}
+
+// An OS by any of its names, as Node calls it.
+const OS = { linux: 'linux', macos: 'darwin', mac: 'darwin', darwin: 'darwin', windows: 'win32', win: 'win32', win32: 'win32' }
+const OS_NAME = { linux: 'linux', darwin: 'macos', win32: 'windows' }
+
+function cmdBuild (argv) {
+  const [args, opt] = flags(argv, ['target'])
   const p = loadProject()
   const prog = args[0] || p.main
   if (!prog) die('creel build <program> (or "main" in creel.json)')
-  const out = path.join(p.root, 'dist', p.name + '-' + process.platform)
+  const target = opt.target ? OS[String(opt.target).toLowerCase()] : process.platform
+  if (!target) die(`--target: linux, macos or windows`)
+  // The Lobster that runs it there: this one for this OS, else creel.json's "lobster_for" (the pak is the same for all).
+  const lf = p.lobster_for || {}
+  const runner = target === process.platform && !lf[OS_NAME[target]] ? p.lobster : home(lf[OS_NAME[target]] || lf[target] || '')
+  if (!runner) die(`no Lobster for ${OS_NAME[target]}: build it there (or get its release) and name it in creel.json "lobster_for": { "${OS_NAME[target]}": "<path>" }`)
+  if (!fs.existsSync(runner)) die(`${runner} (Lobster for ${OS_NAME[target]}) isn't there`)
+  const out = path.join(p.root, 'dist', p.name + '-' + OS_NAME[target])
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   const pak = path.join(p.cwdAbs, 'default.lpak')
@@ -286,19 +370,27 @@ function cmdBuild (args) {
   const r = run([p.lobster, '--rpak', prog], p.cwdAbs)
   if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
   fs.renameSync(pak, path.join(out, 'default.lpak'))
-  const bin = path.basename(p.lobster)
-  fs.copyFileSync(p.lobster, path.join(out, bin))
+  const bin = path.basename(runner)
+  fs.copyFileSync(runner, path.join(out, bin))
   fs.chmodSync(path.join(out, bin), 0o755)
+  if (target === 'win32') {  // (the DLLs beside lobster.exe go too)
+    for (const f of fs.readdirSync(path.dirname(runner))) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(path.dirname(runner), f), path.join(out, f))
+  }
   for (const s of p.ship || []) {
     const from = path.resolve(p.cwdAbs, s)
     if (!fs.existsSync(from)) { say(`ship: ${s} isn't there`); return 1 }
     fs.cpSync(from, path.join(out, path.relative(p.cwdAbs, from)), { recursive: true })
   }
-  const launcher = process.platform === 'win32' ? 'run.bat' : 'run.sh'
-  fs.writeFileSync(path.join(out, launcher), process.platform === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} "$@"\n`)
-  if (process.platform !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
-  say(`${p.name}: built ${prog} for ${process.platform} in ${out}`)
+  const launcher = { win32: 'run.bat', darwin: 'run.command', linux: 'run.sh' }[target]
+  fs.writeFileSync(path.join(out, launcher), target === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} "$@"\n`)
+  if (target !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
+  say(`${p.name}: built ${prog} for ${OS_NAME[target]} in ${out}`)
   say(`  ${launcher} runs it; ${(p.ship || []).length} folders shipped beside it`)
+  if (opt.zip) {  // (one file to hand out; the zip keeps the run bits)
+    const entries = filesUnder(out).map((f) => ({ name: p.name + '/' + f, data: fs.readFileSync(path.join(out, f)), mode: (fs.statSync(path.join(out, f)).mode & 0o111) ? 0o755 : 0o644 }))
+    fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
+    say(`  ${out}.zip`)
+  }
   return 0
 }
 
@@ -331,6 +423,8 @@ function main (argv) {
     case 'doctor': return cmdDoctor()
     case 'pack': return cmdPack(args)
     case 'build': return cmdBuild(args)
+    case 'keygen': return cmdKeygen(args)
+    case 'verify': return cmdVerify(args)
     default: {
       const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 16).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')
       say(head)
