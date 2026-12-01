@@ -457,7 +457,8 @@ function buildAndroid (p, prog) {
   const mk = path.join(jni, 'Android.mk')
   fs.writeFileSync(mk, fs.readFileSync(mk, 'utf8')
     .replace(/^LOBSTER_PATH := .*$/m, `LOBSTER_PATH := ${devRel}`)
-    .replace('$(LOBSTER_PATH)/compiled_lobster/src/compiled_lobster.cpp', 'compiled_lobster.cpp'))
+    .replace('$(LOBSTER_PATH)/compiled_lobster/src/compiled_lobster.cpp', 'compiled_lobster.cpp')
+    .replace(/^(\s*)\$\(LOBSTER_PATH\)\/dev\/src \\$/m, '$1$(LOCAL_PATH)/$(LOBSTER_PATH)/src \\'))  // (the template's is from where ndk-build runs)
   // the game's id and name
   const gradle = path.join(out, 'app', 'build.gradle')
   const ndk = and.ndk || process.env.ANDROID_NDK_VERSION  // (the NDK to build with, where there are several)
