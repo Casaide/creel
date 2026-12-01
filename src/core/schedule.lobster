@@ -51,3 +51,33 @@ def schedule_run():
 
 // The schedule as text, one system a line: "<name> (<owner>)" (the MCP's creel_schema, docs).
 def schedule_lines() -> [string]: return map(systems) s: "{s.name} ({s.owner})"
+
+// ---- addons install themselves (#264)
+// An addon's module calls addon_install at its top level, so importing it is taking it: the default schedule runs each
+// installer, in import order, once core's and the kit's systems are in, and the installer puts its systems where it
+// wants them (schedule_after "match", say). start_add adds a step to the match's start, after the world is set up.
+
+class Install:
+    name:string
+    run:system_fn
+
+var installs = []::Install  // not state: what the program imported
+var start_steps = []::System  // not state: the same
+
+def addon_install(name:string, run:system_fn):
+    if (find(installs): _.name == name) < 0: installs.push(Install { name, run })
+
+def installs_run():
+    for(installs) a:
+        let f = a.run
+        f()
+
+def addon_installed(name:string) -> bool: return (find(installs): _.name == name) >= 0
+
+def start_add(name:string, owner:string, run:system_fn):
+    if (find(start_steps): _.name == name) < 0: start_steps.push(System { name, owner, run })
+
+def starts_run():
+    for(start_steps) s:
+        let f = s.run
+        f()

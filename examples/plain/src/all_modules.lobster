@@ -1,6 +1,8 @@
 // Every Creel module, in the order a game imports them (the window, drawing, sound and network included).
 // Compiled by ../../../check.sh: a module that names something only a game has fails here.
 import from "../../../src"
+import from "../../../addons/visibility"
+import from "../../../addons/fog-look"
 import std
 import vec
 import color
@@ -43,6 +45,7 @@ import lib.expand
 import lib.bot
 import lib.walls_ai
 import lib.world
+import visibility
 import gen.json
 import gen.sha256
 import gen.rng

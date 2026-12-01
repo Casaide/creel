@@ -52,8 +52,8 @@ def step():
     tick++
 
 // The systems every match ran before the schedule (#264), in World.step's order, by who will own them: core (Lua's
-// hooks, the spatial index, the tile map, movement), the RTS kit, and visibility. A game adds its own, or takes one out,
-// after this and before the first tick.
+// hooks, the spatial index, the tile map, movement) and the RTS kit; then the addons imported install theirs. A game adds
+// its own, or takes one out, after this and before the first tick.
 var units_before_fight = 0  // unit_changes before healing and fighting: the spatial index is rebuilt if they changed it
 
 def sim_schedule():
@@ -84,7 +84,6 @@ def sim_schedule():
             for(u_kind) k, i:
                 if contains(hook_tick_types, k): hook_unit_tick(i)
     schedule_add("match", "rts-kit"): match_tick()
-    schedule_add("fog", "visibility"): fog_tick()
     schedule_add("trails", "rts-kit"): trails_tick()
     schedule_add("grows", "rts-kit"): grows_tick()
     schedule_add("abilities", "rts-kit"): abilities_tick()
@@ -111,6 +110,7 @@ def sim_schedule():
         trace("separate")
     schedule_add("bodies", "core"): bodies_tick()
     schedule_add("attachments", "core"): attachments_tick()
+    installs_run()  // (the addons the program imported: visibility's fog, after "match")
 
 var trace_tick = -1
 

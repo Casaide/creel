@@ -1,4 +1,5 @@
 import core.state
+import core.schedule
 
 // ------------------------------------------------------------------ state
 // The World's arrays (world.gd, units.gd, sim_map.gd), as globals. Units are parallel int columns
@@ -757,3 +758,20 @@ def building_rect(b:int) -> int, int, int, int:
     let x = b_cx[b] * TILE
     let y = b_cy[b] * TILE
     return x, y, x + b_sx[b] * TILE - 1, y + b_sy[b] * TILE - 1
+
+// ---- the tile map's sight index: what blocks sight, per CHUNK x CHUNK block (core: line of sight over the map is the
+// tile map's, whoever asks; lib/map keeps it up to date)
+var opaque_chunks = []::int  // sight-blocking cells per CHUNK x CHUNK block
+var level_chunks = []::int   // the highest level per block
+var chunk_w = 0
+
+def make_chunks():
+    chunk_w = (W + CHUNK - 1) / CHUNK
+    let ch = (H + CHUNK - 1) / CHUNK
+    opaque_chunks = map(chunk_w * ch): 0
+    level_chunks = map(chunk_w * ch): 0
+    for(W * H) c:
+        let b = (c / W / CHUNK) * chunk_w + (c % W) / CHUNK
+        opaque_chunks[b] += opaque[c]
+        level_chunks[b] = max(level_chunks[b], level[c])
+var sight_cache_version = 0  // bumped when a cell starts or stops blocking sight (map.lobster refresh)

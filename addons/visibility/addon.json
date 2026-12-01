@@ -6,10 +6,13 @@
     "core"
   ],
   "modules": [
-    "src/lib/fog.lobster"
+    "addons/visibility/lib/fog.lobster",
+    "addons/visibility/visibility.lobster"
   ],
   "systems": [
     "fog"
   ],
-  "status": "mapped"
+  "status": "moved",
+  "import_from": "addons/visibility",
+  "entry": "visibility"
 }

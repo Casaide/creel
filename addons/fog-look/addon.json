@@ -7,8 +7,9 @@
     "visibility"
   ],
   "modules": [
-    "src/game/fog_look.lobster"
+    "addons/fog-look/game/fog_look.lobster"
   ],
   "systems": [],
-  "status": "mapped"
+  "status": "moved",
+  "import_from": "addons/fog-look"
 }

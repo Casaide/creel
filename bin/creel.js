@@ -89,7 +89,7 @@ function cmdNew (args) {
   const fromSrc = path.relative(src, CREEL).split(path.sep).join('/')
   const plain = path.join(CREEL, 'examples', 'plain', 'src')
   for (const f of fs.readdirSync(path.join(plain, 'hooks'))) fs.copyFileSync(path.join(plain, 'hooks', f), path.join(src, 'hooks', f))
-  const mods = fs.readFileSync(path.join(plain, 'sim_modules.lobster'), 'utf8').replace('import from "../../../src"', `import from "${fromSrc}/src"`)
+  const mods = fs.readFileSync(path.join(plain, 'sim_modules.lobster'), 'utf8').split('import from "../../../').join(`import from "${fromSrc}/`)
   fs.writeFileSync(path.join(src, 'sim_modules.lobster'), mods)
   fs.writeFileSync(path.join(src, 'mcp_server.lobster'), [
     `// ${name}'s side of Creel's MCP (${creelRel}/mcp/README.md): how a match starts, steps and saves.`,
@@ -130,7 +130,7 @@ function cmdNew (args) {
     cwd: 'src',
     check: ['mcp_server.lobster', 'test_game.lobster'],
     tests: { game: ['{lobster}', 'test_game.lobster'] },
-    addons: {},
+    addons: Object.fromEntries(['visibility', 'fog-look'].map((n) => [n, addons()[n].version])),  // (the template's sim takes these)
     mcp: { server: 'mcp_server.lobster', start_help: 'args: the game\'s own (write them here once mcp_start reads them)' }
   }
   fs.writeFileSync(path.join(root, 'creel.json'), JSON.stringify(project, null, 2) + '\n')
@@ -217,7 +217,9 @@ function cmdAdd (args) {
   say(`${want.join(', ')} in creel.json`)
   const creelFromSrc = path.relative(p.cwdAbs, CREEL).split(path.sep).join('/')
   for (const x of want) {
-    if (all[x].status === 'moved') say(`  add to the game's programs: import from "${creelFromSrc}/${all[x].import_from}", then its modules (${all[x].modules.map((m) => path.basename(m, '.lobster')).join(', ')})`)
+    if (all[x].status !== 'moved') continue
+    say(`  ${x}: import from "${creelFromSrc}/${all[x].import_from}" beside the game's import from Creel's src, then its modules`)
+    if (all[x].entry) say(`    and import ${all[x].entry} after lib.world: that installs it`)
   }
 }
 

@@ -1,5 +1,7 @@
 // Every module of the sim, the bots, the match start and Lua for mods: what a headless program imports.
 import from "../../../src"
+import from "../../../addons/visibility"
+import from "../../../addons/fog-look"
 import std
 import vec
 import dictionary
@@ -43,6 +45,7 @@ import lib.expand
 import lib.bot
 import lib.walls_ai
 import lib.world
+import visibility
 import gen.setup
 import gen.modes
 import gen.start

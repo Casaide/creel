@@ -71,8 +71,8 @@ What every game builds on, in core:
 | `lib/world` (the tick, commands), `lib/state`'s kernel columns, `gen/scenario_out`, `lib/tokens`, `lib/fixed`, `gen/rng`, events, `testkit/invariants`, `testkit/pack_tests` | Core |
 | `lib/spatial`, `lib/map`, `lib/flow`, `lib/movement`, `lib/steering`'s avoidance | Core (spatial index, tile map, navigation) |
 | `lib/combat`, `lib/economy`, `lib/carry`, `lib/recipes`, `lib/tech`, the bot (`bot`, `eco_bot`, `expand`, `scout`, `land`, `ai_cfg`), formations, `game/controls`, `game/order_marks` | Addon: rts-kit |
-| `lib/fog` | Addon: visibility |
-| `game/fog_look` | Addon: fog-look |
+| `lib/fog` | Addon: visibility (moved: `addons/visibility`) |
+| `game/fog_look` | Addon: fog-look (moved: `addons/fog-look`) |
 | `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `voxel_units`, `view/voxel*`, `view/vox`, `model/*`, the shade and low-fog parts of `view/atmosphere` | Addon: iso-world |
 | `src/audio` | Addon: synth (moved: `addons/synth`) |
 | `sidecar/`, `net/swarm` | Addon: transport-swarm |

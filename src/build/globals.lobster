@@ -108,7 +108,15 @@ def gl_folder(dir:string, prefix:string) -> [string]:
 
 // The files the engine's sim globals are in: core/ then lib/, sorted ("core/..." and "lib/..." as Lobster finds them
 // from a game's `import from "<creel>/src"`).
-def creel_sim_files() -> [string]: return append(gl_folder("core", "core"), gl_folder("lib", "lib"))
+// The sim modules of addons that moved out of src/, as Lobster finds them once the game imports from the addon's
+// folder (left out when it doesn't).
+let ADDON_SIM_MODULES = [ "lib/fog.lobster" ]
+
+def creel_sim_files() -> [string]:
+    let out = append(gl_folder("core", "core"), gl_folder("lib", "lib"))
+    for(ADDON_SIM_MODULES) m:
+        if (find(out): _ == m) < 0 and read_file(m, 1): out.push(m)
+    return out
 
 // Every global in `files`, in order. A var whose type can't be told stops the build: give it a type where it's
 // declared (the error names it).

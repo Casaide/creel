@@ -6,20 +6,6 @@
 
 import dictionary
 
-var opaque_chunks = []::int  // sight-blocking cells per CHUNK x CHUNK block
-var level_chunks = []::int   // the highest level per block
-var chunk_w = 0
-
-def make_chunks():
-    chunk_w = (W + CHUNK - 1) / CHUNK
-    let ch = (H + CHUNK - 1) / CHUNK
-    opaque_chunks = map(chunk_w * ch): 0
-    level_chunks = map(chunk_w * ch): 0
-    for(W * H) c:
-        let b = (c / W / CHUNK) * chunk_w + (c % W) / CHUNK
-        opaque_chunks[b] += opaque[c]
-        level_chunks[b] = max(level_chunks[b], level[c])
-
 def fog_visible(p:int, x:int, y:int) -> bool:
     return fog[p][cell_of(x, y)] == VISIBLE
 
@@ -115,7 +101,6 @@ def remember(p:int):
 
 // Sight circles with trees in them, per centre, radius and over_trees, until a tree is felled.
 let sight_cache = dictionary<int, [int]>(4001)
-var sight_cache_version = 0  // bumped when a cell starts or stops blocking sight (map.lobster refresh)
 var sight_cache_for = 0
 
 def stamp(g:[int], lit:[int], cx:int, cy:int, r:int, over_trees:bool):

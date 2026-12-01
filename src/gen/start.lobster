@@ -136,7 +136,7 @@ def setup_world(seed_value:int, map_id:string, sides:[JV], rules:JV, team_ids:[i
         fog_lit.push([]::int)
         fog_seen.push([]::[int])
     fog_memory_setup()
-    for(fog_teams()) team: fog_update_team(team)
+    starts_run()  // (the addons' steps at the start: visibility's first look)
     for(fresh) cell: fresh_at[cell] = 0
     fresh = []
     fresh_was = []

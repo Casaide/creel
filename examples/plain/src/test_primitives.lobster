@@ -182,7 +182,7 @@ check(ek > EV_EXPIRED and ek < EV_PACK and event_kind_add("docked") == ek and ev
 
 // ---- the sim's globals, for a game's reset and save code
 let gfiles = creel_sim_files()
-check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")
+check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0 and (find(gfiles): _ == "lib/fog.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")
 let globs = sim_globals(gfiles)
 check((find(globs) g: g.name == "bd_id" and g.full == "[int]") >= 0, "core\'s state is found")
 check((find(globs) g: g.name == "systems" or g.name == "seat_running") < 0, "what isn\'t state is left out")
