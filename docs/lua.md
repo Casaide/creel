@@ -56,6 +56,7 @@ Lua 5.4, cut to what lockstep needs:
 | `on_hurt(target, by)` | after the tick's blows, for each unit hurt | |
 | `on_death(i, killer)` | unit slot `i` is dying (animals too: `t_animal(u_kind(i))` tells them apart) | |
 | `on_order(code, p, ids, x, y)` | an order with a code from `HOOK_ORDER_BASE` up | |
+| `on_contact(body, hit, x, y, normal)` | body `body` touched `hit` (a unit, building or body id) at `x, y`, the surface facing `normal` (tenths of a degree); once as the touch starts | |
 | `ai_train_score(p, slot, k, score)` | a bot weighs training type `k` | the score |
 | `delivery_level(b, r, level, kind)` | the delivery market (rules economy `deliveries`, #191) weighs a delivery of good `r`: kind 0 a want of building slot `b`, 1 a full workshop `b`'s goods out, 2 workshop `b`'s spare goods to a store | its level: higher goes first |
 | `task_name(i)` | the panel names what unit `i` is doing; may only read | a string, `""` for none |
@@ -98,7 +99,7 @@ ids in columns. Every function checks its arguments: a bad one is an error in th
 - **Deliveries (#191):** `delivery_count()` and `delivery_get(j, field)` read the deliveries under way (field 0 the
   carrier's id, 1 from, 2 to (building ids), 3 the good, 4 how many, 5 its phase: 0 fetching, 1 bringing). Each one
   starts with a `sent` event. What's still asked for is `b_want(b, r)`, what's on its way `b_coming(b, r)`, and what a
-  building offers `offered(b, r)`. What goes first is the rules' (economy `deliveries`: `src/lib/carry.lobster`, "the
+  building offers `offered(b, r)`. What goes first is the rules' (economy `deliveries`: `addons/rts-kit/lib/carry.lobster`, "the
   delivery market") and `delivery_level`'s.
 - **Sight, secrets, healing and holding still (#239):** `reveal(p, x, y, r, ticks)` lends player p's team sight of `r`
   tiles (0 to 32) round `x, y` (sim units) for `ticks`, stamped with its fog as a unit's sight is. `hide_cell(c)` makes
@@ -132,7 +133,43 @@ ids in columns. Every function checks its arguments: a bad one is an error in th
 - **Constants:** `TICK_HZ`, `T_NONE`, `GATHER`, `T_RETURN`, `BUILD`, `T_CARRY`, `GIVE_UP`, `HOOK_ORDER_BASE`. A pack
   that makes up a task of its own uses a code from 100 up.
 
-New API functions are added in `src/lua/api.lobster` (`LA_NAMES` and the switch in `lua_api`), when a rule needs one.
+### Core's primitives (#264)
+
+What any engine gives its scripts, named as engines name them. Every number is an integer: positions and lengths in
+sim units, angles in tenths of a degree (0 to 3599, from +x towards +y), sines and unit vectors in 1/65536ths.
+
+- **Maths** (`src/core/maths.lobster`): `sin_d(a)`, `cos_d(a)`, `angle_of(dx, dy)`, `angle_gap(a, b)` (the short way
+  round, -1800 to 1799), `isqrt(n)`, `vlen(dx, dy)`, `vdist(ax, ay, bx, by)`, `vdot`, `vcross`, `bearing(ax, ay, bx, by)`,
+  `from_angle(a, length)` (x, y), `vrotate(x, y, a)` (x, y). For two movers, each a position and a velocity a tick
+  (`ax, ay, avx, avy, bx, by, bvx, bvy`): `closing_rate(...)` (above 0 while closing), `closest_approach(...)` (the ticks
+  until they're closest, and how close), `time_to_reach(..., reach)` (the first tick they're within `reach`, or -1).
+  Scripts judge; the engine does the maths.
+- **Random streams:** `rng(lo, hi)` (or `rng()` for 32 bits) draws from the pack's own stream, which starts from the
+  match's seed, the pack and the tick: the same on every machine, and nothing to save.
+- **Colliders and queries** (`src/core/physics.lobster`): units are circles of their radius, buildings their boxes,
+  bodies circles. A mask picks which: 1 units, 2 buildings, 4 bodies (7, all, if left out); `skip` is an id left out
+  (a shooter). `raycast(x0, y0, x1, y1, mask, skip)` gives the first hit's id, x, y, normal x and y and its distance, or
+  nil; `raycast_all(...)` every hit's id, nearest first; `shapecast(x0, y0, x1, y1, radius, mask, skip)` a circle swept
+  along; `clear_line(x0, y0, x1, y1, mask, skip, target)` whether nothing but `target` is in the way (line of sight);
+  `overlap_circle(x, y, r, mask)` and `overlap_box(x0, y0, x1, y1, mask)` the ids inside, in id order.
+- **Entities**, whatever they are: `entity_what(id)` (`"unit"`, `"building"`, `"body"` or `""`), `entity_pos(id)` (x,
+  y), `entity_owner(id)`, `entity_move(id, x, y)` (units and bodies).
+- **Bodies** (`src/core/bodies.lobster`): the plainest entity, moved by the engine along its velocity each tick and
+  swept against what its mask names: a shot, a missile, a probe, a rock. `body_spawn(owner, kind, x, y, vx, vy, radius,
+  life, mask, stop, skip)` gives its id (`life` in ticks, -1 for ever; `stop` true ends it at its first contact).
+  `body_destroy(id)`, `bodies()`, `body_get(id)` (owner, kind, x, y, vx, vy, rot, radius, life), `set_body_vel(id, vx,
+  vy)`, `set_body_rot(id, a)`, `set_body_life(id, n)`. A touch is a `contact` event (a: the body, b: what it touched, c:
+  the normal, n: 1 unit, 2 building, 4 body) and `on_contact`; a body whose life runs out is an `expired` event.
+- **Seats** (`src/core/control.lobster`): `control_grant(p, owner)` lets player `p` command what `owner` owns,
+  `control_revoke(p, owner)` stops it, `set_controller(id, p)` gives one entity to one player alone (-1 gives it back),
+  `controller(id)`, `may_command(p, id)`. A command runs as the owner of the units it moves.
+- **Attachment:** `attach(child, parent, dx, dy)` carries one entity with another at that offset, after movement;
+  `detach(child)`, `attached_to(child)` (0 for none).
+- **The match:** `end_match(team)` (that team wins; every other player is out), `winner()` (-1 while it goes on).
+
+New API functions are added in `src/lua/api.lobster` (`LA_NAMES` and the switch in `lua_api`), or registered by name
+with `lua_ext_add(name, owner, writes, fn)` (`src/lua/core_api.lobster`), which is how core's primitives and addons
+add theirs.
 
 ## Rules in phases: `process{}`
 

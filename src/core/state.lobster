@@ -1,0 +1,48 @@
+// ------------------------------------------------------------------ core's state (#264)
+// The globals of core's own modules (core/bodies, core/control), declared before any module that reads them: lib/state
+// imports this first. Saved and hashed with the sim.
+
+// The sim's rate: ticks a second. Every duration in data (seconds) becomes ticks by it; the view draws between ticks by
+// it. Fixed for a build, since replays and network matches count ticks.
+let TICK_HZ = 20
+
+// Bodies (core/bodies)
+var bd_id = []::int
+var bd_owner = []::int
+var bd_kind = []::int
+var bd_x = []::int
+var bd_y = []::int
+var bd_vx = []::int    // sim units a tick
+var bd_vy = []::int
+var bd_rot = []::int   // tenths of a degree (a script's to set; the engine never turns a body)
+var bd_radius = []::int
+var bd_life = []::int  // ticks left (-1: until it's destroyed)
+var bd_mask = []::int  // what it touches (Q_UNITS, Q_BUILDINGS, Q_BODIES; 0: nothing)
+var bd_stop = []::int  // 1: it ends at its first contact
+var bd_skip = []::int  // an id it never touches (its shooter), or 0
+var bd_last = []::int  // the id it touched last tick: a contact is said once, as it starts
+var bd_alive = []::int // 0 once destroyed: it goes at the end of the tick's bodies step
+var bodies_made = 0    // bodies ever made this match (the hash leaves bodies out while it's 0)
+
+// Seats and attachment (core/control)
+var ctrl_by = []::int     // grants: player ctrl_by[k] may command what ctrl_owner[k] owns
+var ctrl_owner = []::int
+var ctrl_ent = []::int    // per-entity controllers: entity ctrl_ent[k] is commanded by ctrl_player[k] alone
+var ctrl_player = []::int
+var at_child = []::int    // attachments: at_child[k] rides at_parent[k], at (at_dx, at_dy) from it
+var at_parent = []::int
+var at_dx = []::int
+var at_dy = []::int
+var sim_seed = 0  // the match's seed (gen/start's setup_world): scripts' random streams start from it
+
+// Columns by name (core/columns): the ones core, an addon or a game registers beyond the engine's own. Not state: the
+// program registers them as it loads.
+def column_get_fn(i:int) -> int
+
+class Column:
+    name:string
+    owner:string
+    per:string    // "unit", "building", "body" or "player"
+    get:column_get_fn  // its value for the unit, building or body slot, or the player
+
+var columns_added = []::Column  // not state

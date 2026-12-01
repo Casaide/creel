@@ -1,0 +1,93 @@
+# Architecture: core, addons, games
+
+Creel is a deterministic, lockstep game engine. It has three layers, and [CONTRIBUTING.md](../CONTRIBUTING.md#what-belongs-in-creel)
+has the three questions that put a piece of code in one of them.
+
+| Layer | What it holds | Where |
+| --- | --- | --- |
+| **Core** | The deterministic kernel (entities, ticks, commands, the hash, saves, rng, fixed-point maths, sandboxed Lua, packs), what any standard engine ships (colliders and queries, a tile map, pathfinding, cameras, drawing, input, UI widgets, audio, lockstep networking), and the CLI and MCP | `src/`, `mcp/` |
+| **Addons** | Optional, off-the-shelf systems with an opinion about what things are, built only on core's public API | `addons/<name>/` |
+| **Games** | Rules, meaning, look, panels | the game's own repo |
+
+## How the four big engines draw the same lines
+
+| Piece | Godot | Unity | Unreal | Bevy | Creel |
+| --- | --- | --- | --- | --- | --- |
+| Raycasts, shape casts, overlap queries | Core | Core | Core | Third-party | Core |
+| Entities and their data | Nodes | GameObjects, components | Actors, components | ECS components | Core: entity rows, columns registered by core, addons and games |
+| Tile map | Core | 2D package | Paper2D plugin | Third-party | Core module |
+| Pathfinding and avoidance | Core | Official package | Core module | Third-party | Core module |
+| Who controls what | Multiplayer authority | Netcode ownership | PlayerController possesses a Pawn | None | Core: seats as sim state |
+| Health and damage | None | None | Basic damage; abilities are the GAS plugin | None | Addon (RTS kit) |
+| Projectiles | Ordinary bodies | Ordinary rigidbodies | A movement component | Ordinary entities | Ordinary entities; behaviour in an addon or the game |
+| Fog of war | None | None | None (AIPerception is NPC senses) | None | Addons: visibility (tech), fog-look (picture) |
+| Post-processing | Core | URP/HDRP volumes | Core | Core | Core pass; moods are data |
+| Lockstep determinism | None | None (Photon Quantum adds it) | None | None | Core |
+| Plugins | `addons/` + `plugin.cfg` | UPM packages | `.uplugin` | `Plugin` trait | `addons/<name>/addon.json` |
+
+## The kernel's seams
+
+These are what let addons and games plug in without core knowing what they are:
+
+- **The tick is a schedule** (`src/core/schedule.lobster`): named stages, and systems registered into them in order.
+  `lib/world`'s `step()` runs the schedule; the RTS systems register themselves into it.
+- **Columns are registered** (`src/core/columns.lobster`): every piece of per-unit, per-building, per-body and
+  per-player state by name, with its owner (core, an addon, the game, a pack). The engine's are named there, a game or
+  addon adds its own with `column_add`, and a pack's are in by the names it declared. `creel_schema` lists them,
+  `creel_entity` gives an entity's and `creel_column` one across the match, so the MCP shows any game's state without
+  knowing its words. It's a view: the columns stay plain arrays, saved and hashed as they are.
+- **Commands, events and Lua functions are registered** by name, with the owner that declared them: events with
+  `event_kind_add` (`lib/state`), Lua functions with `lua_ext_add` (`src/lua/core_api.lobster`).
+- **The tick rate is one constant** (`TICK_HZ` in `src/core/state.lobster`, 20): every duration in data and every
+  draw between ticks goes through it, so a build can change it. It's fixed per build, since replays count ticks.
+- **Reset and save code is generated from the sim's globals** (`src/build/globals.lobster`): a game's generator
+  calls `creel_sim_files()` (core/ and lib/), adds its own files, and writes `reset_world`, `stash_world`,
+  `unstash_world` and its save record's fields with `reset_source`, `save_fields_source`, `save_args_source` and
+  `load_source`. A var whose line says `// not state` is left out. A game that still scans only lib/ misses core's
+  state (bodies, seats, attachment, the sim seed) in its saves, so switch generators when bumping the pin.
+
+## The primitives
+
+What every game builds on, in core:
+
+- **Transforms**: an entity's position, rotation and velocity, which scripts set and the engine integrates.
+- **Colliders and queries** (`src/core/physics.lobster`): circles and boxes on entities, raycasts (first hit and all
+  hits), shape casts and overlap queries, collision events with the contact point and normal.
+- **Entity scripting** from Lua: spawn, destroy, move, read and set columns, issue commands.
+- **Maths** (`src/core/maths.lobster`): integer vector length, angle, dot, bearing, closest approach, so scripts never
+  hand-roll trig.
+- **Random streams**: per script, seeded from the sim seed, the script and the tick.
+- **Seats**: which player's input may command which entities, as sim state changed by commands and rules.
+- **Attachment**: an entity carried by another.
+- **Ending a match** from rules, with a result per player.
+- **3D cameras and wireframe meshes** (`src/view/wire.lobster`): a camera by yaw, pitch and roll or its own axes,
+  meshes of lines whose back edges hide, clipped at the near plane, checkable headless.
+- **Input actions** (`src/game/actions.lobster`): named actions bound to keys, mouse and pad buttons and stick
+  directions, rebindable and saved as JSON; code asks about the action, never the key.
+
+## Where today's code is going
+
+| Today | Goes to |
+| --- | --- |
+| `lib/world` (the tick, `world_new` for an empty world, the hooks an addon fills: commands, the state hash, scratch), `lib/state`'s kernel columns, `lib/tokens`, `lib/fixed`, `gen/rng`, events, `testkit/invariants`, `testkit/pack_tests` | Core |
+| `lib/spatial`, `lib/map`, `lib/flow`, `lib/movement`, `lib/steering`'s avoidance | Core (spatial index, tile map, navigation) |
+| `lib/combat`, `lib/economy`, `lib/carry`, `lib/recipes`, `lib/tech`, the bot (`bot`, `eco_bot`, `expand`, `scout`, `land`, `ai_cfg`), formations, the commands (`lib/commands`), match setup (`gen/start`, `gen/setup`, `gen/modes`, `gen/scenario_out`, the scenario loader `lib/scenario`), the Lua API over units and buildings (`lua/api`), `testkit/kit`, `net/room`; and `lib/heal`, `heroes`, `abilities`, `siege`, `walls`, `walls_ai`, `bridges`, `trails`, `trade`, `animals` | Addon: rts-kit (moved to `addons/rts-kit`; its systems, commands, state hash, Lua API and per-unit scratch register through core's hooks from `rts_kit`). Nothing in core reaches into it: `tools/boundary.js` counts 0 crossings |
+| `lib/fog` | Addon: visibility (moved: `addons/visibility`) |
+| `game/fog_look` | Addon: fog-look (moved: `addons/fog-look`) |
+| `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `world_view`, `voxel_units`, `match_loop`, `perf`, `controls`, `order_marks` | Addon: iso-world (moved to `addons/iso-world`). The voxel mesher, `.vox` reader and model kit (`view/voxel*`, `view/vox`, `model/*`) stay in core: any renderer can use them |
+| `src/audio` | Addon: synth (moved: `addons/synth`) |
+| `sidecar/`, `net/swarm` | Addon: transport-swarm (`net/swarm` moved to `addons/transport-swarm`; `sidecar/` follows when the games that pack it do) |
+| `gen/datalib`'s race builder | Age of Anything |
+| `lua/parse`, `lua/lua`, `lua/hooks` (the hook points, and the registry an addon's whole Lua API joins), `lua/core_api`, `process{}` | Core |
+| `src/net` (lockstep, LAN, rooms) | Core |
+| `game/hud_kit`, `ui`, windows, `game/audio`, cameras, input | Core |
+
+`examples/bare` is the proof that core stands alone: no addon, an empty world with bodies, a window, its tests and its
+MCP, all in `check.sh`.
+
+Each move keeps Age of Anything's and Smyana's replays' hashes, or says in its pull request why they changed.
+
+## Later
+
+A web UI or native app that follows an agent's MCP session live: the match as it steps, the calls the agent makes and
+the events they cause, so a person can watch the work as it happens.

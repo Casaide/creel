@@ -6,7 +6,6 @@
 // heroes, the match and the fog. What export.gd writes for the same match, scenario_text writes
 // back (scenario_out.lobster), so the two can be compared token by token.
 
-let TICK_HZ = 20
 let SPEED_SCALE = 5
 let MAX_RADIUS = 500
 let CLASS_NAMES = [ "ground", "amphibious", "flying" ]
@@ -19,7 +18,6 @@ let EVAL_ADD = [ "attack", "hp", "range", "speed" ]
 
 // What the setup keeps that the sim's arrays don't (the views and the lobby read some of it).
 var su_sides = []::JV  // per player: its units and what it lacks and has (the table a match is built from); a mode lifts lacks
-var su_rules = jobj()
 var su_classes = []::string
 var su_btypes = []::JV  // buildings.json entries, sorted by id (planned left out)
 var su_btype_ids = []::string

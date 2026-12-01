@@ -456,7 +456,7 @@ def draw_shots(alpha:float):
             t_from = tick - 1
             shot_from.set(key, t_from)
             shot_mouth.set(key, muzzle_of(shots[o + SHOT_BY], mount))
-        let flight = float(max(1, land - t_from)) / 20.0
+        let flight = float(max(1, land - t_from)) / float(TICK_HZ)
         let ax = shots[o + SHOT_X]
         let ay = shots[o + SHOT_Y]
         let sx = shots[o + SHOT_X0]
@@ -465,7 +465,7 @@ def draw_shots(alpha:float):
             let src = shots[o + SHOT_SRC]
             let own = if src >= 0 and mount < t_mounts[src].length: t_mounts[src][mount].shot else: ""
             let st = shot_style(if own != "": own elif src >= 0: unit_shotk.get(src, "arrow") else: "arrow")
-            let t = shot_drawn_u((float(tick - t_from) + alpha) / 20.0, flight, st.muzzle.flash > 0.0)
+            let t = shot_drawn_u((float(tick - t_from) + alpha) / float(TICK_HZ), flight, st.muzzle.flash > 0.0)
             let a = ground_at(sx, sy) + shot_mouth.get(key, float2 { 0.0, -12.0 })
             let to_j = index_of(shots[o + SHOT_TO])
             let b = ground_at(ax, ay) - float2 { 0.0, 10.0 + (if to_j >= 0: air_lift(u_kind[to_j]) / 1.5 else: 0.0) }
@@ -474,7 +474,7 @@ def draw_shots(alpha:float):
                 if st.muzzle.recoil > 0.0: unit_kick.set(shots[o + SHOT_BY] * 16 + mount, float2 { st.muzzle.recoil, clock_s })
             if st.plain():
                 if t >= 0.0: draw_bolt(st, a, b, t, 1.0)  // (launched late: it looks faster, and lands on the sim's tick)
-            elif firstseen: fx_fire(st, a, b, float(land - t_from) / 20.0, if src >= 0: unit_shot.get(src, "") else: "")
+            elif firstseen: fx_fire(st, a, b, float(land - t_from) / float(TICK_HZ), if src >= 0: unit_shot.get(src, "") else: "")
     draw_tracers()
     if tick % 200 == 0: forget_landed_shots()
 

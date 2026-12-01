@@ -3,6 +3,7 @@
 // lexicon, resources, cost curves. It comes from packs: the game's first, then the mods gen/mods.lobster checks (mods_use).
 
 var lib_root = "data"
+var su_rules = jobj()  // the match's rules: the game's, its packs' merged over (an addon fills it as a match starts)
 var lib_pack = jobj()  // the game's manifest (data/pack.json)
 var lib_parts = jobj()
 var lib_part_ids:[string] = []  // sorted

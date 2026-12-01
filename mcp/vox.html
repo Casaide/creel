@@ -1,0 +1,350 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creel models</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Zilla+Slab:wght@600&display=swap">
+<style>
+/* creel:brand */
+  #app { display: grid; grid-template-columns: 1fr 320px; grid-template-rows: auto 1fr auto; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header select { max-width: 340px; font-family: var(--mono); font-weight: 400; }
+  .info { font: 0.8rem var(--mono); color: var(--muted); }
+  #stage { position: relative; overflow: hidden; margin: 12px 0 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
+  #empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 600 20px var(--slab); pointer-events: none; text-align: center; padding: 20px; }
+  #bar { grid-column: 1 / 2; display: flex; gap: 8px; align-items: center; padding: 8px 0 12px 14px; flex-wrap: wrap; }
+  aside { grid-row: 2 / 4; grid-column: 2; display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; gap: 4px; }
+  aside section { padding: 0 0 14px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+  #picked { color: var(--muted); min-height: 2.8em; white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); }
+  #notes { flex: 1; overflow: auto; }
+  @media (max-width: 720px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto auto; }
+    header { grid-column: 1; } #stage { margin: 12px 14px 0; } #bar { padding-right: 14px; }
+    aside { grid-row: 4; grid-column: 1; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <span class="brand"><svg class="mark" viewBox="0 0 64 58" aria-hidden="true"><path class="solid" d="M32 6L58 19V39L32 52L6 39V19Z"/><path d="M32 6L58 19V39L32 52L6 39V19ZM6 19L32 32L58 19M32 32V52"/><path d="M12.5 22.25v20M19 25.5v20M25.5 28.75v20M38.5 28.75v20M45 25.5v20M51.5 22.25v20M6 30L32 43L58 30"/><path class="thin" d="M32 6V13.5M58 19H43M32 32V24.5M6 19H21"/><path class="fill" d="M32 13.5L43 19L32 24.5L21 19Z"/></svg><span class="title">Models</span></span>
+    <select id="file" aria-label="Model"><option value="">Looking for .vox files…</option></select>
+    <span class="info" id="info"></span>
+  </header>
+  <div id="stage"><canvas id="view"></canvas><div id="empty">Pick a model</div></div>
+  <div id="bar">
+    <button data-view="iso" class="on">Iso</button>
+    <button data-view="front">Front</button>
+    <button data-view="side">Side</button>
+    <button data-view="top">Top</button>
+    <button id="spin" title="Turn it slowly">Spin</button>
+    <span class="hint">Drag to turn, wheel to zoom, click a voxel to pick it.</span>
+  </div>
+  <aside>
+    <section>
+      <h2>Picked</h2>
+      <div id="picked">Click the model to pick a voxel.</div>
+    </section>
+    <section>
+      <h2>Note for the agent</h2>
+      <textarea id="text" placeholder="What's wrong with this model, or what should change?"></textarea>
+      <label class="check" id="tellrow"><input type="checkbox" id="tell" checked> Tell Claude in the chat now</label>
+      <button id="send" class="primary">Send note</button>
+      <div class="hint">It goes with the model, the voxel you picked and a picture of the view.</div>
+    </section>
+    <div id="notes"></div>
+  </aside>
+</div>
+<script>
+'use strict'
+/* creel:page */
+
+// ---------------------------------------------------------------- the server: the HTTP side or the app's tools
+const api = APP ? {
+  list: () => tool('creel_vox_list'),
+  model: (file) => tool('creel_vox_data', { file }),
+  notes: () => tool('creel_note_list'),
+  add: (n) => tool('creel_note', n)
+} : {
+  list: () => fetch('api/vox/list').then((r) => r.json()),
+  model: (file) => fetch('api/vox?file=' + encodeURIComponent(file)).then((r) => r.json()),
+  notes: () => fetch('api/notes').then((r) => r.json()),
+  add: (n) => fetch('api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(n) }).then((r) => r.json()).then((r) => { if (r.error) throw new Error(r.error); return r })
+}
+
+// ---------------------------------------------------------------- the model, as faces for WebGL
+const canvas = $('view')
+const gl = canvas.getContext('webgl', { antialias: true, preserveDrawingBuffer: true })
+let model = null  // { file, size, step, colours, cells: Map key -> colour index, vertices }
+let cam = { yaw: 45, pitch: 30, zoom: 1 }
+let spin = false
+let picked = null  // { voxel: [x, y, z] in the file's units, colour }
+let notes = []
+const key = (x, y, z) => ((x + 1024) * 2048 + (y + 1024)) * 2048 + (z + 1024)
+
+const VS = `attribute vec3 p; attribute vec3 c; uniform mat4 m; varying vec3 vc;
+void main () { gl_Position = m * vec4(p, 1.0); vc = c; }`
+const FS = `precision mediump float; varying vec3 vc; void main () { gl_FragColor = vec4(vc, 1.0); }`
+let prog = null; let buf = null; let count = 0
+function setupGl () {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s }
+  prog = gl.createProgram()
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog)
+  buf = gl.createBuffer()
+}
+
+// Each face a voxel shows (no voxel next to it there), lit by which way it faces.
+const FACES = [
+  { n: [0, 0, 1], light: 1.0, q: [[0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]] },
+  { n: [0, 0, -1], light: 0.45, q: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]] },
+  { n: [1, 0, 0], light: 0.72, q: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]] },
+  { n: [-1, 0, 0], light: 0.6, q: [[0, 0, 0], [0, 0, 1], [0, 1, 1], [0, 1, 0]] },
+  { n: [0, 1, 0], light: 0.85, q: [[0, 1, 0], [0, 1, 1], [1, 1, 1], [1, 1, 0]] },
+  { n: [0, -1, 0], light: 0.55, q: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]] }
+]
+function build (data, file) {
+  const raw = atob(data.voxels)
+  const bytes = new Uint8Array(raw.length)
+  for (let k = 0; k < raw.length; k++) bytes[k] = raw.charCodeAt(k)
+  const dv = new DataView(bytes.buffer)
+  const n = bytes.length / 7
+  const cells = new Map()
+  for (let k = 0; k < n; k++) cells.set(key(dv.getInt16(k * 7, true), dv.getInt16(k * 7 + 2, true), dv.getInt16(k * 7 + 4, true)), bytes[k * 7 + 6])
+  const rgb = data.colours.map((h) => [1, 3, 5].map((o) => parseInt(h.slice(o, o + 2), 16) / 255))
+  const out = []
+  const [cx, cy, cz] = data.size.map((s) => s / 2)
+  for (let k = 0; k < n; k++) {
+    const x = dv.getInt16(k * 7, true); const y = dv.getInt16(k * 7 + 2, true); const z = dv.getInt16(k * 7 + 4, true)
+    const c = rgb[bytes[k * 7 + 6]]
+    for (const f of FACES) {
+      if (cells.has(key(x + f.n[0], y + f.n[1], z + f.n[2]))) continue
+      const v = f.q.map((d) => [x + d[0] - cx, y + d[1] - cy, z + d[2] - cz])
+      for (const i of [0, 1, 2, 0, 2, 3]) out.push(v[i][0], v[i][1], v[i][2], c[0] * f.light, c[1] * f.light, c[2] * f.light)
+    }
+  }
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW)
+  count = out.length / 6
+  model = { file, size: data.size, step: data.step, min: data.min, colours: data.colours, cells }
+  picked = null
+  $('picked').textContent = 'Click the model to pick a voxel.'
+  $('info').textContent = `${data.count.toLocaleString()} voxels, ${data.size.map((s) => s * data.step).join(' × ')}` + (data.step > 1 ? `, shown ${data.step}× coarser` : '')
+  $('empty').style.display = 'none'
+  renderNotes()
+  draw()
+}
+
+// ---------------------------------------------------------------- the camera: orthographic, turned about the middle
+function matrix () {
+  const r = canvas.getBoundingClientRect()
+  const yaw = cam.yaw * Math.PI / 180; const pitch = cam.pitch * Math.PI / 180
+  const span = Math.hypot(...model.size) * 0.54 / cam.zoom  // (the model's bounding ball, a little over: it fits whichever way it's turned)
+  const aspect = r.width / r.height
+  const sx = 1 / (span * (aspect > 1 ? aspect : 1)); const sy = 1 / (span / (aspect < 1 ? aspect : 1))
+  // world (z up) -> eye: turn about z by yaw, then tip by pitch; x right, y up, depth into -z
+  const cyw = Math.cos(yaw); const syw = Math.sin(yaw); const cp = Math.cos(pitch); const sp = Math.sin(pitch)
+  const right = [cyw, -syw, 0]
+  const up = [syw * sp, cyw * sp, cp]
+  const fwd = [-syw * cp, -cyw * cp, sp]  // toward the viewer
+  const d = 1 / (Math.max(...model.size) * 2)
+  // column-major
+  return { m: new Float32Array([
+    right[0] * sx, up[0] * sy, -fwd[0] * d, 0,
+    right[1] * sx, up[1] * sy, -fwd[1] * d, 0,
+    right[2] * sx, up[2] * sy, -fwd[2] * d, 0,
+    0, 0, 0, 1]), right, up, fwd, sx, sy }
+}
+
+function draw () {
+  const r = canvas.getBoundingClientRect()
+  const dpr = window.devicePixelRatio || 1
+  if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr) }
+  gl.viewport(0, 0, canvas.width, canvas.height)
+  const bg = css('--bg-2').match(/\d+/g).map(Number)
+  gl.clearColor(bg[0] / 255, bg[1] / 255, bg[2] / 255, 1)
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
+  if (!model) return
+  gl.enable(gl.DEPTH_TEST)
+  gl.useProgram(prog)
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+  const p = gl.getAttribLocation(prog, 'p'); const c = gl.getAttribLocation(prog, 'c')
+  gl.enableVertexAttribArray(p); gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0)
+  gl.enableVertexAttribArray(c); gl.vertexAttribPointer(c, 3, gl.FLOAT, false, 24, 12)
+  gl.uniformMatrix4fv(gl.getUniformLocation(prog, 'm'), false, matrix().m)
+  gl.drawArrays(gl.TRIANGLES, 0, count)
+  if (picked) drawPick()
+}
+
+// The picked voxel's outline, on a 2D canvas over the GL one would need a second canvas: a ring of GL lines instead.
+let lineBuf = null
+function drawPick () {
+  const [cx, cy, cz] = model.size.map((s) => s / 2)
+  const [x, y, z] = picked.cell.map((v, a) => v - [cx, cy, cz][a])
+  const e = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]]
+  const edges = [0, 1, 1, 2, 2, 3, 3, 0, 4, 5, 5, 6, 6, 7, 7, 4, 0, 4, 1, 5, 2, 6, 3, 7]
+  const ink = css('--ink').match(/\d+/g).map((v) => Number(v) / 255)
+  const out = []
+  for (const i of edges) out.push(x + e[i][0], y + e[i][1], z + e[i][2], ink[0], ink[1], ink[2])
+  if (!lineBuf) lineBuf = gl.createBuffer()
+  gl.bindBuffer(gl.ARRAY_BUFFER, lineBuf)
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.DYNAMIC_DRAW)
+  const p = gl.getAttribLocation(prog, 'p'); const c = gl.getAttribLocation(prog, 'c')
+  gl.vertexAttribPointer(p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(c, 3, gl.FLOAT, false, 24, 12)
+  gl.disable(gl.DEPTH_TEST)
+  gl.drawArrays(gl.LINES, 0, out.length / 6)
+}
+
+// The voxel under a point on the canvas: a ray from the viewer's side through the model's cells, nearest hit.
+function pick (sx, sy) {
+  const r = canvas.getBoundingClientRect()
+  const M = matrix()
+  const nx = (sx / r.width) * 2 - 1; const ny = 1 - (sy / r.height) * 2
+  const [cx, cy, cz] = model.size.map((s) => s / 2)
+  const far = Math.max(...model.size) * 2
+  // the point on the screen plane through the middle, then back toward the viewer
+  const o = [0, 1, 2].map((a) => M.right[a] * nx / M.sx + M.up[a] * ny / M.sy + M.fwd[a] * far + [cx, cy, cz][a])
+  const d = M.fwd.map((v) => -v)
+  // DDA through the cells
+  let cell = o.map(Math.floor)
+  const stepv = d.map((v) => (v > 0 ? 1 : -1))
+  const tDelta = d.map((v) => (v === 0 ? Infinity : Math.abs(1 / v)))
+  const tMax = d.map((v, a) => (v === 0 ? Infinity : ((v > 0 ? cell[a] + 1 - o[a] : o[a] - cell[a]) / Math.abs(v))))
+  for (let k = 0; k < far * 4; k++) {
+    const c = model.cells.get(key(cell[0], cell[1], cell[2]))
+    if (c !== undefined) return { cell: cell.slice(), colour: model.colours[c] }
+    const a = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2)
+    cell[a] += stepv[a]; tMax[a] += tDelta[a]
+  }
+  return null
+}
+
+// ---------------------------------------------------------------- input
+let drag = null
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, yaw: cam.yaw, pitch: cam.pitch, moved: false }; canvas.setPointerCapture(e.pointerId) })
+canvas.addEventListener('pointermove', (e) => {
+  if (!drag) return
+  const dx = e.clientX - drag.x; const dy = e.clientY - drag.y
+  if (Math.abs(dx) + Math.abs(dy) > 3) { drag.moved = true; canvas.classList.add('dragging') }
+  cam.yaw = drag.yaw - dx * 0.4
+  cam.pitch = Math.max(-89, Math.min(89, drag.pitch + dy * 0.4))
+  setView(null)
+  draw()
+})
+canvas.addEventListener('pointerup', (e) => {
+  canvas.classList.remove('dragging')
+  if (drag && !drag.moved && model) {
+    const r = canvas.getBoundingClientRect()
+    const hit = pick(e.clientX - r.left, e.clientY - r.top)
+    picked = hit
+    if (hit) {
+      const v = fileVoxel(hit.cell)
+      picked.voxel = v
+      $('picked').textContent = `voxel ${v.join(', ')}\ncolour ${hit.colour}` + (model.step > 1 ? `\n(a ${model.step}×${model.step}×${model.step} block)` : '')
+    } else $('picked').textContent = 'Nothing there. Click the model to pick a voxel.'
+    draw()
+  }
+  drag = null
+})
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); cam.zoom = Math.max(0.3, Math.min(20, cam.zoom * Math.exp(-e.deltaY * 0.0015))); draw() }, { passive: false })
+// A cell's voxel in the file's own units (the scene's, before it was moved to the corner and coarsened).
+const fileVoxel = (cell) => cell.map((v, a) => v * model.step + model.min[a])
+
+const VIEWS = { iso: [45, 30], front: [0, 0], side: [90, 0], top: [0, 89] }
+function setView (name) {
+  document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === name))
+  if (name) { [cam.yaw, cam.pitch] = VIEWS[name]; draw() }
+}
+document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('click', () => setView(b.dataset.view)))
+$('spin').addEventListener('click', () => { spin = !spin; $('spin').classList.toggle('on', spin); if (spin) requestAnimationFrame(turn) })
+function turn () { if (!spin) return; cam.yaw += 0.5; draw(); requestAnimationFrame(turn) }
+window.addEventListener('resize', draw)
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw)
+
+// ---------------------------------------------------------------- notes
+function snapshot () {
+  const max = 800
+  const s = Math.min(1, max / Math.max(canvas.width, canvas.height))
+  const c = document.createElement('canvas'); c.width = Math.round(canvas.width * s); c.height = Math.round(canvas.height * s)
+  c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height)
+  return c.toDataURL('image/png')
+}
+
+async function send () {
+  const text = $('text').value.trim()
+  if (!text || !model) return
+  const note = { tick: 0, x: 0, y: 0, entity: 0, what: picked ? 'voxel' : 'model', model: model.file, text, image: snapshot() }
+  if (picked) note.voxel = picked.voxel
+  $('send').disabled = true
+  try {
+    const r = await api.add(note)
+    $('text').value = ''
+    if ($('tell').checked) tellChat(`Note #${r.id} on the model ${model.file}` + (picked ? ` (voxel ${picked.voxel.join(', ')})` : '') + `: ${text}\n(creel_notes has a picture of the view; creel_vox draws the model.)`)
+    await refreshNotes()
+  } catch (e) { $('picked').textContent = 'The note didn\'t send: ' + e.message } finally { $('send').disabled = false }
+}
+$('send').addEventListener('click', send)
+if (!APP) $('tellrow').style.display = 'none'
+
+function renderNotes () {
+  const box = $('notes')
+  box.textContent = ''
+  const mine = notes.filter((n) => model && n.model === model.file).reverse()
+  for (const n of mine) {
+    const d = document.createElement('div'); d.className = 'note'
+    const meta = document.createElement('div'); meta.className = 'meta'
+    const a = document.createElement('span'); a.textContent = `#${n.id}` + (n.voxel ? ` · ${n.voxel.join(', ')}` : '')
+    const b = document.createElement('span'); b.className = 'status-' + n.status; b.textContent = n.status
+    meta.append(a, b)
+    const t = document.createElement('div'); t.textContent = n.text
+    d.append(meta, t)
+    if (n.reply) { const rp = document.createElement('div'); rp.className = 'reply'; rp.textContent = n.reply; d.append(rp) }
+    if (n.voxel) d.addEventListener('click', () => { const cell = n.voxel.map((v, k) => Math.floor((v - model.min[k]) / model.step)); picked = { cell, voxel: n.voxel, colour: '' }; $('picked').textContent = `voxel ${n.voxel.join(', ')} (note #${n.id})`; draw() })
+    box.append(d)
+  }
+}
+async function refreshNotes () { try { notes = (await api.notes()).notes || []; renderNotes() } catch (e) {} }
+
+// ---------------------------------------------------------------- start
+async function open (file) {
+  if (!file) return
+  $('empty').style.display = ''; $('empty').textContent = 'Reading ' + file + '…'
+  try {
+    const d = await api.model(file)
+    if (d.error) throw new Error(d.error)
+    build(d, file)
+    try { history.replaceState(null, '', '?file=' + encodeURIComponent(file)) } catch (e) {}
+  } catch (e) { $('empty').textContent = 'Couldn\'t read ' + file + ': ' + e.message }
+}
+$('file').addEventListener('change', () => open($('file').value))
+
+async function start () {
+  await appStart('creel-vox', { width: 960, height: 620 })
+  setupGl()
+  draw()
+  let want = new URLSearchParams(location.search).get('file') || ''
+  // An app opened by creel_vox: the tool's file is the one to show.
+  let listed = false
+  bridge.onTool.push((p) => {
+    const f = p && p.structuredContent && p.structuredContent.file
+    if (!f || (model && f === model.file)) return
+    if (listed) { $('file').value = f; open(f) } else want = f
+  })
+  try {
+    const { files } = await api.list()
+    const sel = $('file'); sel.textContent = ''
+    const first = document.createElement('option'); first.value = ''; first.textContent = files.length ? `${files.length} models` : 'No .vox files in the game'
+    sel.append(first)
+    for (const f of files) { const o = document.createElement('option'); o.value = f; o.textContent = f; sel.append(o) }
+    listed = true
+    if (want) { sel.value = want; open(want) }
+  } catch (e) { $('empty').textContent = 'Couldn\'t list the models: ' + e.message }
+  refreshNotes(); setInterval(refreshNotes, 4000)
+}
+start()
+</script>
+</body>
+</html>

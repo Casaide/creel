@@ -1,0 +1,39 @@
+/* Creel's look, as its website has it (#264): ink on chalk in light, chalk on the deep sea in dark; Zilla Slab for
+   names, IBM Plex Mono for numbers. The MCP's pages (viewer.html, vox.html) take this in where they say creel:brand. */
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f2efe6, #0e1b25); --bg-2: light-dark(#e9e5d9, #13232f);
+  --ink: light-dark(#16324a, #8fbfdf); --on-ink: light-dark(#f2efe6, #0e1b25);
+  --text: light-dark(#1f2a33, #dfe3e2); --muted: light-dark(#4f5a64, #a3b1bb);
+  --line: light-dark(#cfc9b8, #253846); --grid: light-dark(#d8d2c1, #1f3240);
+  --open: light-dark(#8a5a00, #e0b25c); --done: light-dark(#2f6b3a, #8fc79a);
+  --slab: 'Zilla Slab', Rockwell, Georgia, serif; --mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+:root[data-theme=light] { color-scheme: light }
+:root[data-theme=dark] { color-scheme: dark }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.45 system-ui, -apple-system, 'Segoe UI', sans-serif; }
+.brand { display: flex; align-items: center; gap: 8px; margin-right: 8px; }
+.mark { width: 28px; height: 26px; flex: none; }
+.mark path { fill: none; stroke: var(--ink); stroke-width: 2.6; stroke-linejoin: round; stroke-linecap: round; }
+.mark .thin { stroke-width: 1.8; }
+.mark .fill { fill: var(--ink); stroke: none; }
+.mark .solid { fill: var(--bg); stroke: none; }
+.title { font: 600 1.35rem/1 var(--slab); color: var(--ink); }
+button, select { min-height: 32px; background: transparent; color: var(--ink); border: 1.5px solid var(--ink); border-radius: 4px; padding: 0 12px; cursor: pointer; font: 600 0.85rem system-ui, sans-serif; }
+button:hover { background: color-mix(in srgb, var(--ink) 10%, transparent); }
+button.on, button.primary { background: var(--ink); color: var(--on-ink); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, select:focus-visible, textarea:focus-visible, input:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+textarea { width: 100%; min-height: 80px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 8px; font: inherit; resize: vertical; }
+aside h2 { font: 600 1.1rem var(--slab); color: var(--ink); margin: 0 0 6px; }
+.note { border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; cursor: pointer; background: var(--bg); }
+.note:hover { border-color: var(--ink); }
+.note .meta { color: var(--muted); font: 0.72rem var(--mono); display: flex; justify-content: space-between; margin-bottom: 3px; }
+.note .reply { margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--ink); color: var(--muted); }
+.status-open { color: var(--open); }
+.status-seen { color: var(--ink); }
+.status-done { color: var(--done); }
+.hint { color: var(--muted); font-size: 0.75rem; }
+label.check { display: flex; gap: 6px; align-items: center; color: var(--muted); font-size: 0.8rem; margin: 8px 0; }
+label.check input, input[type=range] { accent-color: var(--ink); }

@@ -1,0 +1,202 @@
+// Core's primitives (#264), headless: maths, colliders and queries, bodies, seats, attachment, ending a match, and
+// the same from Lua. ../../../check.sh runs it.
+//   lobster test_primitives.lobster
+import sim_modules
+import build.globals
+
+var fails = 0
+var passes = 0
+
+def check(ok:bool, what:string):
+    if ok: passes++
+    else:
+        fails++
+        print "FAIL: {what}"
+
+// ---- maths
+check(sin_d(300) == 32768 and sin_d(900) == 65536 and sin_d(2700) == -65536 and cos_d(0) == 65536, "sin and cos in tenths")
+check(sin_d(-900) == -65536 and cos_d(3600 + 1800) == -65536, "angles wrap")
+check(angle_of(0, 1000) == 900 and angle_of(-1000, 0) == 1800 and angle_of(1000, 1000) == 450, "angle_of: {angle_of(1000, 1000)}")
+check(angle_gap(3500, 100) == 200 and angle_gap(100, 3500) == -200, "angle_gap the short way round")
+check(vlen(3000, 4000) == 5000 and vdist(1, 1, 4, 5) == 5, "lengths")
+let rx, ry = vrotate(1000, 0, 900)
+check(rx == 0 and ry == 1000, "a quarter turn: {rx}, {ry}")
+let fx, fy = from_angle(1800, 2000)
+check(fx == -2000 and fy == 0, "a vector from an angle: {fx}, {fy}")
+check(bearing(0, 0, 0, -10) == 2700, "bearing")
+// two movers: b at 10000 coming at 100 a tick, a still: closing at 100, closest at tick 100, within 500 at tick 95
+check(closing_rate(0, 0, 0, 0, 10000, 0, -100, 0) == 100, "closing rate")
+let ct, cd = closest_approach(0, 0, 0, 0, 10000, 300, -100, 0)
+check(ct == 100 and cd == 300, "closest approach: tick {ct}, {cd} apart")
+check(time_to_reach(0, 0, 0, 0, 10000, 0, -100, 0, 500) == 95, "time to reach: {time_to_reach(0, 0, 0, 0, 10000, 0, -100, 0, 500)}")
+check(time_to_reach(0, 0, 0, 0, 10000, 3000, -100, 0, 500) == -1, "never within reach")
+check(closing_rate(0, 0, 0, 0, 10000, 0, 100, 0) == -100, "opening")
+
+// ---- a small field: 20 by 20 tiles, three units, one building
+W = 20
+H = 20
+num_players = 3
+teams = [ 0, 0, 1 ]
+defeated = [ 0, 0, 0 ]
+occupied = map(W * H): 0
+spatial_clear()
+u_id = [ 1, 2, 3 ]
+u_owner = [ 0, 1, 2 ]
+u_x = [ 5000, 7000, 15000 ]
+u_y = [ 5000, 5000, 15000 ]
+u_radius = [ 400, 400, 400 ]
+sp_items = [ 0, 0, 0 ]
+sp_cell = [ 0, 0, 0 ]
+spatial_build()
+b_id = [ 10 ]
+b_owner = [ 1 ]
+b_cx = [ 10 ]
+b_cy = [ 2 ]
+b_sx = [ 2 ]
+b_sy = [ 2 ]
+b_diag = [ 0 ]
+for(2) yy:
+    for(2) xx: occupied[(2 + yy) * W + 10 + xx] = 10
+next_id = 10
+
+let h1 = raycast(1000, 5000, 9000, 5000, Q_ALL, 0)
+check(h1 != nil and h1.id == 1 and h1.x == 4600 and h1.y == 5000 and h1.nx == -Q16 and h1.ny == 0 and h1.dist == 3600, "a raycast\'s first hit, where and its normal")
+let all = map(raycast_all(1000, 5000, 9000, 5000, Q_ALL, 0)) h: h.id
+check(all.length == 2 and all[0] == 1 and all[1] == 2, "every hit, nearest first: {all}")
+let skipped = raycast(1000, 5000, 9000, 5000, Q_ALL, 1)
+check(skipped != nil and skipped.id == 2, "a ray that leaves its shooter out")
+check(raycast(1000, 5000, 9000, 5000, Q_BUILDINGS, 0) == nil, "the mask leaves units out")
+let hb = raycast(0, 2500, 19000, 2500, Q_ALL, 0)
+check(hb != nil and hb.id == 10 and hb.x == 10000 and hb.nx == -Q16, "a box\'s side and its normal")
+let inside = raycast(5000, 5000, 5000, 9000, Q_UNITS, 0)
+check(inside != nil and inside.id == 1 and inside.dist == 0, "a ray that starts inside")
+let sc = shapecast(1000, 5800, 9000, 5800, 500, Q_UNITS, 0)
+check(sc != nil and sc.id == 1, "a circle swept past a unit touches it where a ray wouldn\'t")
+check(raycast(1000, 5800, 9000, 5800, Q_UNITS, 0) == nil, "the ray alone misses")
+check(clear_line(1000, 9000, 19000, 9000, Q_ALL, 0, 0), "a clear line")
+check(not clear_line(1000, 5000, 9000, 5000, Q_ALL, 0, 2), "a line with a unit in the way")
+check(clear_line(6000, 5000, 9000, 5000, Q_ALL, 0, 2), "a line to its own target")
+let oc = overlap_circle(6000, 5000, 700, Q_ALL)
+check(oc.length == 2 and oc[0] == 1 and oc[1] == 2, "overlap a circle: {oc}")
+let ob = overlap_box(9000, 0, 19000, 6000, Q_ALL)
+check(ob.length == 1 and ob[0] == 10, "overlap a box: {ob}")
+
+// ---- bodies: a shot that stops on what it hits, a probe that passes through, one that runs out
+let h_none = bodies_hash(12345)
+check(h_none == 12345, "no bodies: the hash is what it was")
+events_on = true
+let shot = body_spawn(0, 7, 1000, 5000, 1000, 0, 50, -1, Q_UNITS, 1, 0)
+let probe = body_spawn(0, 8, 1000, 15000, 2000, 0, 50, -1, Q_UNITS, 0, 0)
+let spark = body_spawn(0, 9, 0, 0, 0, 0, 0, 2, 0, 0, 0)
+check(bodies_hash(12345) != 12345, "bodies are hashed")
+var contacts = []::Event
+for(10):
+    events.remove_range(0, events.length)
+    bodies_tick()
+    for(events) e:
+        if e.kind == EV_CONTACT or e.kind == EV_EXPIRED: contacts.push(e)
+let shot_hit = filter(contacts) e: e.a == shot
+check(shot_hit.length == 1 and shot_hit[0].b == 1 and shot_hit[0].x == 4550 and shot_hit[0].c == 1800, "the shot touches the first unit once, its normal facing back")
+check(body_index(shot) < 0, "and is gone")
+let probe_hits = filter(contacts) e: e.a == probe and e.kind == EV_CONTACT
+check(probe_hits.length == 1 and probe_hits[0].b == 3, "the probe passes through the third unit, said once")
+check(body_index(probe) >= 0 and bd_x[body_index(probe)] == 21000, "and goes on")
+check((find(contacts) e: e.kind == EV_EXPIRED and e.a == spark) >= 0 and body_index(spark) < 0, "a body whose life runs out")
+
+// ---- seats
+check(may_command(0, 1, 0) and not may_command(1, 1, 0), "a player commands what it owns")
+control_grant(1, 0)
+check(may_command(1, 1, 0) and commands_unit(1, 0) and not commands_unit(1, 2), "a grant: player 1 crews player 0\'s")
+set_controller(1, 2)
+check(not may_command(0, 1, 0) and not may_command(1, 1, 0) and may_command(2, 1, 0), "an entity\'s own controller overrides both")
+set_controller(1, -1)
+check(control_revoke(1, 0) and not may_command(1, 1, 0), "revoked")
+check(control_hash(77) == 77, "nothing granted: the hash is what it was")
+
+// ---- attachment
+let rider = body_spawn(0, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0)
+check(attach(rider, 3, 100, -50), "a body rides a unit")
+u_x[2] = 16000
+attachments_tick()
+check(bd_x[body_index(rider)] == 16100 and bd_y[body_index(rider)] == 14950, "and is carried")
+check(attached_to(rider) == 3 and detach(rider) and attached_to(rider) == 0, "and let go")
+check(not attach(rider, rider, 0, 0), "nothing rides itself")
+
+// ---- ending the match
+check(end_match(1) and winner == 1 and defeated[0] > 0 and defeated[1] > 0 and defeated[2] == 0, "a team wins, the rest are out")
+check(not end_match(0), "once")
+
+// ---- from Lua
+winner = -1
+defeated = [ 0, 0, 0 ]
+lua_core_api()
+l_api_names = append(LA_NAMES, map(lua_exts) e: e.name)
+lua_reset()
+lua_api_consts()
+lua_quiet = true
+let src = concat_string([
+    "function first() local id, x, y, nx, ny, d = raycast(1000, 5000, 9000, 5000) return id, x, nx, d end",
+    "function all() local hits = raycast_all(1000, 5000, 9000, 5000, 1) return #hits, hits[1], hits[2] end",
+    "function near() local ids = overlap_circle(6000, 5000, 700) return #ids end",
+    "function maths() local x, y = vrotate(1000, 0, 900) return x, y, sin_d(300), bearing(0, 0, 0, -10) end",
+    "function spawn() return body_spawn(0, 3, 0, 0, 10, 0, 5) end",
+    "function draws() return rng(1, 1000000), rng(1, 1000000), rng() end",
+    "function seat() control_grant(1, 0) return may_command(1, 1) end",
+    "function bad() return raycast(1, 2) end" ], "\n")
+check(lua_load_pack("p", [ "p.lua" ], [ src ], L_BUDGET_LOAD) == "", "the pack loads")
+let pk = l_packs[0]
+def call(name:string) -> [int]:
+    let ok = lua_run(pk, lua_hook_fn(pk, name), []::int, L_BUDGET_CALL)
+    return if ok: map(rets) v: v >> 3 else: [ -999 ]
+let r1 = call("first")
+check(r1.length == 4 and r1[0] == 1 and r1[1] == 4600 and r1[2] == -Q16 and r1[3] == 3600, "raycast from Lua: {r1}")
+let r2 = call("all")
+check(r2[0] == 2 and r2[1] == 1 and r2[2] == 2, "raycast_all from Lua: {r2}")
+check(call("near")[0] == 2, "overlap_circle from Lua")
+let r3 = call("maths")
+check(r3[0] == 0 and r3[1] == 1000 and r3[2] == 32768 and r3[3] == 2700, "maths from Lua: {r3}")
+let made = call("spawn")[0]
+check(made > 0 and body_index(made) >= 0, "a body from Lua")
+sim_seed = 42
+tick = 5
+let d1 = call("draws")
+let d1b = call("draws")
+rng_tick = -1  // (another machine at the same tick)
+let d2 = call("draws")
+check(d1[0] == d2[0] and d1[1] == d2[1] and d1[2] == d2[2] and d1[0] != d1[1], "a stream gives the same draws for the same seed and tick: {d1} {d2}")
+check(d1b[0] != d1[0], "and goes on within the tick")
+tick = 6
+rng_tick = -1
+let d3 = call("draws")
+check(d3[0] != d1[0], "and others the next tick")
+sim_seed = 43
+tick = 5
+rng_tick = -1
+check(call("draws")[0] != d1[0], "and others for another seed")
+check(call("seat")[0] == 1, "seats from Lua")
+check(call("bad")[0] == -999, "a bad call is the pack\'s error, not a crash")
+
+// ---- event kinds a game adds
+let ek = event_kind_add("docked")
+check(ek > EV_EXPIRED and ek < EV_PACK and event_kind_add("docked") == ek and ev_kind("docked") == ek and ev_name(ek) == "docked", "an event kind of the game\'s own")
+
+// ---- columns by name
+check(UNIT_COLUMN_NAMES.length == unit_columns().length and BUILDING_COLUMN_NAMES.length == building_columns().length and BODY_COLUMN_NAMES.length == body_columns().length, "every engine column has a name")
+let hpv, hpok = column_value("unit", "x", 0)
+let _nv, nope = column_value("unit", "nope", 0)
+check(hpok and hpv == u_x[0] and not nope, "a column by name")
+column_add("heat", "game", "unit") i: u_x[i] / 100
+let heat, heatok = column_value("unit", "heat", 1)
+check(heatok and heat == u_x[1] / 100 and (find(columns_all()) c: c.name == "heat" and c.owner == "game") >= 0, "a game\'s own column: {heat}")
+
+// ---- the sim's globals, for a game's reset and save code
+let gfiles = creel_sim_files()
+check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0 and (find(gfiles): _ == "lib/fog.lobster") >= 0 and (find(gfiles): _ == "lib/combat.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")
+let globs = sim_globals(gfiles)
+check((find(globs) g: g.name == "bd_id" and g.full == "[int]") >= 0, "core\'s state is found")
+check((find(globs) g: g.name == "systems" or g.name == "seat_running") < 0, "what isn\'t state is left out")
+let rsrc = reset_source(globs, "// test")
+check(find_string(rsrc, "    bd_id = []::int\n") >= 0 and find_string(rsrc, "    stashed_sim_seed = sim_seed\n") >= 0, "reset and stash code")
+check(find_string(save_fields_source(globs), "    bodies_made:int\n") >= 0, "a save record\'s fields")
+
+print "test_primitives: {passes} passed, {fails} failed"

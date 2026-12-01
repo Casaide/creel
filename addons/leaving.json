@@ -1,0 +1,4 @@
+{
+  "_": "Modules on their way out of Creel to the game that owns them (#264). The boundary check lets core import them for now, and reports each one left.",
+  "age-of-anything": []
+}

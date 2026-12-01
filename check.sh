@@ -1,11 +1,11 @@
 #!/bin/sh
-# Creel's own check: its modules compile with nothing from a game but the hooks in examples/plain, edge scrolling's, Lua's, the invariants', the draw probe's, the delivery market's, the .vox meshes' and the MCP's tests pass
+# Creel's own check: its modules compile with nothing from a game but the hooks in examples/plain (and examples/bare: core with no addon), edge scrolling's, Lua's, the invariants', the draw probe's, the delivery market's, the .vox meshes', core's primitives' and the MCP's tests pass
 # (and agree with lua5.4, if it's installed: lua_diff.sh).
 #   ./check.sh        LOBSTER=<path to the lobster binary> (default ~/Dev/lobster/bin/lobster)
 LOBSTER="${LOBSTER:-$HOME/Dev/lobster/bin/lobster}"
 cd "$(dirname "$0")/examples/plain/src" || exit 1
 bad=0
-for prog in sim_only.lobster all_modules.lobster mcp_server.lobster; do
+for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster; do
 	out="$("$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
 	if [ -n "$out" ]; then
 		echo "$prog:"
@@ -43,6 +43,10 @@ echo "$out" | grep -q "test_vox_mesh: .* 0 failed" || bad=1
 out="$("$LOBSTER" test_build_stages.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
 echo "$out" | grep -q "test_build_stages: .* 0 failed" || bad=1
+# (and core's primitives, headless: maths, colliders and queries, bodies, seats, attachment, and the same from Lua)
+out="$("$LOBSTER" test_primitives.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_primitives: .* 0 failed" || bad=1
 # (and edge scrolling, headless)
 out="$("$LOBSTER" test_edge_scroll.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
@@ -51,11 +55,54 @@ echo "$out" | grep -q "test_edge_scroll: .* 0 failed" || bad=1
 out="$("$LOBSTER" test_pack_fx.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
 echo "$out" | grep -q "test_pack_fx: .* 0 failed" || bad=1
+# (and the line between core and addons: tools/boundary.js)
+if command -v node >/dev/null; then
+	out="$(node ../../../tools/boundary.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "; 0 problems" || { echo "$out"; bad=1; }
+fi
+# (and 3D cameras and wireframe meshes, headless: test_wire.lobster)
+out="$("$LOBSTER" test_wire.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_wire: .* 0 failed" || bad=1
+# (and input actions, headless: test_actions.lobster)
+out="$("$LOBSTER" test_actions.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_actions: .* 0 failed" || bad=1
+# (and the creel command: bin/test/test.js)
+if command -v node >/dev/null; then
+	out="$(LOBSTER="$LOBSTER" node ../../../bin/test/test.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "test_cli: .* 0 failed" || { echo "$out"; bad=1; }
+fi
 # (and the MCP, driven as an agent would, where there's a Node: mcp/test/test.js)
 if command -v node >/dev/null; then
 	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/test.js 2>&1)"
 	echo "$out" | grep -v warning | tail -1
 	echo "$out" | grep -q "test_mcp: .* 0 failed" || bad=1
+fi
+# (and core alone, a game with no addon at all: examples/bare compiles, runs, and works over the MCP)
+for prog in main.lobster mcp_server.lobster test_bare.lobster; do
+	out="$(cd ../../bare/src && "$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
+	if [ -n "$out" ]; then
+		echo "bare/$prog:"
+		echo "$out"
+		bad=1
+	fi
+done
+out="$(cd ../../bare/src && "$LOBSTER" test_bare.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_bare: .* 0 failed" || bad=1
+if command -v node >/dev/null; then
+	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/bare.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "test_mcp_bare: .* 0 failed" || { echo "$out"; bad=1; }
+fi
+# (and the MCP Apps in a host, where there's Playwright: mcp/test/apps.js)
+if command -v node >/dev/null; then
+	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/apps.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "test_apps: \(skipped\|.* 0 failed\)" || { echo "$out"; bad=1; }
 fi
 # (and against real Lua, where there is one)
 if command -v lua5.4 >/dev/null; then

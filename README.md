@@ -7,8 +7,10 @@
 
 <h1 align="center">Creel</h1>
 
-An engine for classic-style real-time strategy games, written in [Lobster](https://github.com/aardappel/lobster).
-It was built for Age of Anything and split out of it so other games can stand on it.
+A deterministic, lockstep game engine, written in [Lobster](https://github.com/aardappel/lobster), with an RTS kit
+among its addons. It was built for Age of Anything and split out of it so other games can stand on it: Smyana, a
+survival game, runs on it too. Core holds what any engine has plus what keeps the sim deterministic; addons hold
+off-the-shelf systems a game can take or leave; the rest is each game's ([docs/architecture.md](docs/architecture.md)).
 
 It's early. The engine runs a full game today, but it has only ever had one game on it, so expect rough edges and
 changes without notice.
@@ -28,7 +30,7 @@ changes without notice.
 - **Playing** (`src/game`): the camera, selection and orders, control groups, placing buildings and walls, the
   minimap.
 - **Network** (`src/net`): lockstep over TCP, and finding games on the local network.
-- **Sound** (`src/audio`, `src/game/audio.lobster`): an offline synth and the in-game player.
+- **Sound** (`src/game/audio.lobster`, and the `synth` addon in `addons/synth`): the in-game player, and an offline synth.
 
 ## Docs
 
@@ -36,6 +38,7 @@ changes without notice.
   up to date as they are added.
 - [`docs/atmosphere.md`](docs/atmosphere.md): the atmosphere pass in full: every mood knob and its range, mood blending,
   glows, and the shade buffer's shaders, channels and draw order.
+- [`docs/architecture.md`](docs/architecture.md): core, addons and games, and where each part of the code is going.
 - [`docs/roadmap.md`](docs/roadmap.md): what is still to move into the engine.
 
 ## Using it
@@ -47,8 +50,9 @@ import from "../creel/src"
 ```
 
 That adds Creel's folder to Lobster's search path, so `import lib.world` and the rest find it. The game brings its
-data, its main program, and the functions Creel calls into: the sim's hooks (`examples/plain/src/hooks/active.lobster`)
-and the view's (`hooks/view.lobster`). The example's versions do nothing.
+data, its main program, and the functions Creel calls into: the sim's hooks. `examples/bare` is a game on core alone
+(an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the RTS kit, its hooks
+(`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`). The examples' versions do nothing.
 
 Creel needs the `master` branch of [this Lobster fork](https://github.com/Drache93/lobster), which is upstream Lobster
 plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the commit it was last tested with.
@@ -57,12 +61,33 @@ plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the co
 ./check.sh    # Creel's modules compile with nothing from a game but the example's hooks
 ```
 
+### The creel command
+
+`bin/creel.js` (plain Node 18 or newer; `npm link` here puts `creel` on the PATH) is one command over a game:
+
+```
+creel new my-game         # a game on core alone that compiles and passes its first test: creel.json, the MCP wired
+                          # up, hooks, a window on its bodies (--template rts: with the RTS kit, fog and the iso look)
+creel check               # compile the game's programs, then run its tests
+creel test [suite]        # the game's test suites (creel.json "tests")
+creel run                 # the game (creel.json "main")
+creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
+creel replay run.json     # drive the headless sim from a script
+creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
+creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a content hash
+creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/packs/my_mod-0.1.0.zip
+creel build               # the game compiled to a pak beside Lobster and what it ships (creel.json "ship")
+creel build --target windows --zip   # for another OS: the same pak beside that OS's Lobster (creel.json "lobster_for")
+creel build --target android         # Lobster's Android project with the game in it (pak and C++); the APK with ANDROID_HOME
+creel doctor              # what's found where
+```
+
+A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same keys as a `creel-mcp.json`).
+
 ## Coming soon
 
-- `creel new <game>`: a new game from a template that runs on the first try.
-- `creel run`, `creel test`, `creel check`: one command over the tools that are separate scripts today.
-- `creel voxel <file>`: open a voxel model or `.vox` file in a live preview, and write one back out.
-- `creel pack`, `creel build`: zip a pack with its signature; release builds for Mac, Steam Deck, Android, Windows.
+- Writing a `.vox` back out (the MCP's `creel_vox` and its models page show them, with notes on a voxel).
+- Lobster builds for each OS fetched for you instead of named in `"lobster_for"`, and a signed release APK.
 - Pad and touch play as engine modules. The camera, world drawing, selection, orders, minimap, the kit a HUD is drawn
   with and the steps of a match's frame are here, and `examples/plain/src/loop.lobster` is a plain frame loop to start
   from. A game's own loop, menus and panels (top bar, command panel, tech tree) stay in the game.

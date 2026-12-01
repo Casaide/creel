@@ -19,10 +19,13 @@ Games use Creel as a git submodule pinned to a commit, so a change here only rea
 
 ## Rules
 
-**The line.** Creel holds only what any RTS needs: primitives every game uses with its own data, and what keeps the sim
-deterministic, checkable and sealed. A rule that names a good, a trade, a building, a number or a priority order belongs to
-a game or mod (data, or Lua through hooks), and if no hook can carry it, Creel gains a general hook instead. The three
-questions and their examples are in [CONTRIBUTING.md](CONTRIBUTING.md#what-belongs-in-creel).
+**The line.** Three layers ([docs/architecture.md](docs/architecture.md)). **Core** holds what keeps the sim
+deterministic, checkable and sealed, and what any standard engine ships (entities, colliders and queries, a tile map,
+pathfinding, cameras, drawing, input, UI, audio, networking, scripting hooks), never named after a game concept.
+**Addons** (`addons/`) are optional off-the-shelf systems built only on core's public API (fog of war, the RTS kit,
+the isometric look). A rule that names a good, a trade, a building, a number or a priority order belongs to a game or
+mod (data, or Lua through hooks), and if no hook can carry it, core gains a general hook instead. The three questions
+are in [CONTRIBUTING.md](CONTRIBUTING.md#what-belongs-in-creel).
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md); these are the parts agents most often get wrong.
 

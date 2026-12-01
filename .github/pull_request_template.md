@@ -4,9 +4,9 @@ Closes #
 
 ## Which side of the line
 
-<!-- CONTRIBUTING.md, "What belongs in Creel": a primitive any RTS uses with its own data, or something that keeps the
-sim deterministic, checkable or sealed. If it names a good, a trade, a building, a number or a priority order, it belongs
-in a game or mod instead. -->
+<!-- CONTRIBUTING.md, "What belongs in Creel": core (keeps the sim deterministic, checkable or sealed, or is what any
+standard engine ships, named as they name it), an addon in addons/ (an off-the-shelf system on core's public API), or a
+game's. If it names a good, a trade, a building, a number or a priority order, it isn't core. -->
 
 ## Checks
 

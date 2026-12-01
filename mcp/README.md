@@ -47,7 +47,7 @@ It also adds an `.mcp.json`, so that Claude Code in the game's folder offers the
 { "mcpServers": { "my-game": { "command": "node", "args": ["creel/mcp/creel-mcp.js", "creel-mcp.json"] } } }
 ```
 
-`LOBSTER` in the environment overrides `lobster`. Commands can use `{lobster}`, `{save}`, `{png}` and `{scratch}`. They can
+`LOBSTER` in the environment overrides `lobster`, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}` and `{scratch}`. They can
 also use `{start.<key>}`, which is that arg of the last `creel_start`, with a list joined by commas. An argument whose key
 is missing is left out.
 
@@ -68,7 +68,40 @@ is missing is left out.
 | `creel_save`, `creel_load` | Save or load a match by name. |
 | `creel_capture` | Takes a picture of the match as it is now. Only offered when the game sets `capture`. |
 | `creel_run_tests` | Runs one of the suites the game names under `tests`. |
+| `creel_schema` | What this build has, in the engine's words: its systems in tick order and who added each (core, an addon, the game), the event kinds, the Lua functions with their owner and whether they change the sim, the commands, the query masks, the tick rate, the tile, the map size and the game's addons. |
+| `creel_query` | Asks the colliders as any engine's physics does: a ray or a swept circle (every hit, nearest first, with the point and the surface normal), or what overlaps a circle or a box. |
+| `creel_entity` | Any entity by id, unit, building or body: what, where, whose, who commands it, what it rides, and its own fields. |
+| `creel_column` | One column of state by name across the match (every unit's `hp`, a pack's `meal`), as id and value pairs. `creel_schema` lists the columns and who owns each. |
+| `creel_bodies` | Bodies (shots, probes, anything a script spawns), filtered like units. |
+| `creel_eval` | Runs Lua against the sim as it is, read-only, and gives what it returns: an agent's question ("what does a ray from here hit?"), never a move. It works before a match too, for the maths. |
+| `creel_viewer` | Opens the viewer: a page on this machine that plays the match as the agent runs it, with a timeline back to the start. A client that shows MCP Apps shows it inline. |
+| `creel_notes`, `creel_note_reply` | The notes the person left on the viewer (the tick, the spot, what they picked, a picture of what they saw), and an answer that shows under the note. |
+| `creel_rewind` | Goes back to a tick: the match starts again from the same args and every order is given again at its tick, so it's the match exactly as it was there. |
+| `creel_clip` | A contact sheet of frames recorded as the match ran, top-down, for a look at what happened. |
+| `creel_vox` | A voxel model (a MagicaVoxel `.vox` in the game's folder) as four pictures, iso, front, side and top, with its size and objects; without a file, the `.vox` files there. Opens the models page in a client that shows MCP Apps. |
 | `creel_restart` | Starts a fresh sim process, after a code or data change. |
+
+## Watching and steering
+
+The agent works headless; the person looks in when they like. The sim side records a frame every 5 ticks (every
+entity's id, owner and place), and `creel_viewer` serves a page that plays them: pan, zoom, scrub back to the start,
+follow the newest tick. Clicking pauses there and picks a unit, building or spot; a note sent from there carries the
+tick, the place, what was picked and a picture of the view. `creel_notes` hands it to the agent, `creel_rewind` takes the
+match back to that exact tick (the sim is deterministic, so replaying the start and the orders is the same match), and
+`creel_note_reply` answers on the page.
+
+The same page is an MCP App (`ui://creel/viewer`, linked from `creel_viewer`): a client that shows them embeds it, talks
+to it through the client instead of over HTTP, and the person's note can also go into the chat so the agent picks it up
+at once. Clients that don't show apps get the address of the local page.
+
+Models get the same loop. `creel_vox` draws a `.vox` for the agent; the models page (`ui://creel/vox`, or `/vox` on the
+viewer's address) turns it in 3D (drag, zoom, iso, front, side and top), and a click picks a voxel. A note from there
+carries the model's file, the voxel in the file's own units and a picture, and comes back through `creel_notes` like the
+others. A big model is shown coarser (2x2x2, then 4x4x4) so the page stays quick. Models are looked for in the game's
+folder, or in the folder `"models"` names in the config, and nothing outside it is read.
+
+Both pages wear Creel's look (`brand.css`, from the website: ink on chalk, or chalk on the deep sea in dark) and follow
+the client's light or dark when it says. Each game keeps its notes and saves in its own scratch folder.
 
 ## The runner
 

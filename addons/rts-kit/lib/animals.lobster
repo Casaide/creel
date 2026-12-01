@@ -106,6 +106,14 @@ def pen_inside(b:int, i:int, x:int, y:int) -> int, int:
 
 // The pen herd animal i stands in, or heads for a place in, while it's there: its fence holds it
 // (separate's correction), or -1. One walking out of it (released) isn't held.
+// A herd animal's x (axis 0) or y kept inside the pen that holds it (movement's fence, #264); v if none does.
+def pen_fence(i:int, v:int, axis:int) -> int:
+    let b = pen_holding(i)
+    if b < 0: return v
+    let m = u_radius[i] + PEN_FENCE
+    if axis == 0: return clamp(v, b_cx[b] * TILE + m, (b_cx[b] + b_sx[b]) * TILE - m)
+    return clamp(v, b_cy[b] * TILE + m, (b_cy[b] + b_sy[b]) * TILE - m)
+
 def pen_holding(i:int) -> int:
     if not is_herd(i) or u_owner[i] == gaia: return -1
     let b = pen_at(i)
