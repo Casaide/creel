@@ -20,8 +20,10 @@ var bd_life = []::int  // ticks left (-1: until it's destroyed)
 var bd_mask = []::int  // what it touches (Q_UNITS, Q_BUILDINGS, Q_BODIES; 0: nothing)
 var bd_stop = []::int  // 1: it ends at its first contact
 var bd_skip = []::int  // an id it never touches (its shooter), or 0
-var bd_last = []::int  // the id it touched last tick: a contact is said once, as it starts
+var bd_last = []::int  // the nearest id it touched last tick (0: none)
 var bd_alive = []::int // 0 once destroyed: it goes at the end of the tick's bodies step
+var bd_touching = []::int  // what each body touched last tick, as body id << 32 | touched id, sorted: a contact is said
+                          // once, as it starts, however many a body touches at once (#267). Saved with the bodies.
 var bodies_made = 0    // bodies ever made this match (the hash leaves bodies out while it's 0)
 
 // Seats and attachment (core/control)

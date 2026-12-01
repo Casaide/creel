@@ -208,6 +208,7 @@ def world_new(w:int, h:int, players:int):
     tick = 0
     next_id = 0
     bodies_made = 0
+    bd_touching = []
     winner = -1
     unit_changes++
     W = w
