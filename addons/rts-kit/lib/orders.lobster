@@ -1,31 +1,11 @@
+import lib.kit_state  // (the kit's own state, #268)
 // ------------------------------------------------------------------ orders (world.gd)
-
-def lane(i:int) -> int: return lane_base[u_owner[i]] + u_mclass[i]
-
-def index_of(uid:int) -> int:
-    let found, at = binary_search(u_id, uid)
-    return if found: at else: -1
 
 def snap(ax:int, ay:int, ln:int) -> int, int:
     let x = clamp(ax, 0, W * TILE - 1)
     let y = clamp(ay, 0, H * TILE - 1)
     let cell = cell_of(x, y)
     if walks[ln][cell] == 0: return centre(nearest_walkable(cell, ln))
-    return x, y
-
-def off_walls(ax:int, ay:int, r:int, ln:int) -> int, int:
-    var x = ax
-    var y = ay
-    let cx = x / TILE
-    let cy = y / TILE
-    if x - cx * TILE < r and not cell_walkable(cx - 1, cy, ln):
-        x = cx * TILE + min(r, TILE / 2)
-    elif (cx + 1) * TILE - x < r and not cell_walkable(cx + 1, cy, ln):
-        x = (cx + 1) * TILE - min(r, TILE / 2)
-    if y - cy * TILE < r and not cell_walkable(cx, cy - 1, ln):
-        y = cy * TILE + min(r, TILE / 2)
-    elif (cy + 1) * TILE - y < r and not cell_walkable(cx, cy + 1, ln):
-        y = (cy + 1) * TILE - min(r, TILE / 2)
     return x, y
 
 let SLOT_STEPS = 8  // a formation slot that isn't open steps in towards the centre in this many steps
@@ -42,38 +22,6 @@ def slot_ok(i:int, apx:int, apy:int, x:int, y:int) -> int, int:
             qx, qy = off_walls(qx, qy, u_radius[i], ln)
             if clear_line(cx, cy, qx, qy, ln): return qx, qy
     return off_walls(cx, cy, u_radius[i], ln)  // (a body's width off the rock, or it can't get there, #347)
-
-// Sorts ints ascending (bottom-up merge sort; the keys are unique, so any sort gives this order).
-def sort_ints(xs:[int]):
-    let n = xs.length
-    var src = xs
-    var dst = copy(xs)
-    var width = 1
-    var into_dst = true
-    while width < n:
-        var lo = 0
-        while lo < n:
-            let mid = min(lo + width, n)
-            let hi = min(lo + 2 * width, n)
-            var a = lo
-            var b = mid
-            var o = lo
-            while o < hi:
-                if a < mid and (b >= hi or src[a] <= src[b]):
-                    dst[o] = src[a]
-                    a++
-                else:
-                    dst[o] = src[b]
-                    b++
-                o++
-            lo += 2 * width
-        let t = src
-        src = dst
-        dst = t
-        into_dst = not into_dst
-        width *= 2
-    if src != xs:
-        for(n) k: xs[k] = src[k]
 
 // Slots in (ahead desc, slot asc) order: World._formation's by_ahead.
 def by_ahead(part:[int]) -> [int]:

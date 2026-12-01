@@ -48,3 +48,22 @@ class Column:
     get:column_get_fn  // its value for the unit, building or body slot, or the player
 
 var columns_added = []::Column  // not state
+
+// Invariants an addon adds (testkit/invariants runs them by name in INV_NAMES order, #273): "" while it holds, else what
+// broke and where. And where every unit was before the tick (inv_before), for those that compare. Not state.
+def invariant_fn() -> string
+class Invariant:
+    name:string
+    owner:string
+    run:invariant_fn
+var invariants_added = []::Invariant
+def invariant_add(name:string, owner:string, run:invariant_fn): invariants_added.push(Invariant { name, owner, run })
+
+var inv_px = []::int      // inv_before: each unit's place, by slot, and its id
+var inv_py = []::int
+var inv_pid = []::int
+var inv_pin = []::int     // and 1 if it was inside then
+
+def int_find(xs:[int], v:int) -> int:  // (xs rising)
+    let found, at = binary_search(xs, v)
+    return if found: at else: -1

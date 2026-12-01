@@ -13,9 +13,6 @@ import lib.tokens
 import lib.state
 import lib.flow
 import lib.spatial
-import lib.orders
-import lib.movement
-import lib.steering
 import lib.map
 import lib.world
 import lua.lua

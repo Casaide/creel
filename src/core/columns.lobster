@@ -9,9 +9,7 @@
 // Core's unit and building columns, in core_unit_columns() and core_building_columns() order. An addon's or game's own
 // (unit_columns_add) follow, by the names they were added with.
 let UNIT_COLUMN_NAMES = [ "id", "x", "y", "tx", "ty", "moving", "arrive", "wx", "wy", "group", "stuck", "prog", "fkey", "pace",
-    "hp", "foe", "stance", "posture", "amx", "amy", "amc",
-    "task", "home", "gspot", "work", "reach", "rx0", "ry0", "rx1", "ry1", "perch",
-    "owner", "kind", "speed", "radius", "mclass", "block", "bx", "by", "vx", "vy" ]
+    "hp", "owner", "kind", "speed", "radius", "mclass", "block", "bx", "by", "vx", "vy" ]
 let BUILDING_COLUMN_NAMES = [ "id", "owner", "kind", "cx", "cy", "sx", "sy", "hp", "progress", "done", "diag" ]
 
 // Every unit's and building's column names, core's then the added ones: unit_columns() and building_columns() order.

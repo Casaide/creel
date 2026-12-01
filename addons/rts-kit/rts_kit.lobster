@@ -6,6 +6,9 @@
 // Each system goes just before a core one, so the tick runs in the order it always has (World.step's).
 
 import lib.kit_state  // (the kit's own state, #268)
+import lib.orders
+import lib.movement
+import lib.steering
 import lib.scenario
 
 // The kit's commands by code, in their order in lib/consts (CMD_MOVE is 0).
@@ -18,8 +21,11 @@ commands_set("rts-kit", KIT_COMMAND_NAMES) c: run(c)
 state_hash_set("rts-kit"): kit_state_hash()
 fence_set("rts-kit") i, v, axis: pen_fence(i, v, axis)
 ground_speed_set("rts-kit") cell: trail_pct(cell)
+invariant_add("solid", "rts-kit"): inv_solid()
+inside_set("rts-kit") i: kit_inside(i)
 scratch_add("rts-kit") n:
-    for([ c_hurt, c_hurt_by, c_engaged, c_inbound ]) a:
+    for([ slot_x, slot_y, slot_block, slot_bx, slot_by, f_ahead, f_side, s_pushx, s_pushy, s_planted, s_inside,
+          c_hurt, c_hurt_by, c_engaged, c_inbound ]) a:
         while a.length < n: a.push(0)
 
 addon_install("rts-kit"):
@@ -43,3 +49,19 @@ addon_install("rts-kit"):
     schedule_before("spatial_after_deaths", "grows", "rts-kit"): grows_tick()
     schedule_before("spatial_after_deaths", "abilities", "rts-kit"): abilities_tick()
     schedule_before("trace_start", "orders", "rts-kit"): next_orders()
+    // Units' moves (#273): formations and marching blocks, steering, separation, solid bodies.
+    schedule_before("bodies", "move", "rts-kit"):
+        solid_before()
+        move()
+        trace("move")
+        spatial_build()
+        if r_solid != 0:
+            solid_tick()
+            spatial_build()
+            solid_before()  // (separate()'s pushes are steps too: none into another's body)
+    schedule_before("bodies", "separate", "rts-kit"):
+        separate()
+        if r_solid != 0:
+            spatial_build()
+            solid_tick()
+        trace("separate")
