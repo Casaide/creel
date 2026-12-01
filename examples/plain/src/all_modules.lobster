@@ -1,6 +1,8 @@
 // Every Creel module, in the order a game imports them (the window, drawing, sound and network included).
 // Compiled by ../../../check.sh: a module that names something only a game has fails here.
 import from "../../../src"
+import from "../../../addons/transport-swarm"
+import from "../../../addons/iso-world"
 import from "../../../addons/rts-kit"
 import from "../../../addons/visibility"
 import from "../../../addons/fog-look"

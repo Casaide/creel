@@ -3,6 +3,7 @@
 // hand. ../../../check.sh runs it.
 //   lobster test_vox_mesh.lobster
 import from "../../../src"
+import from "../../../addons/iso-world"
 import std
 import vec
 import dictionary

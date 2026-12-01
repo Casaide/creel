@@ -74,9 +74,9 @@ What every game builds on, in core:
 | `lib/combat`, `lib/economy`, `lib/carry`, `lib/recipes`, `lib/tech`, the bot (`bot`, `eco_bot`, `expand`, `scout`, `land`, `ai_cfg`), formations, `game/controls`, `game/order_marks` | Addon: rts-kit (moved to `addons/rts-kit`; its systems install themselves from `rts_kit`) |
 | `lib/fog` | Addon: visibility (moved: `addons/visibility`) |
 | `game/fog_look` | Addon: fog-look (moved: `addons/fog-look`) |
-| `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `voxel_units`, `view/voxel*`, `view/vox`, `model/*`, the shade and low-fog parts of `view/atmosphere` | Addon: iso-world |
+| `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `world_view`, `voxel_units` | Addon: iso-world (moved to `addons/iso-world`). The voxel mesher, `.vox` reader and model kit (`view/voxel*`, `view/vox`, `model/*`) stay in core: any renderer can use them |
 | `src/audio` | Addon: synth (moved: `addons/synth`) |
-| `sidecar/`, `net/swarm` | Addon: transport-swarm |
+| `sidecar/`, `net/swarm` | Addon: transport-swarm (`net/swarm` moved to `addons/transport-swarm`; `sidecar/` follows when the games that pack it do) |
 | `lib/heal`, `heroes`, `abilities`, `siege`, `walls`, `walls_ai`, `bridges`, `trails`, `trade`, `animals`, `gen/datalib`'s race builder | Age of Anything |
 | `lua/parse`, `lua/lua`, the generic part of `lua/api`, `process{}` | Core |
 | `src/net` (lockstep, LAN, rooms) | Core |

@@ -1,29 +1,22 @@
 {
   "name": "iso-world",
   "version": "0.1.0",
-  "summary": "The isometric look: ground, relief and levels, doodads, voxel units and models, and the world drawn from them.",
+  "summary": "The isometric look: ground, relief and levels, doodads, voxel units, and the world drawn from them, from core's tile map, entities, cameras, models and voxel meshes.",
   "requires": [
     "core",
-    "fog-look"
+    "fog-look",
+    "rts-kit"
   ],
   "modules": [
-    "src/game/ground.lobster",
-    "src/game/relief.lobster",
-    "src/game/levels.lobster",
-    "src/game/doodads.lobster",
-    "src/game/world_draw.lobster",
-    "src/game/world_view.lobster",
-    "src/game/voxel_units.lobster",
-    "src/view/voxel.lobster",
-    "src/view/voxel_grid.lobster",
-    "src/view/voxel_mesh.lobster",
-    "src/view/vox.lobster",
-    "src/model/base.lobster",
-    "src/model/flat.lobster",
-    "src/model/grng.lobster",
-    "src/model/kit.lobster",
-    "src/model/vox_mesh.lobster"
+    "addons/iso-world/game/ground.lobster",
+    "addons/iso-world/game/relief.lobster",
+    "addons/iso-world/game/levels.lobster",
+    "addons/iso-world/game/doodads.lobster",
+    "addons/iso-world/game/world_draw.lobster",
+    "addons/iso-world/game/world_view.lobster",
+    "addons/iso-world/game/voxel_units.lobster"
   ],
   "systems": [],
-  "status": "mapped"
+  "status": "moved",
+  "import_from": "addons/iso-world"
 }

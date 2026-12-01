@@ -6,11 +6,12 @@
     "core"
   ],
   "modules": [
-    "src/net/swarm.lobster"
+    "addons/transport-swarm/net/swarm.lobster"
   ],
   "systems": [],
-  "status": "mapped",
+  "status": "moved",
   "files": [
     "sidecar/"
-  ]
+  ],
+  "import_from": "addons/transport-swarm"
 }
