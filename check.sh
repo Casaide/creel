@@ -61,6 +61,12 @@ if command -v node >/dev/null; then
 	echo "$out" | tail -1
 	echo "$out" | grep -q "; 0 problems" || { echo "$out"; bad=1; }
 fi
+# (and the creel command: bin/test/test.js)
+if command -v node >/dev/null; then
+	out="$(LOBSTER="$LOBSTER" node ../../../bin/test/test.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "test_cli: .* 0 failed" || { echo "$out"; bad=1; }
+fi
 # (and the MCP, driven as an agent would, where there's a Node: mcp/test/test.js)
 if command -v node >/dev/null; then
 	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/test.js 2>&1)"

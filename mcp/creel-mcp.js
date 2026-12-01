@@ -21,7 +21,12 @@ const NAME_RE = /^[A-Za-z0-9_-]{1,64}$/
 function home (p) { return p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p }
 
 function loadConfig (file) {
-  const cfg = JSON.parse(fs.readFileSync(file, 'utf8'))
+  let cfg = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (cfg.mcp) {  // (a game's creel.json: its "mcp" part, over the rest)
+    const addons = Object.keys(cfg.addons || {})
+    cfg = Object.assign({}, cfg, cfg.mcp, { addons })
+    delete cfg.mcp
+  }
   const root = path.dirname(path.resolve(file))
   cfg.root = root
   cfg.lobster = home(process.env.LOBSTER || cfg.lobster || 'lobster')

@@ -1,0 +1,50 @@
+// The creel command, run as a person would (#264): a new game, its check and tests, addons, the doctor. Run by
+// check.sh: LOBSTER=<lobster> node bin/test/test.js
+'use strict'
+const fs = require('fs')
+const os = require('os')
+const path = require('path')
+const { spawnSync } = require('child_process')
+
+const creel = path.resolve(__dirname, '..', 'creel.js')
+let passed = 0
+let failed = 0
+function check (ok, what) {
+  if (ok) passed++
+  else { failed++; console.log('FAIL: ' + what) }
+}
+const run = (args, cwd) => {
+  const r = spawnSync(process.execPath, [creel].concat(args), { cwd, encoding: 'utf8', env: process.env })
+  return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'creel-cli-'))
+let r = run(['new', 'Bad Name'], tmp)
+check(r.code === 2, 'a game\'s name is checked')
+r = run(['new', 'skiff'], tmp)
+const game = path.join(tmp, 'skiff')
+check(r.code === 0 && fs.existsSync(path.join(game, 'creel.json')) && fs.existsSync(path.join(game, '.mcp.json')) && fs.existsSync(path.join(game, 'src', 'hooks', 'active.lobster')), 'new makes a game (' + r.out + ')')
+r = run(['new', 'skiff'], tmp)
+check(r.code === 2 && /not empty/.test(r.out), 'and won\'t write over one')
+const cfg = JSON.parse(fs.readFileSync(path.join(game, 'creel.json'), 'utf8'))
+check(path.resolve(game, cfg.creel) === path.resolve(__dirname, '..', '..'), 'creel.json points at this Creel')
+r = run(['check'], path.join(game, 'src'))
+check(r.code === 0 && /mcp_server.lobster: compiles/.test(r.out) && /test_game: 1 passed, 0 failed/.test(r.out), 'check compiles the new game and runs its test, from a folder inside it (' + r.out.slice(-400) + ')')
+r = run(['test', 'nope'], game)
+check(r.code === 1 && /no such suite/.test(r.out), 'a suite that isn\'t there')
+r = run(['add', 'fog-look'], game)
+const after = JSON.parse(fs.readFileSync(path.join(game, 'creel.json'), 'utf8'))
+check(r.code === 0 && after.addons['fog-look'] && after.addons.visibility, 'add takes what an addon requires too (' + JSON.stringify(after.addons) + ')')
+r = run(['add', 'synth'], game)
+check(r.code === 0 && /import from ".*addons\/synth"/.test(r.out), 'and says the import line of one that lives in its folder')
+r = run(['add', 'nope'], game)
+check(r.code === 2, 'an addon that isn\'t there')
+r = run(['addons'], game)
+check(r.code === 0 && /synth 0\.1\.0 \(used\)/.test(r.out) && /rts-kit/.test(r.out), 'addons lists them, and which the game uses')
+r = run(['doctor'], game)
+check(r.code === 0 && /game: skiff/.test(r.out) && /lobster: /.test(r.out), 'doctor')
+r = run(['fly'], game)
+check(r.code === 2 && /creel new/.test(r.out), 'an unknown command shows the help')
+fs.rmSync(tmp, { recursive: true, force: true })
+console.log('test_cli: ' + passed + ' passed, ' + failed + ' failed')
+process.exit(failed ? 1 : 0)

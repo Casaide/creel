@@ -60,10 +60,25 @@ plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the co
 ./check.sh    # Creel's modules compile with nothing from a game but the example's hooks
 ```
 
+### The creel command
+
+`bin/creel.js` (plain Node 18 or newer; `npm link` here puts `creel` on the PATH) is one command over a game:
+
+```
+creel new my-game         # a game that compiles and passes its first test: creel.json, the MCP wired up, hooks
+creel check               # compile the game's programs, then run its tests
+creel test [suite]        # the game's test suites (creel.json "tests")
+creel run                 # the game (creel.json "main")
+creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
+creel replay run.json     # drive the headless sim from a script
+creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
+creel doctor              # what's found where
+```
+
+A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same keys as a `creel-mcp.json`).
+
 ## Coming soon
 
-- `creel new <game>`: a new game from a template that runs on the first try.
-- `creel run`, `creel test`, `creel check`: one command over the tools that are separate scripts today.
 - `creel voxel <file>`: open a voxel model or `.vox` file in a live preview, and write one back out.
 - `creel pack`, `creel build`: zip a pack with its signature; release builds for Mac, Steam Deck, Android, Windows.
 - Pad and touch play as engine modules. The camera, world drawing, selection, orders, minimap, the kit a HUD is drawn
