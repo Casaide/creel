@@ -220,7 +220,105 @@ var tr_decay = 1
 var tr_trail = 30
 var tr_speed_pct = 0
 
-// The kit's own unit and building columns (#272), added to core's: kept in step with the units, saved, listed by name.
+// What moved out of core with the kit's movement (#273): unit and building types' fields, fog's and sight's rules,
+// marching blocks, formation and separation scratch, the tick's start, the kit's event codes.
+var t_radius = []::int
+var t_role = []::int    // formation band (World._form_role)
+var t_harmless = []::int
+var t_ranged = []::int
+var t_reach = []::int
+var t_reload = []::int
+var t_shot_speed = []::int
+var t_air = []::int       // per unit type: 1 for an aircraft (winged creatures aren't: melee can reach them)
+var t_mounts = []::[Mount]  // per unit type: its mounts; none: the body is its one weapon
+let EV_HIT = 0     // a: by, b: to, c: damage
+let EV_DIE = 1     // a: id, b: 1 for a building
+let EV_SHOT = 2    // a: by, b: to
+let EV_MISS = 3    // a: by (a shot in the ground at x, y); the view's (the bots don't read these three)
+let EV_HEAL = 4    // a: by, b: to
+let EV_SPLASH = 5  // c: radius (a stone or a charge comes down at x, y)
+var t_hp = []::int
+var t_player = []::int
+var t_age = []::int
+var bt_gate = []::int
+var bt_wall = []::int        // a wall piece (`line`)
+var hero_types = []::int  // the unit types that are heroes, in order
+var bt_size = []::int
+var bt_build_ticks = []::int
+var bt_special = []::int  // pens, gates, ladders, walls you stand on: not in the spike
+var bt_drop = []::[int]   // per resource: 1 if it takes it in
+var bt_make_ticks = []::int  // one round's time (makes.time); 0: no recipe
+var bm_hp = []::[int]  // [player][type]
+var bm_trains = []::[[int]]  // [player][type]: the unit types it trains
+var r_inside_ticks = 0  // how long a carrier is inside a building at each pick-up and drop (rules economy "inside_ticks", #120)
+var r_solid = 0  // rules economy "solid_bodies": units never walk through each other; one that would waits or steps to its right (#165)
+var r_workers_pass = 0  // rules economy "workers_pass": a side's workers on the move slip past each other (#102; a rule since #104: by default on in a stocked economy without solid bodies)
+var next_group = 1
+var o_x = []::int
+var o_y = []::int
+var o_moving = []::int
+var o_stuck = []::int
+var o_wx = []::int
+var o_wy = []::int
+var slot_x = []::int
+var slot_block = []::int  // a formation's block for each unit (+1), and its place in it
+var slot_bx = []::int
+var slot_by = []::int
+var fb_state = []::int  // 0 free, then BLOCK_FORMING, BLOCK_MARCHING, BLOCK_THERE
+var fb_x = []::int      // the centre, milli-tiles
+var fb_y = []::int
+var fb_gx = []::int  // the order's target: told the same again, it marches on
+var fb_gy = []::int
+var fb_tx = []::int  // where it's making for
+var fb_ty = []::int
+var fb_wx = []::int  // its next waypoint
+var fb_wy = []::int
+var fb_dx = []::int  // its heading (the units face it)
+var fb_dy = []::int
+var fb_pace = []::int
+var fb_key = []::int  // the flow field it follows
+var fb_r = []::int    // half its depth
+var fb_owner = []::int
+var fb_army = []::int  // the order it's of: an army's blocks march together, once all are formed
+var fb_t = []::int     // ticks forming
+var fb_held = []::int  // 1: it's fighting, the blocks behind wait
+var slot_y = []::int
+var f_ahead = []::int
+var f_side = []::int
+var s_pushx = []::int
+var s_pushy = []::int
+var s_planted = []::int
+let s_inside = []::int  // 1: inside a building at a pick-up or drop (#120), out of the crowd
+var t_hero = []::int         // per unit type: 1 for a hero
+var t_trader = []::int
+var start_x = []::int  // the map starts, milli-tiles
+var start_y = []::int
+let B_HERD = 3
+var gaia = -1
+var t_behave = []::int        // per unit type: B_NONE / FLEE / FIGHT / HERD
+var t_animal = []::int
+var br_up = []::int
+var slow_ids = []::int  // this tick: unit id -> its speed pct (webs, sticky hits)
+var slow_pcts = []::int
+var t_wade = []::int  // per unit type: the swamp folk's bonus (no terrain slows it)
+
+// The kit's own unit and building columns (#272, #273), added to core's: kept in step with the units, saved, listed by name.
+var u_foe = []::int
+var u_stance = []::int   // Combat NONE / ORDERED / AUTO / ATTACK_MOVE / RETURN
+var u_posture = []::int  // Combat AGGRESSIVE / DEFENSIVE / STAND / PASSIVE
+var u_amx = []::int
+var u_amy = []::int
+var u_amc = []::int
+var u_task = []::int        // Economy NONE / GATHER / RETURN / BUILD
+var u_home = []::int        // resource cell to go back to after a drop-off, or -1
+var u_gspot = []::int       // its standing spot round `home`, or -1
+var u_work = []::int   // ticks into the current gather (or build, or wait)
+var u_reach = []::int  // 0: arrive at (tx, ty); 1: next to the rect below; 2: (tx, ty), its place beside the rect
+var u_rx0 = []::int
+var u_ry0 = []::int
+var u_rx1 = []::int
+var u_ry1 = []::int
+var u_perch = []::int    // walls you stand on (walls.gd), cells + 1: the walkway cell it stands on (0: the ground)
 var u_cooldown = []::int
 var u_gx = []::int
 var u_gy = []::int
@@ -242,9 +340,11 @@ var b_rally_x = []::int
 var b_rally_y = []::int
 var b_cooldown = []::int  // shooting buildings: ticks until the next volley
 
-let KIT_UNIT_COLUMNS = [ "cooldown", "gx", "gy", "target", "carry_kind", "carry", "patient", "route", "ready", "wgoal", "wnext",
+let KIT_UNIT_COLUMNS = [ "foe", "stance", "posture", "amx", "amy", "amc", "task", "home", "gspot", "work", "reach", "rx0", "ry0",
+    "rx1", "ry1", "perch", "cooldown", "gx", "gy", "target", "carry_kind", "carry", "patient", "route", "ready", "wgoal", "wnext",
     "wexit", "wtime", "hull", "lx", "ly" ]
-unit_columns_add("rts-kit", KIT_UNIT_COLUMNS): [ u_cooldown, u_gx, u_gy, u_target, u_carry_kind, u_carry, u_patient, u_route,
+unit_columns_add("rts-kit", KIT_UNIT_COLUMNS): [ u_foe, u_stance, u_posture, u_amx, u_amy, u_amc, u_task, u_home, u_gspot, u_work,
+    u_reach, u_rx0, u_ry0, u_rx1, u_ry1, u_perch, u_cooldown, u_gx, u_gy, u_target, u_carry_kind, u_carry, u_patient, u_route,
     u_ready, u_wgoal, u_wnext, u_wexit, u_wtime, u_hull, u_lx, u_ly ]
 let KIT_BUILDING_COLUMNS = [ "train", "rally_x", "rally_y", "cooldown" ]
 building_columns_add("rts-kit", KIT_BUILDING_COLUMNS): [ b_train, b_rally_x, b_rally_y, b_cooldown ]

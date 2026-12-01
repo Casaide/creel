@@ -113,7 +113,7 @@ def core_state_hash() -> int:
 // The scratch arrays grow with the units (training adds them).
 def grow_scratch():
     let n = u_x.length
-    for([ sp_items, sp_cell, slot_x, slot_y, slot_block, slot_bx, slot_by, f_ahead, f_side, s_pushx, s_pushy, s_planted, s_inside ]) a:
+    for([ sp_items, sp_cell ]) a:
         while a.length < n: a.push(0)
     for(scratch_growers) g:
         let f = g.run
@@ -154,21 +154,6 @@ def sim_schedule():
     schedule_add("trace_start", "core"): trace("start")
     schedule_add("map_sync", "core"): sync_map()
     schedule_add("paths", "core"): solve_queued()
-    schedule_add("move", "core"):
-        solid_before()
-        move()
-        trace("move")
-        spatial_build()
-        if r_solid != 0:
-            solid_tick()
-            spatial_build()
-            solid_before()  // (separate()'s pushes are steps too: none into another's body)
-    schedule_add("separate", "core"):
-        separate()
-        if r_solid != 0:
-            spatial_build()
-            solid_tick()
-        trace("separate")
     schedule_add("bodies", "core"): bodies_tick()
     schedule_add("attachments", "core"): attachments_tick()
     installs_run()  // (the addons the program imported: the RTS kit, then visibility's fog after "match")

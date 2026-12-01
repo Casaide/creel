@@ -42,27 +42,9 @@ var lane_base = []::int  // per player
 var teams = []::int      // per player
 var lost = []::int       // per player: units killed so far
 
-// Host rules the port reads (rules.combat, rules.high_ground, rules.fog).
-var r_high_sight_unit = 0  // rules.high_ground.sight_unit: tiles more sight a level up
-var has_heights = 0        // the map has hills
-var r_fog_every = 0
-var r_fog_unit = 0
-var r_fog_worker = 0
-
 // Unit types (World._make_type, Combat.type_vectors). Vectors are per armour class.
-var t_radius = []::int
-var t_role = []::int    // formation band (World._form_role)
 var t_gap = []::int     // form_gap
 var t_form_r = []::int  // half its footprint with its crew, for its slot in a formation; 0: its radius (#253)
-var t_worker = []::int
-var t_harmless = []::int
-var t_ranged = []::int
-var t_reach = []::int
-var t_reload = []::int
-var t_shot_speed = []::int
-var t_sight = []::int  // the line's own sight plus research
-var t_mclass = []::int
-var t_air = []::int       // per unit type: 1 for an aircraft (winged creatures aren't: melee can reach them)
 // A gun on a unit that turns on its own (a part's stats.mounts): tenths of a degree, ticks, milli-tiles. Its weapon falls
 // back on the unit's where it says nothing.
 class Mount:
@@ -77,7 +59,6 @@ class Mount:
     damage:int              // its attack's class
     shot:string             // its look in shots.json, or "" for the unit's
     atk:[int]               // the attack by class, with the unit's bonuses; empty: the unit's
-var t_mounts = []::[Mount]  // per unit type: its mounts; none: the body is its one weapon
 
 // Units (units.gd), slots sorted by id. reach, task, perch, patient, gspot are constant here.
 var unit_changes = 0  // bumped on every unit added, put back or removed (units.changes)
@@ -106,34 +87,41 @@ var u_by = []::int
 var u_vx = []::int  // its velocity: milli-tiles a tick (#346)
 var u_vy = []::int
 var u_hp = []::int
-var u_foe = []::int
-var u_stance = []::int   // Combat NONE / ORDERED / AUTO / ATTACK_MOVE / RETURN
-var u_posture = []::int  // Combat AGGRESSIVE / DEFENSIVE / STAND / PASSIVE
-var u_amx = []::int
-var u_amy = []::int
-var u_amc = []::int
-var u_task = []::int        // Economy NONE / GATHER / RETURN / BUILD
-var u_home = []::int        // resource cell to go back to after a drop-off, or -1
-var u_gspot = []::int       // its standing spot round `home`, or -1
-var u_work = []::int   // ticks into the current gather (or build, or wait)
-var u_reach = []::int  // 0: arrive at (tx, ty); 1: next to the rect below; 2: (tx, ty), its place beside the rect
-var u_rx0 = []::int
-var u_ry0 = []::int
-var u_rx1 = []::int
-var u_ry1 = []::int
-var u_perch = []::int    // walls you stand on (walls.gd), cells + 1: the walkway cell it stands on (0: the ground)
 var u_mount = []::[int]   // per unit: its mounts' aim, target and cooldown, in threes (combat.lobster)
 var u_inside = []::[int]  // per unit: units riding inside it (a siege tower, lib/board): REC_SIZE ints each, by id
 var u_orders = []::[Cmd]  // per unit: shift-queued orders, oldest first (units.orders)
 
-// Core's unit columns. The RTS kit's movement still reads some that are the kit's by meaning (foe, task, stance, perch
-// ...): they move with it (#272's follow-up). An addon or game adds its own with unit_columns_add; unit_columns() is
-// core's, then theirs, in the order they were added.
+// Core's unit columns: its id, owner and kind, where it is, where it's going and how fast. An addon or game adds its own
+// with unit_columns_add (the RTS kit's foe, task, carry ..., #272, #273); unit_columns() is core's, then theirs, in the
+// order they were added.
 def core_unit_columns() -> [[int]]:
-    return [ u_id, u_x, u_y, u_tx, u_ty, u_moving, u_arrive, u_wx, u_wy, u_group, u_stuck, u_prog, u_fkey, u_pace,
-             u_hp, u_foe, u_stance, u_posture, u_amx, u_amy, u_amc,
-             u_task, u_home, u_gspot, u_work, u_reach, u_rx0, u_ry0, u_rx1, u_ry1, u_perch,
+    return [ u_id, u_x, u_y, u_tx, u_ty, u_moving, u_arrive, u_wx, u_wy, u_group, u_stuck, u_prog, u_fkey, u_pace, u_hp,
              u_owner, u_kind, u_speed, u_radius, u_mclass, u_block, u_bx, u_by, u_vx, u_vy ]
+
+// What sight and fog read (core's, for the visibility addon): its rules, and the unit and building types' fields it needs.
+var r_high_sight_unit = 0  // rules.high_ground.sight_unit: tiles more sight a level up
+var has_heights = 0        // the map has hills
+var r_fog_every = 0
+var r_fog_unit = 0
+var r_fog_worker = 0
+var t_worker = []::int
+var t_sight = []::int  // the line's own sight plus research
+var t_mclass = []::int
+var bt_attacks = []::int  // 1 if it has an attack
+var bt_arrows = []::int    // its own arrows (one more per unit inside)
+var bt_over_trees = []::int  // sees over trees (fog)
+var r_fog_tower = 0
+var bt_sight = []::int
+var bm_sight = []::[int]
+var r_fog_building = 0
+var r_high_sight_building = 0
+var fog_seen = []::[[int]]   // per player: enemy buildings remembered as last seen (fog.lobster remember)
+let REVEAL = 5              // reveals, flat: player, x, y, radius in tiles, ends (tick)
+
+// Column `name` of every unit, by slot (an addon's, looked up once: unit_columns()), or [] if there's none.
+def unit_column(name:string) -> [int]:
+    let k = find(unit_column_names()): _ == name
+    return if k >= 0: unit_columns()[k] else: []
 
 // Columns an addon or a game adds to every unit or building (#272): their names and a function giving the arrays (a
 // function, since loading a save puts new arrays in the globals). Kept in step with the units: removed, padded and
@@ -207,12 +195,6 @@ def hook_declare_player(name:string, players:int) -> int:
     return hook_player_names.length - 1
 
 // This tick's events (World.events), for the bots: hits, deaths, shots. Not state.
-let EV_HIT = 0     // a: by, b: to, c: damage
-let EV_DIE = 1     // a: id, b: 1 for a building
-let EV_SHOT = 2    // a: by, b: to
-let EV_MISS = 3    // a: by (a shot in the ground at x, y); the view's (the bots don't read these three)
-let EV_HEAL = 4    // a: by, b: to
-let EV_SPLASH = 5  // c: radius (a stone or a charge comes down at x, y)
 // Goods and work (#187), for tests, the MCP and the panel to follow one good or one carrier. a: the unit (0: none),
 // b: the building (or the cell, for EV_GATHER), c: the resource, n: how many; x, y where.
 let EV_GATHER = 12   // unit a took n of c from cell b
@@ -248,11 +230,6 @@ var events = []::Event   // this tick's (step empties it first); not state: neve
 var events_on = false  // the bots, the tests and the MCP read them
 
 let REC_SIZE = 7
-
-// Unit types' economy (World._make_type): pop, train time, cost vector, research and bonuses.
-var t_hp = []::int
-var t_player = []::int
-var t_age = []::int
 
 // Buildings (buildings.gd), slots sorted by id; ids shared with units.
 var b_id = []::int
@@ -304,12 +281,6 @@ def core_building_columns() -> [[int]]: return [ b_id, b_owner, b_kind, b_cx, b_
 def building_columns() -> [[int]]: return append(core_building_columns(), added_columns(building_columns_added))
 
 // Shooting buildings and garrisons, per building type (buildings.json attack, garrison).
-var bt_attacks = []::int  // 1 if it has an attack
-var bt_arrows = []::int    // its own arrows (one more per unit inside)
-var bt_gate = []::int
-var bt_wall = []::int        // a wall piece (`line`)
-var bt_over_trees = []::int  // sees over trees (fog)
-var r_fog_tower = 0
 // The market (rules economy.trade, #189): the good it's paid in (bounties too), how many make a lot, a price's step on
 // each trade and its bounds, and the share of the price a seller gets. Today's numbers are the defaults.
 let TRADE_LOT = 100
@@ -328,17 +299,11 @@ let DOCK_HOLDS = 8
 var r_dock_holds:int = DOCK_HOLDS  // how many a docking engine (a siege tower) carries (buildings.json garrison.dock_holds; lib/walls' riders)
 
 // Heroes (heroes.gd) and the match (match.gd).
-var hero_types = []::int  // the unit types that are heroes, in order
 var winner = -1
 var defeated = []::int
 
 // Building types (Economy.load_btypes), and per player what research and the race make of them.
-var bt_size = []::int
-var bt_build_ticks = []::int
-var bt_sight = []::int
 var bt_line = []::int
-var bt_special = []::int  // pens, gates, ladders, walls you stand on: not in the spike
-var bt_drop = []::[int]   // per resource: 1 if it takes it in
 var bt_store = []::int    // 1: what it holds counts as its owner's stock (a storehouse); stocked economies only
 var bt_road = []::int     // the road kind a road plan of this type lays when built (rules economy.roads), or -1 (#51)
 var bt_ground = []::int   // the terrain a plan of this type becomes when built (buildings.json "becomes": {"terrain"}), or -1 (#123)
@@ -346,10 +311,6 @@ var bt_stages = []::[int]  // per type: buildings.json "stages", each its share 
 var bt_foundation = []::int  // per type: buildings.json "foundation_pct", the share of its site built with no goods; -1: the rules' foundation_pct (#192)
 var bt_drag = []::int     // 1: laid by dragging, a plan a cell, as a road is (buildings.json "drag", #123)
 var bt_bridge = []::int   // a road plan that spans water: built, it stands as a bridge (lib/bridges) (#51)
-var bt_make_ticks = []::int  // one round's time (makes.time); 0: no recipe
-var bm_hp = []::[int]  // [player][type]
-var bm_sight = []::[int]
-var bm_trains = []::[[int]]  // [player][type]: the unit types it trains
 
 var bt_name = []::string
 var bt_roles = []::int   // per type: a bit per ROLE_NAMES entry it plays (buildings.json "roles", D-192)
@@ -378,9 +339,6 @@ var pop = []::int
 var pop_cap = []::int
 var stock = []::[int]  // [resource][player]; in a stocked economy the sum of what the owner's stores hold
 var r_stocked = 0      // rules economy.model "stocked": goods sit in buildings (b_hold), not in one pool (#48)
-var r_inside_ticks = 0  // how long a carrier is inside a building at each pick-up and drop (rules economy "inside_ticks", #120)
-var r_solid = 0  // rules economy "solid_bodies": units never walk through each other; one that would waits or steps to its right (#165)
-var r_workers_pass = 0  // rules economy "workers_pass": a side's workers on the move slip past each other (#102; a rule since #104: by default on in a stocked economy without solid bodies)
 var rd_pct = []::int  // and a walker's speed on it, per cent
 var rd_cost = []::int  // and a path's cost to cross it, per cent of open ground's: how much paths keep to it (#129)
 var rd_middle = []::int  // and 1 if walkers on it go tile centre to tile centre down its middle, never cutting off it
@@ -389,13 +347,22 @@ var step_s = []::int  // per cell, with roads on the map: the flow field's cost 
 var step_d = []::int  // and diagonally (14, less on a road)
 var gathered = []::[int]
 var next_id = 0
-var r_fog_building = 0
-var r_high_sight_building = 0
 
-// Whether unit i is inside a building now: a carrier at a pick-up or drop, a gatherer at its drop-off, for
-// r_inside_ticks (counted in u_work), or one a pack's rule put inside (hc: inside_col()). The view doesn't draw it.
-def is_inside(i:int, hc:int) -> bool:
-    return (r_inside_ticks > 0 and (u_task[i] == T_CARRY or u_task[i] == T_RETURN) and u_work[i] > 0) or (hc >= 0 and hook_unit_get(hc, i) != 0)
+// Whether unit i is inside a building now, out of the crowd and not drawn: one a pack's rule put inside (hc: inside_col()),
+// or one an addon says is (inside_set: the RTS kit's carriers at a pick-up or drop, #273).
+def inside_fn(i:int) -> bool
+class Inside:
+    owner:string
+    run:inside_fn
+var insides = []::Inside  // not state
+def inside_set(owner:string, run:inside_fn): insides = [ Inside { owner, run } ]
+
+def unit_inside(i:int, hc:int) -> bool:
+    if hc >= 0 and hook_unit_get(hc, i) != 0: return true
+    if insides.length:
+        let f = insides[0].run
+        return f(i)
+    return false
 
 def remove_unit(i:int):
     unit_changes++
@@ -405,7 +372,6 @@ def remove_unit(i:int):
     u_inside.remove(i)
 
 var tick = 0
-var next_group = 1
 
 // Shots in flight (shots.gd): SHOT_STRIDE ints a shot, in loosing order.
 var shots = []::int
@@ -415,14 +381,6 @@ var shots = []::int
 var fog = []::[int]
 var fog_lit = []::[int]
 
-// The tick's start, for _sidestep / _queued / _passed (World._move's _ox ...: in GDScript the live arrays).
-var o_x = []::int
-var o_y = []::int
-var o_moving = []::int
-var o_stuck = []::int
-var o_wx = []::int
-var o_wy = []::int
-
 // Spatial buckets (spatial.gd): bucket c holds sp_items[sp_start[c] .. sp_end[c] - 1], slots ascending.
 var sp_start = []::int
 var sp_end = []::int
@@ -431,40 +389,6 @@ var sp_cell = []::int
 var sp_cursor = []::int
 var sp_used = []::int  // the cells that hold units since the last build (spatial_build empties only these)
 
-// Formation scratch: each unit's slot, how far ahead / aside it stands.
-var slot_x = []::int
-var slot_block = []::int  // a formation's block for each unit (+1), and its place in it
-var slot_bx = []::int
-var slot_by = []::int
-
-// Marching blocks (lib/orders.lobster): a big order's blocks, each a moving centre its units keep their places round.
-var fb_state = []::int  // 0 free, then BLOCK_FORMING, BLOCK_MARCHING, BLOCK_THERE
-var fb_x = []::int      // the centre, milli-tiles
-var fb_y = []::int
-var fb_gx = []::int  // the order's target: told the same again, it marches on
-var fb_gy = []::int
-var fb_tx = []::int  // where it's making for
-var fb_ty = []::int
-var fb_wx = []::int  // its next waypoint
-var fb_wy = []::int
-var fb_dx = []::int  // its heading (the units face it)
-var fb_dy = []::int
-var fb_pace = []::int
-var fb_key = []::int  // the flow field it follows
-var fb_r = []::int    // half its depth
-var fb_owner = []::int
-var fb_army = []::int  // the order it's of: an army's blocks march together, once all are formed
-var fb_t = []::int     // ticks forming
-var fb_held = []::int  // 1: it's fighting, the blocks behind wait
-var slot_y = []::int
-var f_ahead = []::int
-var f_side = []::int
-
-// Separation scratch.
-var s_pushx = []::int
-var s_pushy = []::int
-var s_planted = []::int
-let s_inside = []::int  // 1: inside a building at a pick-up or drop (#120), out of the crowd
 def remove_building(b:int):
     if r_stocked and bt_store[b_kind[b]]:  // what a store held goes with it
         for(b_hold[b]) n, r: stock[r][b_owner[b]] -= n
@@ -478,17 +402,12 @@ def remove_building(b:int):
     b_make.remove(b)
     b_site.remove(b)
 
-var t_hero = []::int         // per unit type: 1 for a hero
-var fog_seen = []::[[int]]   // per player: enemy buildings remembered as last seen (fog.lobster remember)
 var fog_ground = []::[int]   // per player: the terrain per cell as they last saw it (Fog's fog_ground: the view draws it)
 var fog_left = []::[int]     // per player: what was left per cell as they last saw it
 var fog_watch = []::int      // 1 where a cell held a resource at the start or has changed since: only those can differ
 var t_slot = []::string      // per unit type: its roster slot
-var t_trader = []::int
 var resource_names = []::string
 var tr_names = []::string
-var start_x = []::int  // the map starts, milli-tiles
-var start_y = []::int
 var slot_names = []::string
 
 def slot_index(slot:string) -> int:
@@ -498,29 +417,18 @@ def slot_index(slot:string) -> int:
 
 // Animals (animals.gd) and the rest of the types' flags, declared here: combat reads them.
 let B_NONE = 0
-let B_HERD = 3
-var gaia = -1
-var t_behave = []::int        // per unit type: B_NONE / FLEE / FIGHT / HERD
-var t_animal = []::int
 
 // Map bridges (bridges.gd): per bridge its id, deck cells, rect (milli-tiles, inclusive), state.
 var br_id = []::int
 var br_cells = []::[int]
-var br_up = []::int
 
 // Walls you stand on, gates, ladders (walls.gd, buildings.json), per building type.
 var bt_ladder = []::int
 var rubble = dictionary<int, [int]>(64)  // cell -> [terrain it was, owner, kind, cx, cy, along]
 
-// Slowing this tick (abilities.gd slow_now), read by the moves.
-var slow_ids = []::int  // this tick: unit id -> its speed pct (webs, sticky hits)
-var slow_pcts = []::int
-var t_wade = []::int  // per unit type: the swamp folk's bonus (no terrain slows it)
-
 // Packs' rules (lua/api, #239): units held still, sight lent for a while, and cells kept secret until found.
 var frozen_ids = []::int    // unit id -> the tick it may move and strike again (ids ascending)
 var frozen_until = []::int
-let REVEAL = 5              // reveals, flat: player, x, y, radius in tiles, ends (tick)
 var reveals = []::int
 var secret_cells = []::int  // hidden cells, ascending, each with the players who know it (a bit each)
 var secret_known = []::int
@@ -637,40 +545,20 @@ def gap_b(i:int, b:int) -> int:
 // The cells under building b, row by row (a diagonal gate's: its diagonal).
 def footprint(b:int) -> [int]: return cells_of(b_cx[b], b_cy[b], b_sx[b], b_sy[b], b_diag[b])
 
-// Where a unit of kind k (radius r) coming out at (x, y) for side p stands: there if no one's body is in the way, or else
-// the nearest point round it clear of everyone, rings a body apart (#394: on top of the last one out, the two were
-// shoved apart and every new one pushed the crowd at the rally point further out). For unit `skip` itself, retargeting
-// beside a spot taken (#396), also clear of where its side's others on their way are going.
-def clear_point(p:int, k:int, x:int, y:int, skip:int = -1) -> int, int:
-    let r = t_radius[k]
-    let ln = lane_base[p] + t_mclass[k]
-    let air = t_air[k]
-    def free(px:int, py:int) -> bool:
-        if not walkable(px, py, ln): return false
-        for(u_x.length) j:
-            if j != skip and t_air[u_kind[j]] == air:
-                let rr = r + u_radius[j]
-                if dist2(px, py, u_x[j], u_y[j]) < rr * rr: return false
-                if skip >= 0 and u_moving[j] == 1 and u_owner[j] == p and u_reach[j] == 0 and dist2(px, py, u_tx[j], u_ty[j]) < rr * rr: return false  // (nor where another on its way is going)
-        return true
-    if free(x, y): return x, y
-    for(CLEAR_RINGS) rg:
-        let d = (rg + 1) * r * 2
-        let n = (rg + 1) * 8
-        var bx = -1
-        var by = -1
-        var bd = -1
-        for(n) a:
-            let ang = a * 256 / n
-            let px, py = off_walls(x + cos_a(ang) * d / ONE, y + sin_a(ang) * d / ONE, r, ln)
-            if free(px, py) and clear_path(x, y, px, py, r, ln):  // (on its own side of a wall or the water)
-                if skip < 0: return px, py
-                let dd = dist2(px, py, u_x[skip], u_y[skip])  // (the one beside the spot nearest where it is)
-                if bd < 0 or dd < bd:
-                    bd = dd
-                    bx = px
-                    by = py
-        if bd >= 0: return bx, by
+// (x, y) moved a body's width r off any unwalkable cell beside it, on lane ln.
+def off_walls(ax:int, ay:int, r:int, ln:int) -> int, int:
+    var x = ax
+    var y = ay
+    let cx = x / TILE
+    let cy = y / TILE
+    if x - cx * TILE < r and not cell_walkable(cx - 1, cy, ln):
+        x = cx * TILE + min(r, TILE / 2)
+    elif (cx + 1) * TILE - x < r and not cell_walkable(cx + 1, cy, ln):
+        x = (cx + 1) * TILE - min(r, TILE / 2)
+    if y - cy * TILE < r and not cell_walkable(cx, cy - 1, ln):
+        y = cy * TILE + min(r, TILE / 2)
+    elif (cy + 1) * TILE - y < r and not cell_walkable(cx, cy + 1, ln):
+        y = (cy + 1) * TILE - min(r, TILE / 2)
     return x, y
 
 // The cells of a footprint with its top-left on (x0, y0), row by row: the rect, or a diagonal's (Buildings.cells).
@@ -682,3 +570,44 @@ def cells_of(x0:int, y0:int, w:int, h:int, d:int) -> [int]:
         else:
             for(w) dx: out.push(y * W + x0 + dx)
     return out
+
+// ---- units by id, their lane, and a sort (core: the RTS kit's movement and core's tile map share them)
+
+def lane(i:int) -> int: return lane_base[u_owner[i]] + u_mclass[i]
+
+def index_of(uid:int) -> int:
+    let found, at = binary_search(u_id, uid)
+    return if found: at else: -1
+
+// Sorts ints ascending (bottom-up merge sort; the keys are unique, so any sort gives this order).
+def sort_ints(xs:[int]):
+    let n = xs.length
+    var src = xs
+    var dst = copy(xs)
+    var width = 1
+    var into_dst = true
+    while width < n:
+        var lo = 0
+        while lo < n:
+            let mid = min(lo + width, n)
+            let hi = min(lo + 2 * width, n)
+            var a = lo
+            var b = mid
+            var o = lo
+            while o < hi:
+                if a < mid and (b >= hi or src[a] <= src[b]):
+                    dst[o] = src[a]
+                    a++
+                else:
+                    dst[o] = src[b]
+                    b++
+                o++
+            lo += 2 * width
+        let t = src
+        src = dst
+        dst = t
+        into_dst = not into_dst
+        width *= 2
+    if src != xs:
+        for(n) k: xs[k] = src[k]
+

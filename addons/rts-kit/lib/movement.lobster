@@ -1,3 +1,4 @@
+import lib.kit_state  // (the kit's own state, #268)
 // ------------------------------------------------------------------ movement (world.gd)
 
 // Where an addon changes how units move (#264): a fence that holds a unit in (its x or y kept inside, axis 0 or 1),
@@ -851,3 +852,90 @@ def solid_settle(hc:int):
                                             u_y[who] = solid_py[who]
                                             back[who] = 2
                                         again = true
+
+// Solid bodies (rules economy "solid_bodies"): nobody goes further into another's body. Two whose bodies overlap at the
+// tick's end are no nearer than at its start (they may part, or stand as they were: one just out of a door is eased
+// clear), except the forced swap of two walkers held up by each other long. One that came out of a building or is new
+// this tick has no start to compare. Two walkers each stepping in slot order, by whole milli-tiles, can graze by a few
+// thousandths of a tile; deeper than INV_GRAZE is a break.
+let INV_GRAZE = 10
+
+def inv_solid() -> string:
+    if r_solid == 0: return ""
+    let hc = inside_col()
+    let head = map(W * H): -1  // (the units by cell, as linked lists: its own, so a check only reads)
+    let next = map(u_id.length): -1
+    for(u_id.length) i:
+        let c = clamp(u_y[i] / TILE, 0, H - 1) * W + clamp(u_x[i] / TILE, 0, W - 1)
+        next[i] = head[c]
+        head[c] = i
+    var span = 1  // (cells to look across: two of the widest bodies)
+    for(u_radius) r: span = max(span, 2 * r / TILE + 1)
+    let side = 2 * span + 1
+    for(u_id) uid, i:
+        let k = int_find(inv_pid, uid)
+        if k >= 0 and inv_pin[k] == 0 and solid_body(i, hc):
+            let cx = clamp(u_x[i] / TILE, 0, W - 1)
+            let cy = clamp(u_y[i] / TILE, 0, H - 1)
+            for(side * side) n:
+                let nx = cx + n % side - span
+                let ny = cy + n / side - span
+                if nx >= 0 and ny >= 0 and nx < W and ny < H:
+                    var j = head[ny * W + nx]
+                    while j >= 0:
+                        let vid = u_id[j]
+                        if vid > uid and solid_body(j, hc):
+                            let m = int_find(inv_pid, vid)
+                            let rr = u_radius[i] + u_radius[j]
+                            let d2 = dist2(u_x[i], u_y[i], u_x[j], u_y[j])
+                            if m >= 0 and inv_pin[m] == 0 and d2 < rr * rr:
+                                let was2 = dist2(inv_px[k], inv_py[k], inv_px[m], inv_py[m])
+                                let swap = u_stuck[i] >= STUCK_LIMIT / 2 and u_stuck[j] >= STUCK_LIMIT / 2 and u_moving[i] != 0 and u_moving[j] != 0
+                                let deep = rr - isqrt(d2)
+                                if d2 < was2 and deep > INV_GRAZE and not swap:
+                                    return "units {uid} (task {u_task[i]}) and {vid} (task {u_task[j]}) went further into each other at {u_x[i]}, {u_y[i]}: {isqrt(was2)} apart, now {isqrt(d2)}, bodies {rr}"
+                        j = next[j]
+    return ""
+
+// Whether unit i is inside a building now: a carrier at a pick-up or drop, a gatherer at its drop-off, for
+// r_inside_ticks (counted in u_work), or one a pack's rule put inside (hc: inside_col()). The view doesn't draw it.
+def kit_inside(i:int) -> bool: return r_inside_ticks > 0 and (u_task[i] == T_CARRY or u_task[i] == T_RETURN) and u_work[i] > 0
+
+def is_inside(i:int, hc:int) -> bool: return kit_inside(i) or (hc >= 0 and hook_unit_get(hc, i) != 0)
+
+
+// Where a unit of kind k (radius r) coming out at (x, y) for side p stands: there if no one's body is in the way, or else
+// the nearest point round it clear of everyone, rings a body apart (#394: on top of the last one out, the two were
+// shoved apart and every new one pushed the crowd at the rally point further out). For unit `skip` itself, retargeting
+// beside a spot taken (#396), also clear of where its side's others on their way are going.
+def clear_point(p:int, k:int, x:int, y:int, skip:int = -1) -> int, int:
+    let r = t_radius[k]
+    let ln = lane_base[p] + t_mclass[k]
+    let air = t_air[k]
+    def free(px:int, py:int) -> bool:
+        if not walkable(px, py, ln): return false
+        for(u_x.length) j:
+            if j != skip and t_air[u_kind[j]] == air:
+                let rr = r + u_radius[j]
+                if dist2(px, py, u_x[j], u_y[j]) < rr * rr: return false
+                if skip >= 0 and u_moving[j] == 1 and u_owner[j] == p and u_reach[j] == 0 and dist2(px, py, u_tx[j], u_ty[j]) < rr * rr: return false  // (nor where another on its way is going)
+        return true
+    if free(x, y): return x, y
+    for(CLEAR_RINGS) rg:
+        let d = (rg + 1) * r * 2
+        let n = (rg + 1) * 8
+        var bx = -1
+        var by = -1
+        var bd = -1
+        for(n) a:
+            let ang = a * 256 / n
+            let px, py = off_walls(x + cos_a(ang) * d / ONE, y + sin_a(ang) * d / ONE, r, ln)
+            if free(px, py) and clear_path(x, y, px, py, r, ln):  // (on its own side of a wall or the water)
+                if skip < 0: return px, py
+                let dd = dist2(px, py, u_x[skip], u_y[skip])  // (the one beside the spot nearest where it is)
+                if bd < 0 or dd < bd:
+                    bd = dd
+                    bx = px
+                    by = py
+        if bd >= 0: return bx, by
+    return x, y

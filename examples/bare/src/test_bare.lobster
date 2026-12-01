@@ -24,11 +24,14 @@ check(W == 64 and H == 48 and num_players == 2 and teams[1] == 1, "an empty worl
 check(u_id.length == 0 and b_id.length == 0, "nothing standing on it")
 check(unit_column_names().length == UNIT_COLUMN_NAMES.length and building_column_names().length == BUILDING_COLUMN_NAMES.length,
       "a unit and a building have core\'s columns alone, no addon\'s (#272)")
-check((find(unit_column_names()): _ == "carry") < 0, "no carrying without the RTS kit")
+check((find(unit_column_names()): _ == "carry") < 0 and (find(unit_column_names()): _ == "task") < 0 and (find(unit_column_names()): _ == "foe") < 0,
+      "no carrying, tasks or foes without the RTS kit (#272, #273)")
 let a = body_spawn(0, 1, 10000, 10000, 100, 0, 500, 0, 1, 1, 0)
 check(a > 0 and bd_id.length == 1, "a body spawns: {a}")
 let t0 = tick
 for(10): step()
+check((find(schedule_lines()): starts_with(_, "move")) < 0 and (find(schedule_lines()): _ == "bodies (core)") >= 0,
+      "core\'s tick moves bodies, not RTS units: formations are the kit\'s (#273)")
 check(tick == t0 + 10, "it steps: tick {tick}")
 let bi = body_index(a)
 check(bi >= 0 and bd_x[bi] == 11000, "the body moved with its velocity: {if bi >= 0: bd_x[bi] else: -1}")

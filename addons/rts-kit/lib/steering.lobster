@@ -1,3 +1,4 @@
+import lib.kit_state  // (the kit's own state, #268)
 // ------------------------------------------------------------------ steering: group moves (#355)
 
 // Every unit walking in a group move is in a formation block. It steers for its place in the block: a velocity that
