@@ -15,7 +15,8 @@ A game's or mod's rules are written as a rules contract first ([docs/rules-contr
 and coded with the `make-rules-mod` skill (`.claude/skills/make-rules-mod/`).
 
 Creel is built with [Lobster](https://github.com/aardappel/lobster); `LOBSTER_VERSION` names the commit it was last tested with.
-Games use Creel as a git submodule pinned to a commit, so a change here only reaches a game when it bumps its pin.
+Games use Creel as a git submodule, either pinned to a commit (a change here reaches the game when it bumps its pin) or
+following main (`creel update` takes the newest).
 
 ## Rules
 

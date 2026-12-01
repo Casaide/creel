@@ -37,7 +37,9 @@ function check (ok, what) {
 const body = r => { try { return JSON.parse(r.content[0].text) } catch (e) { return r.content[0].text } }
 
 async function main () {
-  const { fill } = require('../creel-mcp.js')
+  const { fill, quiet } = require('../creel-mcp.js')
+  const q = quiet('lib/state.lobster(29): warning: use `let` to declare `extras`\nerror: real\nx.lobster(3): warning: other\n')
+  check(q === 'error: real\nx.lobster(3): warning: other\n', 'the compiler\'s let advice is left out of what the agent sees, and nothing else (' + JSON.stringify(q) + ')')
   const f = fill(['{lobster}', 'mods:{start.mods}', 'map:{start.map}', 'shot:{png}'], { lobster: 'L', png: 'p.png' }, { mods: ['a', 'b'] })
   check(JSON.stringify(f) === JSON.stringify(['L', 'mods:a,b', 'shot:p.png']), 'capture commands: start args filled, a missing one left out (' + JSON.stringify(f) + ')')
 

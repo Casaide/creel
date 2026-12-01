@@ -44,7 +44,7 @@
       <h2>Picked</h2>
       <div id="picked">Click the map to pause there and pick a unit, building or spot.</div>
     </section>
-    <section>
+    <section id="compose">
       <h2>Note for the agent</h2>
       <textarea id="text" placeholder="What's wrong here, or what should happen instead?"></textarea>
       <label class="check" id="tellrow"><input type="checkbox" id="tell" checked> Tell Claude in the chat now</label>
@@ -57,7 +57,15 @@
 <script>
 'use strict'
 /* creel:page */
-const api = APP ? {
+// A saved page (creel_viewer's save, creel replay --html) carries its match in CREEL_REC and plays it back, with no server.
+const SAVED = window.CREEL_MODE === 'saved'
+const REC = SAVED ? window.CREEL_REC : null
+const api = SAVED ? {
+  map: async () => REC.map,
+  frames: async (since) => ({ first: 0, frames: REC.frames.filter((f) => Number(f.slice(1, f.indexOf(','))) >= since) }),
+  notes: async () => ({ notes: REC.notes || [] }),
+  add: async () => { throw new Error('this is a saved copy of the match') }
+} : APP ? {
   map: () => tool('creel_map'),
   frames: (since) => tool('creel_frames', { since }),
   notes: () => tool('creel_note_list'),
@@ -147,8 +155,7 @@ function draw () {
     ctx.fillStyle = playerColour(u.owner); ctx.beginPath(); ctx.arc(x, y, Math.max(2, u.r * cam.scale), 0, 7); ctx.fill()
     if (cam.scale * u.r > 3) { ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke() }
   }
-  ctx.fillStyle = css('--text')
-  for (const d of f.bodies) { const [x, y] = toScreen(d.x, d.y); ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, d.r * cam.scale), 0, 7); ctx.fill() }
+  for (const d of f.bodies) { ctx.fillStyle = playerColour(d.owner); const [x, y] = toScreen(d.x, d.y); ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, d.r * cam.scale), 0, 7); ctx.fill() }
   // the notes near this tick, and what's picked
   for (const n of notes) {
     if (Math.abs(n.tick - f.tick) > tickHz * 10) continue
@@ -310,6 +317,7 @@ $('fit').onclick = fit
 $('send').onclick = send
 $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) send() })
 if (!APP) $('tellrow').style.display = 'none'
+if (SAVED) { $('compose').style.display = 'none'; live = false; playing = true; syncButtons() }  // (a recording: it plays from the start)
 
 async function start () {
   await appStart('creel-viewer', { width: 960, height: 620 })

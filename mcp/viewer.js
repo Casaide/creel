@@ -86,6 +86,17 @@ function pageHtml (file, mode) {
   return mode === 'app' ? html.replace('<script>', '<script>window.CREEL_MODE = \'app\'</script>\n<script>') : html
 }
 const viewerHtml = (mode) => pageHtml('viewer.html', mode)
+
+// The viewer as one file that plays a recorded match with no server (#266): the map, the frames and any notes taken in,
+// for a person who can't reach this machine (a phone, a cloud session). rec is { map, frames, notes }.
+function savedViewerHtml (rec) {
+  const data = JSON.stringify({ map: rec.map, frames: rec.frames || [], notes: (rec.notes || []).map(({ image, ...n }) => n) })
+    .replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')  // (safe inside a <script>)
+  const title = String((rec.map && rec.map.name) || 'Creel').replace(/[<&]/g, '') + (rec.title ? ', ' + String(rec.title).replace(/[<&]/g, '') : '')
+  return pageHtml('viewer.html', 'web')
+    .replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>')
+    .replace('<script>', () => '<script>window.CREEL_MODE = \'saved\'; window.CREEL_REC = ' + data + '</script>\n<script>')
+}
 const voxHtml = (mode) => pageHtml('vox.html', mode)
 
 // Where the game's .vox models are looked for: creel.json's "models" folder, else the game's own.
@@ -147,4 +158,4 @@ class Viewer {
   }
 }
 
-module.exports = { Viewer, Notes, frames, mapOf, viewerHtml, voxHtml, modelsRoot }
+module.exports = { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, modelsRoot }

@@ -8,7 +8,8 @@
 //   mcp_start(args:JV) -> string   a fresh match from the agent's args; "" or why not
 //   mcp_step()                     one tick, the game's way (bots, the sim's step, anything else a tick runs)
 //   mcp_save(path:string) -> string, mcp_load(path:string) -> string   "" or why not
-// examples/plain/src/mcp_server.lobster is the smallest game side.
+// examples/plain/src/mcp_server.lobster is the smallest game side. A program that imports this without calling mcp_serve
+// (a game's window) can rebuild the agent's match with mcp_replay, for creel_capture.
 //
 // Imported after every sim module. Nothing here writes the sim's state except through issue_cmd, as a player's order.
 
@@ -671,6 +672,27 @@ def mcp_handle(q:JV) -> string, JV:
         default: return "no command \"{cmd}\"", jnull()
 
 // Serve until stdin ends or a "quit" comes.
+// A match rebuilt from a replay file (#266), as creel_capture writes one for a "{replay}" in its command:
+//   {"args": the start's args, "orders": [{"tick": t, "order": {creel_order's fields}}, ...], "tick": t}
+// It starts the match, gives each order at its tick and steps between, all through the game's hooks, so a program that
+// defines them (a game's window, taking a picture) has the match exactly as the agent has it, with no save. "" or why not.
+def mcp_replay(path:string) -> string:
+    let text = read_file(path)
+    if not text: return "no replay at {path}"
+    let r = parse_json(text)
+    if r.kind != J_OBJ: return "a replay is a JSON object"
+    let err = mcp_start(gobj(r, "args"))
+    if err.length: return err
+    mcp_started = true
+    for(glist(r, "orders")) o:
+        let at = gint(o, "tick", 0)
+        while tick < at: mcp_step()
+        let why, _v = mcp_order(gobj(o, "order"))
+        if why.length: return "the order at tick {at}: {why}"
+    let to = gint(r, "tick", 0)
+    while tick < to: mcp_step()
+    return ""
+
 def mcp_serve():
     print MCP_PREFIX + "\{\"ready\":true\}"
     flush_output()
