@@ -46,6 +46,7 @@ import lib.expand
 import lib.bot
 import lib.walls_ai
 import lib.world
+import lib.scenario
 import gen.setup
 import gen.modes
 import gen.start

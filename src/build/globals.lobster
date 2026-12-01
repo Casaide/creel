@@ -112,7 +112,8 @@ def gl_folder(dir:string, prefix:string) -> [string]:
 // folder (left out when it doesn't).
 let ADDON_SIM_MODULES = [ "lib/fog.lobster", "lib/combat.lobster", "lib/economy.lobster", "lib/carry.lobster", "lib/recipes.lobster",
                           "lib/tech.lobster", "lib/garrison.lobster", "lib/match.lobster", "lib/bot.lobster", "lib/eco_bot.lobster",
-                          "lib/expand.lobster", "lib/scout.lobster", "lib/land.lobster", "lib/ai_cfg.lobster" ]
+                          "lib/expand.lobster", "lib/scout.lobster", "lib/land.lobster", "lib/ai_cfg.lobster",
+                          "lib/heal.lobster", "lib/heroes.lobster", "lib/abilities.lobster", "lib/siege.lobster", "lib/walls.lobster", "lib/walls_ai.lobster", "lib/bridges.lobster", "lib/trails.lobster", "lib/trade.lobster", "lib/animals.lobster" ]
 
 def creel_sim_files() -> [string]:
     let lib = gl_folder("lib", "lib")

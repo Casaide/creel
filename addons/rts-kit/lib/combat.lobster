@@ -20,7 +20,6 @@ let AURA = 3
 
 // Should these two fight on their own (enemies, and neither an animal nobody owns)? (World.is_foe)
 def is_foe(a:int, b:int) -> bool: return a != gaia and b != gaia and teams[a] != teams[b]
-def is_enemy(a:int, b:int) -> bool: return teams[a] != teams[b]
 
 def combat_clear(i:int):
     u_foe[i] = 0
@@ -132,22 +131,6 @@ def uphill(d:int) -> int: return max(1, d * r_uphill_pct / 100)
 // The edge-to-edge gap from unit i to unit j or building b.
 def gap(i:int, j:int) -> int:
     return isqrt(dist2(u_x[i], u_y[i], u_x[j], u_y[j])) - u_radius[i] - u_radius[j]
-
-def gap_b(i:int, b:int) -> int:
-    if b_diag[b] != 0:  // to the nearest cell of a diagonal gate (Buildings.gap)
-        var best = 1 << 30
-        for(b_sy[b]) k:
-            let gx0 = (b_cx[b] + (if b_diag[b] == 1: k else: b_sx[b] - 1 - k)) * TILE
-            let gy0 = (b_cy[b] + k) * TILE
-            let dx = max(max(gx0 - u_x[i], 0), u_x[i] - (gx0 + TILE))
-            let dy = max(max(gy0 - u_y[i], 0), u_y[i] - (gy0 + TILE))
-            best = min(best, isqrt(dx * dx + dy * dy))
-        return best - u_radius[i]
-    let x0 = b_cx[b] * TILE
-    let y0 = b_cy[b] * TILE
-    let dx = max(max(x0 - u_x[i], 0), u_x[i] - (x0 + b_sx[b] * TILE))
-    let dy = max(max(y0 - u_y[i], 0), u_y[i] - (y0 + b_sy[b] * TILE))
-    return isqrt(dx * dx + dy * dy) - u_radius[i]
 
 def gap_to(i:int, j:int, b:int) -> int: return if j >= 0: gap(i, j) else: gap_b(i, b)
 

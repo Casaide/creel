@@ -608,42 +608,6 @@ def block_join(i:int):
     if u_block[i] > 0: u_pace[i] = 0
     slot_block[i] = 0
 
-// A MOVE command (World._run, after the formation: for each of the player's units its job and fight
-// forgotten (Economy.clear_task, Combat.clear) and order_move to its slot).
-def run_move(player:int, ids:[int], group:int, fx:int, fy:int, pace:int):
-    for(ids) uid:
-        let i = index_of(uid)
-        if i >= 0 and u_owner[i] == player:
-            clear_task(i)
-            combat_clear(i)
-            order_move(i, slot_x[i], slot_y[i], SLOT_ARRIVE, group, fx, fy, pace)
-            block_join(i)
-
-// An ATTACK_MOVE command (Combat.cmd_attack_move, after the formation).
-def run_attack_move(player:int, ids:[int], group:int, fx:int, fy:int, pace:int):
-    let slots = []::int
-    for(ids) uid:
-        let i = index_of(uid)
-        if i >= 0 and u_owner[i] == player: slots.push(i)
-    if not slots.length: return
-    let centre_cell = cell_of(fx, fy)
-    for(slots) i:
-        if t_harmless[u_kind[i]]:
-            combat_clear(i)
-            clear_task(i)
-            order_move(i, slot_x[i], slot_y[i], SLOT_ARRIVE, group, fx, fy, pace)
-            block_join(i)
-            continue
-        clear_task(i)
-        u_foe[i] = 0
-        u_patient[i] = 0
-        u_stance[i] = ATTACK_MOVE
-        u_amx[i] = slot_x[i]
-        u_amy[i] = slot_y[i]
-        u_amc[i] = centre_cell
-        order_move(i, slot_x[i], slot_y[i], SLOT_ARRIVE, group, fx, fy, pace)
-        block_join(i)
-
 // A STANCE command (Combat.cmd_stance).
 def run_stance(player:int, ids:[int], posture:int):
     for(ids) uid:

@@ -19,11 +19,6 @@ let MCP_PREFIX = "@mcp "
 let MCP_REPLY_PIECE = 60000
 let MCP_MAX_STEP = 72000  // one hour of ticks a request at most
 
-// The command codes by name, in their order in lib/consts (CMD_MOVE is 0).
-let MCP_CMD_NAMES = [ "move", "attack_move", "stance", "gather", "build", "help_build", "train", "rally", "reseed", "age_up",
-    "research", "call_to_arms", "back_to_work", "attack", "stop", "cancel", "drop_off", "surrender", "auto_reseed", "garrison",
-    "ungarrison", "repair", "trade", "route", "pen", "release", "ability", "demolish" ]
-
 var mcp_started = false
 let MCP_EVENTS_KEPT = 20000  // the events kept for creel_events, newest (older ones are dropped and counted)
 var mcp_events = []::Event
@@ -295,7 +290,7 @@ def mcp_names() -> JV:
     o.set("unit_types", jstrs(t_slot))
     o.set("building_types", jstrs(bt_name))
     o.set("resources", jstrs(resource_names))
-    o.set("commands", jstrs(MCP_CMD_NAMES))
+    o.set("commands", jstrs(command_names()))
     o.set("tile", jint(TILE))
     o.set("ticks_per_turn", jint(TICKS_PER_TURN))
     o.set("map", mcp_ints([ W, H ]))
@@ -309,9 +304,9 @@ def mcp_order(q:JV) -> string, JV:
     var code = -1
     let cv = q.get("command")
     if cv:
-        if cv.kind == J_STR: code = find(MCP_CMD_NAMES): _ == cv.s
+        if cv.kind == J_STR: code = find(command_names()): _ == cv.s
         else: code = as_int(cv)
-    if code < 0 or (code >= MCP_CMD_NAMES.length and code < HOOK_ORDER_BASE):
+    if code < 0 or (code >= command_names().length and code < HOOK_ORDER_BASE):
         return "no command {if cv: stringify(cv) else: "(none)"}; the names are in creel_names", jnull()
     let ids = map(glist(q, "ids")) v: as_int(v)
     issue_cmd(p, code, ids, gint(q, "a", 0), gint(q, "b", 0), gint(q, "c", 0), gint(q, "d", 0), gint(q, "queue", 0))
@@ -326,10 +321,11 @@ def mcp_order(q:JV) -> string, JV:
 // Lua's functions, core's among them, before any match has declared them (and never over a match's packs).
 def mcp_lua_ready():
     lua_core_api()
-    if l_packs.length == 0 and l_api_names.length != LA_NAMES.length + lua_exts.length:
-        l_api_names = append(LA_NAMES, map(lua_exts) e: e.name)
+    let base = lua_base_names()
+    if l_packs.length == 0 and l_api_names.length != base.length + lua_exts.length:
+        l_api_names = append(base, map(lua_exts) e: e.name)
         lua_reset()
-        lua_api_consts()
+        lua_consts_run()
 
 // What this build has: its systems in order and who added each, the event kinds, the Lua functions and who added
 // each, the commands, the query masks, the tick rate and the tile.
@@ -344,10 +340,11 @@ def mcp_schema() -> JV:
         v
     o.set("systems", jarr(sys))
     o.set("events", jstrs(filter(EV_NAMES) n: n != ""))
-    let fns = map(LA_NAMES) n:
+    let base_owner = if lua_bases.length: lua_bases[0].owner else: "core"
+    let fns = map(lua_base_names()) n:
         let v = jobj()
         v.set("name", jstr(n))
-        v.set("owner", jstr("core"))
+        v.set("owner", jstr(base_owner))
         v
     for(lua_exts) e:
         let v = jobj()
@@ -356,7 +353,7 @@ def mcp_schema() -> JV:
         v.set("writes", jbool(e.writes))
         fns.push(v)
     o.set("lua", jarr(fns))
-    o.set("commands", jstrs(MCP_CMD_NAMES))
+    o.set("commands", jstrs(command_names()))
     let masks = jobj()
     masks.set("units", jint(Q_UNITS))
     masks.set("buildings", jint(Q_BUILDINGS))

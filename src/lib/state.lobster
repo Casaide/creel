@@ -775,3 +775,72 @@ def make_chunks():
         opaque_chunks[b] += opaque[c]
         level_chunks[b] = max(level_chunks[b], level[c])
 var sight_cache_version = 0  // bumped when a cell starts or stops blocking sight (map.lobster refresh)
+
+// ---- where units stand by buildings and each other (#264: core geometry the RTS kit and movement share)
+
+def is_enemy(a:int, b:int) -> bool: return teams[a] != teams[b]
+
+def gap_b(i:int, b:int) -> int:
+    if b_diag[b] != 0:  // to the nearest cell of a diagonal gate (Buildings.gap)
+        var best = 1 << 30
+        for(b_sy[b]) k:
+            let gx0 = (b_cx[b] + (if b_diag[b] == 1: k else: b_sx[b] - 1 - k)) * TILE
+            let gy0 = (b_cy[b] + k) * TILE
+            let dx = max(max(gx0 - u_x[i], 0), u_x[i] - (gx0 + TILE))
+            let dy = max(max(gy0 - u_y[i], 0), u_y[i] - (gy0 + TILE))
+            best = min(best, isqrt(dx * dx + dy * dy))
+        return best - u_radius[i]
+    let x0 = b_cx[b] * TILE
+    let y0 = b_cy[b] * TILE
+    let dx = max(max(x0 - u_x[i], 0), u_x[i] - (x0 + b_sx[b] * TILE))
+    let dy = max(max(y0 - u_y[i], 0), u_y[i] - (y0 + b_sy[b] * TILE))
+    return isqrt(dx * dx + dy * dy) - u_radius[i]
+
+// The cells under building b, row by row (a diagonal gate's: its diagonal).
+def footprint(b:int) -> [int]: return cells_of(b_cx[b], b_cy[b], b_sx[b], b_sy[b], b_diag[b])
+
+// Where a unit of kind k (radius r) coming out at (x, y) for side p stands: there if no one's body is in the way, or else
+// the nearest point round it clear of everyone, rings a body apart (#394: on top of the last one out, the two were
+// shoved apart and every new one pushed the crowd at the rally point further out). For unit `skip` itself, retargeting
+// beside a spot taken (#396), also clear of where its side's others on their way are going.
+def clear_point(p:int, k:int, x:int, y:int, skip:int = -1) -> int, int:
+    let r = t_radius[k]
+    let ln = lane_base[p] + t_mclass[k]
+    let air = t_air[k]
+    def free(px:int, py:int) -> bool:
+        if not walkable(px, py, ln): return false
+        for(u_x.length) j:
+            if j != skip and t_air[u_kind[j]] == air:
+                let rr = r + u_radius[j]
+                if dist2(px, py, u_x[j], u_y[j]) < rr * rr: return false
+                if skip >= 0 and u_moving[j] == 1 and u_owner[j] == p and u_reach[j] == 0 and dist2(px, py, u_tx[j], u_ty[j]) < rr * rr: return false  // (nor where another on its way is going)
+        return true
+    if free(x, y): return x, y
+    for(CLEAR_RINGS) rg:
+        let d = (rg + 1) * r * 2
+        let n = (rg + 1) * 8
+        var bx = -1
+        var by = -1
+        var bd = -1
+        for(n) a:
+            let ang = a * 256 / n
+            let px, py = off_walls(x + cos_a(ang) * d / ONE, y + sin_a(ang) * d / ONE, r, ln)
+            if free(px, py) and clear_path(x, y, px, py, r, ln):  // (on its own side of a wall or the water)
+                if skip < 0: return px, py
+                let dd = dist2(px, py, u_x[skip], u_y[skip])  // (the one beside the spot nearest where it is)
+                if bd < 0 or dd < bd:
+                    bd = dd
+                    bx = px
+                    by = py
+        if bd >= 0: return bx, by
+    return x, y
+
+// The cells of a footprint with its top-left on (x0, y0), row by row: the rect, or a diagonal's (Buildings.cells).
+def cells_of(x0:int, y0:int, w:int, h:int, d:int) -> [int]:
+    let out = []::int
+    for(h) dy:
+        let y = y0 + dy
+        if d != 0: out.push(y * W + (if d == 1: x0 + dy else: x0 + w - 1 - dy))
+        else:
+            for(w) dx: out.push(y * W + x0 + dx)
+    return out

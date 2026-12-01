@@ -1,5 +1,20 @@
 // ------------------------------------------------------------------ movement (world.gd)
 
+// Where an addon changes how units move (#264): a fence that holds a unit in (its x or y kept inside, axis 0 or 1),
+// and a cell's speed for walkers (a percentage). Not state: set as the program starts.
+def fence_fn(i:int, v:int, axis:int) -> int
+def cell_pct_fn(cell:int) -> int
+class Fence:
+    owner:string
+    run:fence_fn
+class GroundSpeed:
+    owner:string
+    run:cell_pct_fn
+var fences = []::Fence  // not state
+var ground_speeds = []::GroundSpeed  // not state
+def fence_set(owner:string, run:fence_fn): fences = [ Fence { owner, run } ]
+def ground_speed_set(owner:string, run:cell_pct_fn): ground_speeds = [ GroundSpeed { owner, run } ]
+
 // Unit i's next waypoint from (x, y) (World._plan). Point moves aim at the target if the way is
 // clear; reach moves aim at a free spot round their rect once beside it; otherwise the furthest
 // clear cell a few steps down the flow field. (-1, -1): unreachable. (-2, -2): outside a near
@@ -380,7 +395,9 @@ def move():
             let found, at = binary_search(slow_ids, u_id[i])
             if found: pct = pct * slow_pcts[at] / 100  // in an enemy web, or hit by sticky silk
         if pct != 100: s = s * pct / 100
-        if tr_speed_pct != 0 and mci != 2: s = s * trail_pct(here) / 100  // quicker on a worn trail (a rule, off by default)
+        if ground_speeds.length and mci != 2:  // (an addon's: quicker on a worn trail, say)
+            let gs = ground_speeds[0].run
+            s = s * gs(here) / 100  // quicker on a worn trail (a rule, off by default)
         if u_block[i] == 0 and u_reach[i] == 0 and u_foe[i] == 0 and t_animal[u_kind[i]] == 0 and (tick + u_id[i]) % REPLAN_EVERY == 0 and spot_taken(i, x, y):
             var fx, fy = clear_point(u_owner[i], u_kind[i], u_tx[i], u_ty[i], i)
             if room_here(i, x, y) and dist2(x, y, u_tx[i], u_ty[i]) <= dist2(fx, fy, u_tx[i], u_ty[i]):  // (already as near, with room where it is: it stops there, not walking back)
@@ -640,9 +657,10 @@ def separate():
                 ys[i] = min(cy * t + r, ys[i] + CORRECT_MAX)
             elif (cy + 1) * t - ys[i] < r and (cy + 1 >= mh or wk[c + mw] == 0):
                 ys[i] = max((cy + 1) * t - r, ys[i] - CORRECT_MAX)
-            let pen = pen_holding(i)  // (a pen is walked over: its fence is only here)
-            if pen >= 0:
-                let hx, hy = pen_inside(pen, i, xs[i], ys[i])
+            if fences.length:  // (an addon's fence: a pen holds its herd, say)
+                let f = fences[0].run
+                let hx = f(i, xs[i], 0)
+                let hy = f(i, ys[i], 1)
                 xs[i] += clamp(hx - xs[i], -CORRECT_MAX, CORRECT_MAX)
                 ys[i] += clamp(hy - ys[i], -CORRECT_MAX, CORRECT_MAX)
 

@@ -1,15 +1,4 @@
 {
   "_": "Modules on their way out of Creel to the game that owns them (#264). The boundary check lets core import them for now, and reports each one left.",
-  "age-of-anything": [
-    "src/lib/heal.lobster",
-    "src/lib/heroes.lobster",
-    "src/lib/abilities.lobster",
-    "src/lib/siege.lobster",
-    "src/lib/walls.lobster",
-    "src/lib/walls_ai.lobster",
-    "src/lib/bridges.lobster",
-    "src/lib/trails.lobster",
-    "src/lib/trade.lobster",
-    "src/lib/animals.lobster"
-  ]
+  "age-of-anything": []
 }

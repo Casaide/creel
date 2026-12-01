@@ -1,20 +1,24 @@
 {
   "name": "iso-world",
   "version": "0.1.0",
-  "summary": "The isometric look: ground, relief and levels, doodads, voxel units, and the world drawn from them, from core's tile map, entities, cameras, models and voxel meshes.",
+  "summary": "The isometric RTS look and controls: ground, relief and levels, doodads, voxel units, the world drawn from them, picking and order marks, and the steps of a match's frame.",
   "requires": [
     "core",
     "fog-look",
     "rts-kit"
   ],
   "modules": [
-    "addons/iso-world/game/ground.lobster",
-    "addons/iso-world/game/relief.lobster",
-    "addons/iso-world/game/levels.lobster",
+    "addons/iso-world/game/controls.lobster",
     "addons/iso-world/game/doodads.lobster",
+    "addons/iso-world/game/ground.lobster",
+    "addons/iso-world/game/levels.lobster",
+    "addons/iso-world/game/match_loop.lobster",
+    "addons/iso-world/game/order_marks.lobster",
+    "addons/iso-world/game/perf.lobster",
+    "addons/iso-world/game/relief.lobster",
+    "addons/iso-world/game/voxel_units.lobster",
     "addons/iso-world/game/world_draw.lobster",
-    "addons/iso-world/game/world_view.lobster",
-    "addons/iso-world/game/voxel_units.lobster"
+    "addons/iso-world/game/world_view.lobster"
   ],
   "systems": [],
   "status": "moved",

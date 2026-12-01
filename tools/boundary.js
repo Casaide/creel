@@ -64,7 +64,15 @@ function allowed (name, seen = new Set()) {
 // So the line is checked by name: a module that uses a name (a def, var, let, class or enum value) declared only by
 // another layer leans on it.
 function strip (text) {
-  return text.split('\n').map((line) => {
+  // (a """ string, a shader's or Lua's source, is text: its lines go blank)
+  let inLong = false
+  const lines = text.split('\n').map((line) => {
+    const n = (line.match(/"""/g) || []).length
+    if (inLong) { if (n % 2) inLong = false; return '' }
+    if (n % 2) { inLong = true; return line.slice(0, line.indexOf('"""')) }
+    return line
+  })
+  return lines.map((line) => {
     let out = ''
     let inStr = false
     for (let i = 0; i < line.length; i++) {
@@ -74,7 +82,7 @@ function strip (text) {
         else if (c === '"') inStr = false
         else if (c === '{') {  // an interpolation: its code counts
           const close = line.indexOf('}', i)
-          if (close > i) { out += ' ' + line.slice(i + 1, close) + ' '; i = close }
+          if (close > i) { out += ' ' + line.slice(i + 1, close).replace(/"[^"]*"/g, ' ') + ' '; i = close }
         }
         continue
       }
@@ -98,14 +106,25 @@ for (const file of Object.keys(owner)) {
 // The names a module binds for itself anywhere: let and var (and their tuples), parameters, loop and block arguments.
 function locals (lines) {
   const out = []
+  let inClass = false
   for (const line of lines) {
     for (const m of line.matchAll(/\b(?:let|var)\s+([\w\s,]+?)\s*(?::[^=]*)?=/g)) out.push(...m[1].split(',').map((x) => x.trim()))
-    for (const m of line.matchAll(/[(,]\s*([A-Za-z_]\w*)\s*:/g)) out.push(m[1])
+    for (const m of line.matchAll(/[(,]\s*([A-Za-z_]\w*)\s*[:=]/g)) out.push(m[1])
+    const method = /^\s+def\s+([A-Za-z_]\w*)/.exec(line)  // (a method: its class's own)
+    if (method) out.push(method[1])
+    const field = /^\s+([A-Za-z_]\w*)\s*:\s*[\[\w]/.exec(line)  // (a class's field: its own name)
+    if (field) out.push(field[1])
+    if (/^(class|struct)\b/.test(line)) inClass = true
+    else if (/^\S/.test(line)) inClass = false
+    const dflt = inClass && /^\s+([A-Za-z_]\w*)\s*(?::[^=]*)?=/.exec(line)  // (a field with a default)
+    if (dflt) out.push(dflt[1])
     const blk = /\)\s*([A-Za-z_][\w\s,]*):\s*$/.exec(line) || /\)\s*([A-Za-z_][\w\s,]*):\s/.exec(line)
     if (blk) out.push(...blk[1].split(',').map((x) => x.trim()))
   }
   return out.filter((x) => /^[A-Za-z_]\w*$/.test(x))
 }
+// Lobster's own functions an addon also overloads: a use of them is Lobster's, not the addon's.
+const LOBSTER_BUILTINS = new Set(['normalize', 'abs', 'min', 'max', 'clamp', 'sign', 'length', 'lerp', 'dot', 'cross'])
 const crossings = new Set()
 let leftovers = 0
 for (const [file, who] of Object.entries(owner).sort()) {
@@ -117,11 +136,11 @@ for (const [file, who] of Object.entries(owner).sort()) {
       if (seen.has(w)) continue
       seen.add(w)
       const files = declaredBy[w]
-      if (!files || files.has(file)) continue
+      if (!files || files.has(file) || LOBSTER_BUILTINS.has(w)) continue
       const layers = new Set([...files].map((f) => owner[f]))
       if (layers.has('core') || layers.has(who)) continue  // (core has one too: an overload, or a hook it fills)
       if (may && [...layers].some((l) => l.startsWith('addon:') && may.has(l.slice(6)))) continue
-      if ([...layers].every((l) => l.startsWith('leaving:'))) { leftovers++; continue }
+      if ([...layers].every((l) => l.startsWith('leaving:'))) { leftovers++; if (process.argv.includes('--leaving')) console.log(`leaving: ${file} -> ${[...files].sort()[0]} (${w})`); continue }
       crossings.add(`${file} -> ${[...files].sort()[0]} (${w})`)
     }
   }
