@@ -9,6 +9,8 @@
 //   creel replay <script.json> [out]  drive the headless sim from a script (mcp/creel-run.js)
 //   creel addons                      the addons there are, and which the game uses
 //   creel add <addon>                 use an addon: into creel.json, and the import line to add
+//   creel pack <dir>                  a mod or content pack as a zip, its pack.json checked, with a content hash
+//   creel build [program]             a runnable build: the game compiled to a pak, beside Lobster and what it ships
 //   creel doctor                      what's found where: Lobster, its version, Creel, the game
 //
 // The game's creel.json (found from the current folder up):
@@ -16,6 +18,7 @@
 //     "main": "game.lobster", "check": ["game.lobster", "mcp_server.lobster"],
 //     "tests": { "sim": ["{lobster}", "test_sim.lobster"] },
 //     "addons": { "synth": "0.1.0" },
+//     "ship": ["data", "assets"], "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
 //     "mcp": { "server": "mcp_server.lobster", "start_help": "...", "capture": [...] } }
 // LOBSTER in the environment overrides "lobster".
 'use strict'
@@ -223,6 +226,82 @@ function cmdAdd (args) {
   }
 }
 
+// Every file under dir (relative, '/'-separated, sorted), but dotfiles.
+function filesUnder (dir, rel = '') {
+  const out = []
+  for (const e of fs.readdirSync(path.join(dir, rel), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1))) {
+    if (e.name.startsWith('.')) continue
+    const r = rel ? rel + '/' + e.name : e.name
+    if (e.isDirectory()) out.push(...filesUnder(dir, r))
+    else out.push(r)
+  }
+  return out
+}
+
+function cmdPack (args) {
+  const dir = path.resolve(args[0] || '.')
+  const mf = path.join(dir, 'pack.json')
+  if (!fs.existsSync(mf)) die(`no pack.json in ${dir}`)
+  let m
+  try { m = JSON.parse(fs.readFileSync(mf, 'utf8')) } catch (e) { die(`pack.json isn't JSON: ${e.message}`) }
+  const problems = []
+  if (!/^[a-z0-9_]+$/.test(m.id || '')) problems.push('"id": lower-case letters, digits and _')
+  if (!/^\d+\.\d+(\.\d+)?$/.test(m.version || '')) problems.push('"version": like 0.1.0')
+  if (!m.name) problems.push('"name": what players see')
+  if (m.data && !fs.existsSync(path.join(dir, m.data))) problems.push(`"data": ${m.data} isn't there`)
+  if (problems.length) { say('pack.json needs:'); for (const p of problems) say('  ' + p); return 1 }
+  const p = loadProject(false)
+  if (p && p.pack_check) {
+    const r = run(fill(p.pack_check, p).map((a) => a.replace('{pack}', dir)), p.cwdAbs)
+    say(`the game's check: ${r.code === 0 ? 'passed' : 'FAILED'}`)
+    if (r.code !== 0) { say(tail(r.out, 20)); return 1 }
+  }
+  const crypto = require('crypto')
+  const files = filesUnder(dir).filter((f) => !/^trace\//.test(f))
+  const h = crypto.createHash('sha256')
+  const entries = files.map((f) => {
+    const data = fs.readFileSync(path.join(dir, f))
+    h.update(f + '\0' + crypto.createHash('sha256').update(data).digest('hex') + '\n')
+    return { name: m.id + '/' + f, data }
+  })
+  const hash = h.digest('hex').slice(0, 16)
+  const outDir = path.resolve(p ? p.root : '.', 'dist', 'packs')
+  fs.mkdirSync(outDir, { recursive: true })
+  const out = path.join(outDir, `${m.id}-${m.version}.zip`)
+  fs.writeFileSync(out, require('./zip.js').zip(entries))
+  say(`${m.id}@${m.version}: ${files.length} files, content ${hash}`)
+  say(`  ${out}`)
+  return 0
+}
+
+function cmdBuild (args) {
+  const p = loadProject()
+  const prog = args[0] || p.main
+  if (!prog) die('creel build <program> (or "main" in creel.json)')
+  const out = path.join(p.root, 'dist', p.name + '-' + process.platform)
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  const pak = path.join(p.cwdAbs, 'default.lpak')
+  fs.rmSync(pak, { force: true })
+  const r = run([p.lobster, '--rpak', prog], p.cwdAbs)
+  if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
+  fs.renameSync(pak, path.join(out, 'default.lpak'))
+  const bin = path.basename(p.lobster)
+  fs.copyFileSync(p.lobster, path.join(out, bin))
+  fs.chmodSync(path.join(out, bin), 0o755)
+  for (const s of p.ship || []) {
+    const from = path.resolve(p.cwdAbs, s)
+    if (!fs.existsSync(from)) { say(`ship: ${s} isn't there`); return 1 }
+    fs.cpSync(from, path.join(out, path.relative(p.cwdAbs, from)), { recursive: true })
+  }
+  const launcher = process.platform === 'win32' ? 'run.bat' : 'run.sh'
+  fs.writeFileSync(path.join(out, launcher), process.platform === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} "$@"\n`)
+  if (process.platform !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
+  say(`${p.name}: built ${prog} for ${process.platform} in ${out}`)
+  say(`  ${launcher} runs it; ${(p.ship || []).length} folders shipped beside it`)
+  return 0
+}
+
 function cmdDoctor () {
   const p = loadProject(false)
   const lobster = p ? p.lobster : home(process.env.LOBSTER || '~/Dev/lobster/bin/lobster')
@@ -250,8 +329,10 @@ function main (argv) {
     case 'addons': return cmdAddons()
     case 'add': return cmdAdd(args)
     case 'doctor': return cmdDoctor()
+    case 'pack': return cmdPack(args)
+    case 'build': return cmdBuild(args)
     default: {
-      const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 14).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')
+      const head = fs.readFileSync(__filename, 'utf8').split('\n').slice(2, 16).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')
       say(head)
       return cmd && cmd !== 'help' && cmd !== '--help' ? 2 : 0
     }
