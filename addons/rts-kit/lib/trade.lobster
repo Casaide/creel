@@ -2,6 +2,7 @@
 // The market: a lot of goods for gold at prices everyone shares (buying pushes a price up, selling
 // down). Trade carts walk between two markets for good, bringing gold home each round trip, more the
 // farther apart. Workers mend their side's hurt buildings and engines, paying a twentieth at a time.
+import lib.kit_state  // (the kit's own state, #268)
 
 let T_TRADE = 5
 let T_REPAIR = 7

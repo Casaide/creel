@@ -2,6 +2,7 @@
 // A match as the kit's scenario file has it (load: the map, the players, the types, ages and research, the units and
 // buildings, the commands), the start it works out from that (start_world), the whole state's hash (kit_state_hash,
 // which the kit puts in place of core's) and its dump for diffing (dump_state).
+import lib.kit_state  // (the kit's own state, #268)
 
 // export.gd's state_hash.
 def kit_state_hash() -> int:

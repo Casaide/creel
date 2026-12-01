@@ -1,6 +1,7 @@
 // ------------------------------------------------------------------ the scenario, written back (export.gd _write_state)
 // The sim's arrays as the tokens of a scenario file (load reads them back), up to the commands.
 // What setup_world makes can be compared with what export.gd writes for the same match.
+import lib.kit_state  // (the kit's own state, #268)
 
 var so_out = []::string
 

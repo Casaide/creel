@@ -5,6 +5,7 @@
 // GDScript events told (research, ages, heroes, trade, webs) read off the state, shards, the clock.
 // Imported after every sim, bot and setup module, and Lua's.
 
+import lib.kit_state  // (the kit's own state, #268)
 import testkit.invariants
 import testkit.pack_tests
 

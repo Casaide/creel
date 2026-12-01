@@ -5,6 +5,7 @@
 // guard), roads through thin woods felled by workers, ranged soldiers stepping up onto hills.
 // Bridges: one down that would shorten our way a lot (or is the only way) gets rebuilt; a standing one
 // whose loss makes their way much longer is broken when we're outnumbered or swim.
+import lib.kit_state  // (the kit's own state, #268)
 
 let ROUTE_INF = 1 << 30
 let ROUTE_STEP = 10

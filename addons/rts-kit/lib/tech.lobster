@@ -5,6 +5,7 @@
 // research, in order) and refresh its buildings' numbers and gathering speed. Effects are data
 // (export.gd _effect): kind, stat, value, tag, and tags, not tags, buildings.
 // Left out: cancelling (no CANCEL in the scenarios), heroes' revive price, garrisons.
+import lib.kit_state  // (the kit's own state, #268)
 
 let AGE_UP_ENTRY = -2
 let RESEARCH_ENTRY = -3

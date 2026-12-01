@@ -25,6 +25,7 @@
     "addons/rts-kit/lib/garrison.lobster",
     "addons/rts-kit/lib/heal.lobster",
     "addons/rts-kit/lib/heroes.lobster",
+    "addons/rts-kit/lib/kit_state.lobster",
     "addons/rts-kit/lib/land.lobster",
     "addons/rts-kit/lib/match.lobster",
     "addons/rts-kit/lib/recipes.lobster",

@@ -4,6 +4,7 @@
 // for the ages, healers, heroes, scouting, the land, camps and escorts. Like EcoBot it reads the
 // state and issues commands. Left out (none in the scenarios, asserted where they'd act): trade and
 // trade carts, Wonders, siege engines (_siege), walls (WallsAi), the race's ability (AbilityAi).
+import lib.kit_state  // (the kit's own state, #268)
 
 let BOT_THINK_EVERY = 20
 let BUILD_COOLDOWN = 200

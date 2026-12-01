@@ -3,6 +3,7 @@
 // keeps its in slots topped up by asking for them (lib/carry's want), and when they are all there and its out slots
 // have room it takes the inputs and, after the recipe's time, puts the outputs out. What sits in out slots (and in
 // "offers") is offered to carriers: to whoever asks, else to the nearest store.
+import lib.kit_state  // (the kit's own state, #268)
 
 def has_recipe(k:int) -> bool: return bt_make_ticks[k] > 0
 

@@ -3,6 +3,7 @@
 // per cell; every few ticks each walking unit (not flyers) wears its cell a little, and every so often
 // each cell grows back a little (a row at a time). A cell worn to `trail` is a trail (the view draws
 // it; behind a rule, speed_pct, walkers on it are faster).
+import lib.kit_state  // (the kit's own state, #268)
 
 def trails_tick():
     if tick % tr_every == 0:

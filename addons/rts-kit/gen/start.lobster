@@ -1,4 +1,5 @@
 // ------------------------------------------------------------------ the match start, put together (World._init's order)
+import lib.kit_state  // (the kit's own state, #268)
 
 def rules_part(name:string) -> JV: return gobj(su_rules, name)
 

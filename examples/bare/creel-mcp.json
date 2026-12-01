@@ -3,6 +3,7 @@
   "lobster": "~/Dev/lobster/bin/lobster",
   "cwd": "src",
   "server": "mcp_server.lobster",
+  "addons": {},
   "start_help": "args: {\"w\": 64, \"h\": 48, \"players\": 2, \"bodies\": [[owner, kind, x, y, vx, vy, radius], ...]} (a tile is 1000 across)",
   "tests": {
     "bare": [

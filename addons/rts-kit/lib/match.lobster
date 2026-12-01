@@ -3,6 +3,7 @@
 // one team has players left, that team wins. A finished Wonder standing long enough wins (the one up
 // longest; with the host's wonder.victory). In the Siege mode an attacker with nothing left is out,
 // and every attacker once the hold time runs out. Checked once a second.
+import lib.kit_state  // (the kit's own state, #268)
 
 let CHECK_EVERY = 20
 

@@ -2,6 +2,7 @@
 // Each healer heals the most wounded unit of its own team (not itself, not animals, not machines)
 // within heal_sight, walking up to heal_range (edge to edge) when idle or on an attack-move:
 // heal_amount x its heal stat (more with research) every heal_reload ticks. Heals land together.
+import lib.kit_state  // (the kit's own state, #268)
 
 var r_heal_amount = 0
 var r_heal_reload = 0

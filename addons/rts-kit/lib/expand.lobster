@@ -1,6 +1,7 @@
 // ------------------------------------------------------------------ reaching out for resources (src/ai/expand.gd)
 // Camps follow the workers (a few gatherers far from any drop-off: a camp by them); soldiers posted
 // with far gatherers (escorts); a second Town Center earlier on a big map or when home runs thin.
+import lib.kit_state  // (the kit's own state, #268)
 
 class Expand:
     escort_ids:[int] = []  // soldier id -> its post (in the order they were posted)

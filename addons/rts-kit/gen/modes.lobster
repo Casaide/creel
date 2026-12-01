@@ -4,6 +4,7 @@
 // as World.setup does. Fortress: every side the same start (walls, garrison, age, stock). Siege:
 // player 0's team defends (`defend`), everyone else attacks (`attack`); its win rules are the sim's
 // (lib/match.lobster, mode_hold).
+import lib.kit_state  // (the kit's own state, #268)
 
 let FORT_SIDES = [ "n", "e", "s", "w" ]
 

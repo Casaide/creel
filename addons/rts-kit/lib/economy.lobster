@@ -3,6 +3,7 @@
 // pop, and the GATHER / BUILD / HELP_BUILD / TRAIN / RALLY commands. Resource kinds are indexes + 1
 // (0: none), as units.carry_kind. Left out (none in the scenarios, asserted by the exporter or
 // here): gates and walls, pens, bridges, research and ageing up, heroes, shift-queued orders.
+import lib.kit_state  // (the kit's own state, #268)
 
 // ---- buildings (buildings.gd)
 

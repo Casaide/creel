@@ -26,8 +26,6 @@ class Cmd:
     fy = 0
     pace = 0
 
-var extras = dictionary<string, [int]>(64)  // the scenario's EXTRA section
-
 // Map (sim_map.gd): walk grids per lane, terrain speed percent per movement class and cell.
 var W = 0
 var H = 0
@@ -45,17 +43,6 @@ var teams = []::int      // per player
 var lost = []::int       // per player: units killed so far
 
 // Host rules the port reads (rules.combat, rules.high_ground, rules.fog).
-var r_min_damage = 0
-var r_acquire_every = 0
-var r_defend_sight = 0
-var r_counter_pull = 0
-var r_leash = 0
-var r_sight = 0
-var r_shot_lead_pct = 0
-var r_shot_strays = 0
-var r_shot_slack = 0
-var r_high_reach = 0
-var r_uphill_pct = 0
 var r_high_sight_unit = 0  // rules.high_ground.sight_unit: tiles more sight a level up
 var has_heights = 0        // the map has hills
 var r_fog_every = 0
@@ -63,24 +50,19 @@ var r_fog_unit = 0
 var r_fog_worker = 0
 
 // Unit types (World._make_type, Combat.type_vectors). Vectors are per armour class.
-var num_classes = 0
-var t_speed = []::int
 var t_radius = []::int
 var t_role = []::int    // formation band (World._form_role)
 var t_gap = []::int     // form_gap
 var t_form_r = []::int  // half its footprint with its crew, for its slot in a formation; 0: its radius (#253)
 var t_worker = []::int
 var t_harmless = []::int
-var t_healer = []::int
 var t_ranged = []::int
 var t_reach = []::int
 var t_reload = []::int
 var t_shot_speed = []::int
-var t_min_damage = []::int
 var t_sight = []::int  // the line's own sight plus research
 var t_mclass = []::int
 var t_air = []::int       // per unit type: 1 for an aircraft (winged creatures aren't: melee can reach them)
-var t_hits_air = []::int  // per unit type: 1 if its weapon can hit an aircraft
 // A gun on a unit that turns on its own (a part's stats.mounts): tenths of a degree, ticks, milli-tiles. Its weapon falls
 // back on the unit's where it says nothing.
 class Mount:
@@ -96,10 +78,6 @@ class Mount:
     shot:string             // its look in shots.json, or "" for the unit's
     atk:[int]               // the attack by class, with the unit's bonuses; empty: the unit's
 var t_mounts = []::[Mount]  // per unit type: its mounts; none: the body is its one weapon
-var t_atk = []::[int]
-var t_arm = []::[int]
-var t_cls = []::[int]
-var t_counters = []::[int]  // classes past the base three it has a bonus against
 
 // Units (units.gd), slots sorted by id. reach, task, perch, patient, gspot are constant here.
 var unit_changes = 0  // bumped on every unit added, put back or removed (units.changes)
@@ -208,8 +186,6 @@ def hook_declare_player(name:string, players:int) -> int:
     return hook_player_names.length - 1
 
 let UNIT_HASHED = 47    // the columns hashed (unit_fields)
-var t_tags = []::[int]  // per unit type: its eval's tags (class indexes), as its line stands
-var t_damage = []::int  // per unit type: its attack's class (0 melee, 1 pierce, ...)
 
 // This tick's events (World.events), for the bots: hits, deaths, shots. Not state.
 let EV_HIT = 0     // a: by, b: to, c: damage
@@ -220,19 +196,7 @@ let EV_HEAL = 4    // a: by, b: to
 let EV_SPLASH = 5  // c: radius (a stone or a charge comes down at x, y)
 // Goods and work (#187), for tests, the MCP and the panel to follow one good or one carrier. a: the unit (0: none),
 // b: the building (or the cell, for EV_GATHER), c: the resource, n: how many; x, y where.
-let EV_PICK = 10     // a carrier took n of c out of building b
-let EV_DROP = 11     // a unit put n of c into building b (a carrier's delivery, a gatherer's drop-off)
 let EV_GATHER = 12   // unit a took n of c from cell b
-let EV_MADE = 13     // building b made n of c
-let EV_USED = 14     // building b used up n of c (a recipe's input, a site's goods once it stands)
-let EV_BUILT = 15    // building b stands
-let EV_TRAINED = 16  // unit a came out of building b (c: its type)
-let EV_LOST = 17     // carrier a had nowhere to put n of c: they're gone
-let EV_TAKEN = 18    // a pack's rules took n of c out of building b (lua hold_take)
-let EV_PUT = 19      // a pack's rules put n of c into building b (lua hold_put)
-let EV_SENT = 20     // carrier a was sent with a delivery: n of c to building b (x, y: where it fetches them, #191)
-let EV_STOCK_TAKEN = 21  // a pack's rules took n of c from player a's pooled goods (lua stock_take, #222)
-let EV_STOCK_PUT = 22    // a pack's rules put n of c into player a's pooled goods (lua stock_put)
 let EV_PACK = 100    // a pack's own (lua emit): EV_PACK + its code
 // The kinds by name ("" for none); a pack's own are "pack:<code>". A game or addon adds its own with event_kind_add.
 let EV_NAMES = [ "hit", "die", "shot", "miss", "heal", "splash", "", "", "", "", "pick", "drop", "gather", "made", "used", "built",
@@ -264,25 +228,12 @@ class Event:
 var events = []::Event   // this tick's (step empties it first); not state: never saved or hashed
 var events_on = false  // the bots, the tests and the MCP read them
 
-let REC_ID = 0  // a sheltering unit's record (garrison.gd)
-let REC_KIND = 1
-let REC_HP = 2
-let REC_POSTURE = 3
-let REC_CARRY_KIND = 4
-let REC_CARRY = 5
-let REC_HOME = 6
 let REC_SIZE = 7
 
 // Unit types' economy (World._make_type): pop, train time, cost vector, research and bonuses.
-var t_pop = []::int
-var t_train_ticks = []::int
 var t_hp = []::int
-var t_posture = []::int
-var t_carry_add = []::int
-var t_build_pct = []::int
 var t_player = []::int
 var t_age = []::int
-var t_cost = []::[int]
 
 // Buildings (buildings.gd), slots sorted by id; ids shared with units.
 var b_id = []::int
@@ -308,7 +259,6 @@ var b_resv = []::[int]    // per resource: of what it holds, how much carriers a
 var b_coming = []::[int]  // per resource: on its way to it in a carrier's job
 var b_make = []::int      // ticks left of the round its recipe is making (0: idle; lib/recipes, #50)
 var b_site = []::[int]    // per resource: a stocked economy's site, what it costs (empty once built, and in a pool economy; #59)
-var produced = []::[int]      // [resource][player]: what recipes made, for the record (like gathered)
 var jb_id = []::int       // carriers' jobs (lib/carry), by id: the carrier's id, from and to (building ids), what, how many, phase
 var jb_unit = []::int
 var jb_from = []::int
@@ -317,8 +267,6 @@ var jb_res = []::int
 var jb_n = []::int
 var jb_phase = []::int
 var jb_want = []::int    // 1: the job answers a want (0: a workshop's goods on their way to a store)
-var next_job = 1
-var carry_dirty = []::int  // per player: 1 when its wants, stores or carriers changed since it was last matched
 
 // A building's column, by its id like a unit's hook column (#78).
 def hook_declare_building(name:string) -> int:
@@ -340,17 +288,11 @@ def building_columns() -> [[int]]:
 
 // Shooting buildings and garrisons, per building type (buildings.json attack, garrison).
 var bt_attacks = []::int  // 1 if it has an attack
-var bt_atk_class = []::int
-var bt_atk = []::int
-var bt_range = []::int  // tiles
-var bt_reload = []::int
 var bt_arrows = []::int    // its own arrows (one more per unit inside)
-var bt_garrison = []::int  // how many it holds
 var bt_gate = []::int
 var bt_wall = []::int        // a wall piece (`line`)
 var bt_over_trees = []::int  // sees over trees (fog)
 var r_fog_tower = 0
-var r_garrison_heal_every = 0
 // The market (rules economy.trade, #189): the good it's paid in (bounties too), how many make a lot, a price's step on
 // each trade and its bounds, and the share of the price a seller gets. Today's numbers are the defaults.
 let TRADE_LOT = 100
@@ -367,73 +309,37 @@ var r_trade_sell_pct:int = TRADE_SELL_PCT
 
 let DOCK_HOLDS = 8
 var r_dock_holds:int = DOCK_HOLDS  // how many a docking engine (a siege tower) carries (buildings.json garrison.dock_holds; lib/walls' riders)
-var r_call_range = 0
-var garrison_not = []::int  // tags (classes) that don't fit in a building (workers always do)
 
 // Heroes (heroes.gd) and the match (match.gd).
 var hero_types = []::int  // the unit types that are heroes, in order
-var hero_id = []::int     // per hero type (alongside hero_types): its living hero's id, 0 with none
-var hero_fell = []::int   // ... the tick + 1 it last fell, 0 if never
-var r_aura = 0            // milli-tiles
-var r_regen = 0
-var r_revive = 0
-var r_revive_pct = 0
 var winner = -1
 var defeated = []::int
-var started_with_town = []::int
 
 // Building types (Economy.load_btypes), and per player what research and the race make of them.
 var bt_size = []::int
 var bt_build_ticks = []::int
-var bt_pop = []::int
 var bt_sight = []::int
-var bt_age = []::int
-var bt_more_from_age = []::int
-var bt_water = []::int
 var bt_line = []::int
-var bt_tower = []::int
-var bt_farm = []::int
-var bt_land = []::int  // a farm: the terrain it becomes on land, in water
-var bt_wet = []::int
-var bt_workers = []::int  // a farm: how many work it at once
 var bt_special = []::int  // pens, gates, ladders, walls you stand on: not in the spike
 var bt_drop = []::[int]   // per resource: 1 if it takes it in
-var bt_hold = []::[int]   // per resource: how much of it a building of this type holds (buildings.json holds; 0: none)
 var bt_store = []::int    // 1: what it holds counts as its owner's stock (a storehouse); stocked economies only
-var bt_after = []::[int]  // building types a player needs one finished of before it may lay this one (buildings.json "after", #105)
 var bt_road = []::int     // the road kind a road plan of this type lays when built (rules economy.roads), or -1 (#51)
 var bt_ground = []::int   // the terrain a plan of this type becomes when built (buildings.json "becomes": {"terrain"}), or -1 (#123)
 var bt_stages = []::[int]  // per type: buildings.json "stages", each its share of the build in percent then a flag per resource for the goods it uses; [] for one stage as before (#193)
 var bt_foundation = []::int  // per type: buildings.json "foundation_pct", the share of its site built with no goods; -1: the rules' foundation_pct (#192)
 var bt_drag = []::int     // 1: laid by dragging, a plan a cell, as a road is (buildings.json "drag", #123)
 var bt_bridge = []::int   // a road plan that spans water: built, it stands as a bridge (lib/bridges) (#51)
-var bt_in = []::[int]     // per resource: what one round of its recipe takes (buildings.json makes.in; lib/recipes, #50)
-var bt_out = []::[int]    // per resource: what one round makes (makes.out)
-var bt_offer = []::[int]  // per resource: 1 if carriers may take it from here to whoever asks (makes.out, and "offers")
 var bt_make_ticks = []::int  // one round's time (makes.time); 0: no recipe
-var bt_reseed = []::[int]
 var bm_hp = []::[int]  // [player][type]
-var bm_pop = []::[int]
 var bm_sight = []::[int]
-var bm_food = []::[int]  // a farm's food when sown (Economy.farm_food)
-var bm_lacks = []::[int]
 var bm_trains = []::[[int]]  // [player][type]: the unit types it trains
-var bm_cost = []::[[int]]    // [player][type]: Economy.bcost
 
 var bt_name = []::string
-var bt_cost = []::[int]  // the price as listed (the bots check it for farms)
 var bt_roles = []::int   // per type: a bit per ROLE_NAMES entry it plays (buildings.json "roles", D-192)
 
 // Building roles: what the sim and the bots look a building type up by, never its id. A farm, a pen
 // and a drop-off are known by their own fields (becomes, pen, drop_off) and need no role.
 let ROLE_NAMES = [ "hub", "housing", "trade", "barracks", "tower", "defence", "wonder" ]
-let ROLE_HUB = 1       // the town's heart: a player without one is out; herds and the bots' home
-let ROLE_HOUSING = 2   // what the bots build for room
-let ROLE_TRADE = 4     // a market: buying, selling and trade carts
-let ROLE_BARRACKS = 8  // the bots' first army building, before the first age
-let ROLE_TOWER = 16    // the tower the bots put up where they were raided
-let ROLE_DEFENCE = 32  // a strong point guarding a crossing
-let ROLE_WONDER = 64   // stood long enough, it wins
 
 def role_bits(names:[string]) -> int:
     var bits = 0
@@ -450,26 +356,14 @@ def btype_with(role:int) -> int: return find(bt_roles): (_ & role) != 0
 var map_version = 0  // bumped on every cell change (SimMap.version; the bots' reach relabels)
 
 // Players' economy.
-var num_resources = 0
-var gather_spots = []::int  // per resource: 1 spots all round, 2 the four sides, 0 anywhere in reach
 var ages = []::int
-var auto_reseed = []::int
 var pop = []::int
 var pop_cap = []::int
 var stock = []::[int]  // [resource][player]; in a stocked economy the sum of what the owner's stores hold
 var r_stocked = 0      // rules economy.model "stocked": goods sit in buildings (b_hold), not in one pool (#48)
-var r_foundation_pct = 0  // rules economy.foundation_pct: the share of a stocked site built with no goods brought, its foundation (#105)
-var r_stages_ahead = 0  // rules economy.stages_ahead: how many stages past the one a site is at may have their goods fetched already (#193)
-var r_goods_after_foundation = 0  // rules economy.goods_after_foundation: a site's goods are fetched only once its foundation is built (#138)
 var r_inside_ticks = 0  // how long a carrier is inside a building at each pick-up and drop (rules economy "inside_ticks", #120)
-var r_door_step = 0  // rules economy "door_step": ticks a carrier takes stepping through a door, in and again out, seen (#164)
-var r_idle_aside = 0  // rules economy "idle_aside": an idle carrier steps off a doorway, or another's spot, to an open cell beside it (#164)
 var r_solid = 0  // rules economy "solid_bodies": units never walk through each other; one that would waits or steps to its right (#165)
 var r_workers_pass = 0  // rules economy "workers_pass": a side's workers on the move slip past each other (#102; a rule since #104: by default on in a stocked economy without solid bodies)
-var r_doors = 0  // rules economy "doors": units go in and out of a finished building by the tile in front of its door (#133)
-var r_carrier_load = 1  // rules economy.carrier_load: what a carrier takes on one trip (#49)
-var r_carrier_slots = []::string  // rules economy.carriers: the roster slots whose units carry (#61)
-var rd_names = []::string  // rules economy.roads: each road kind's name (#51)
 var rd_pct = []::int  // and a walker's speed on it, per cent
 var rd_cost = []::int  // and a path's cost to cross it, per cent of open ground's: how much paths keep to it (#129)
 var rd_middle = []::int  // and 1 if walkers on it go tile centre to tile centre down its middle, never cutting off it
@@ -477,12 +371,7 @@ var road = []::int  // per cell: 0, or 1 + the road kind on it; empty until the 
 var step_s = []::int  // per cell, with roads on the map: the flow field's cost to cross it straight (10, less on a road)
 var step_d = []::int  // and diagonally (14, less on a road)
 var gathered = []::[int]
-var gather_ticks = []::[int]  // [player][resource]
 var next_id = 0
-var r_carry = 0
-var r_carry_of = []::int  // per resource, the most a gatherer carries home at once (rules economy "carry_of": a felled tree is one trunk, #109), or 0
-var r_queue_max = 0
-var r_pop_max = 0
 var r_fog_building = 0
 var r_high_sight_building = 0
 
@@ -590,24 +479,17 @@ def insert_unit(uid:int, owner:int, k:int, x:int, y:int, speed:int, radius:int, 
     return at
 
 var t_hero = []::int         // per unit type: 1 for a hero
-var t_heal = []::int         // per unit type: its eval's heal (0: not a healer's)
 var fog_seen = []::[[int]]   // per player: enemy buildings remembered as last seen (fog.lobster remember)
 var fog_ground = []::[int]   // per player: the terrain per cell as they last saw it (Fog's fog_ground: the view draws it)
 var fog_left = []::[int]     // per player: what was left per cell as they last saw it
 var fog_watch = []::int      // 1 where a cell held a resource at the start or has changed since: only those can differ
-var t_eval_attack = []::int  // per unit type: its eval attack with research (the counter-pick)
-var t_bonus = []::[int]      // per unit type: its eval bonus vector with research
 var t_slot = []::string      // per unit type: its roster slot
 var t_trader = []::int
-var t_carrier = []::int  // per unit type: 1 for a carrier (tags "carrier"): it takes jobs from lib/carry (#49)
 var resource_names = []::string
-var staple_resources = []::int  // the resources bots buy when short (resources.json "staple")
 var tr_names = []::string
 var start_x = []::int  // the map starts, milli-tiles
 var start_y = []::int
 var slot_names = []::string
-var slots_lacked = []::[int]  // per player: slot indexes (slot_names) its race lacks
-var trade_lacked = []::int
 
 def slot_index(slot:string) -> int:
     for(slot_names) s, k:
@@ -616,56 +498,19 @@ def slot_index(slot:string) -> int:
 
 // Animals (animals.gd) and the rest of the types' flags, declared here: combat reads them.
 let B_NONE = 0
-let B_FLEE = 1
-let B_FIGHT = 2
 let B_HERD = 3
 var gaia = -1
-var claim_tiles = 4
 var t_behave = []::int        // per unit type: B_NONE / FLEE / FIGHT / HERD
-var t_flee = []::int          // per unit type: milli-tiles it bolts
-var t_food = []::int          // per unit type: the carcass's food
-var bt_pen_animals = []::int  // per building type (0: not a pen)
-var bt_pen_food = []::int
-var bt_pen_food_ticks = []::int
-var bt_pen_breed_ticks = []::int
-var herd_spots = dictionary<int, [int]>(16)  // Town Center id -> [x, y], chosen once
-var t_no_heal = []::int
 var t_animal = []::int
 
 // Map bridges (bridges.gd): per bridge its id, deck cells, rect (milli-tiles, inclusive), state.
 var br_id = []::int
 var br_cells = []::[int]
-var br_x0 = []::int
-var br_y0 = []::int
-var br_x1 = []::int
-var br_y1 = []::int
-var br_hp = []::int
 var br_up = []::int
-var br_work = []::int
-var br_payer = []::int
-var br_full_hp = 0
-var br_ticks = 1
-var br_cost = []::int
-var br_arm = []::int
 
 // Walls you stand on, gates, ladders (walls.gd, buildings.json), per building type.
-var bt_length = []::int
-var bt_stairs = []::int
 var bt_ladder = []::int
-var bt_walkway = []::int  // standing places a cell on its top (0: none)
-var bt_blocks_flyers = []::int
-var bt_replaces = []::[int]  // building types it may be laid over (a gate into a wall)
-var bt_pour = []::[int]      // a walkway tower's pour: reach, reload, damage (empty: none)
-var walk_climb = 40
-var walk_fall = 10
-var walk_speed_pct = 80
-var walk_push = 2
-var walk_not = []::int  // classes that can't climb
-var rubble_terrain = -1
-var rubble_from = []::int  // building types that leave rubble
-var rubble_repair_pct = 100
 var rubble = dictionary<int, [int]>(64)  // cell -> [terrain it was, owner, kind, cx, cy, along]
-var rubble_cells = []::int               // its keys, ascending
 
 // Slowing this tick (abilities.gd slow_now), read by the moves.
 var slow_ids = []::int  // this tick: unit id -> its speed pct (webs, sticky hits)
@@ -698,13 +543,6 @@ def cell_known(p:int, c:int) -> bool:
 
 // Worn trails (trails.gd), read by the moves.
 var wear = []::int
-var tr_every = 10
-var tr_add = 1
-var tr_max = 120
-var tr_decay_every = 100
-var tr_decay = 1
-var tr_trail = 30
-var tr_speed_pct = 0
 
 // The market's rules as they were before they were rules (a save from before #189 has none).
 def trade_rules_default():

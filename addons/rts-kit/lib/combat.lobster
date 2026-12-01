@@ -1,3 +1,4 @@
+import lib.kit_state  // (the kit's own state, #268)
 import core.maths
 
 // ------------------------------------------------------------------ combat (combat.gd, shots.gd)

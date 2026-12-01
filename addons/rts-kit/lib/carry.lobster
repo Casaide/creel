@@ -4,6 +4,7 @@
 // want off its destination, so two carriers never chase one log. Matching runs on changes only: a player is looked at
 // again when a want, a store's goods or a carrier changes (carry_dirty), at most CARRY_MATCHES jobs a tick, buildings
 // and carriers in id order. A job whose carrier is gone or took other orders gives its reservations back.
+import lib.kit_state  // (the kit's own state, #268)
 
 let CARRY_TO_SOURCE = 0
 let CARRY_TO_DEST = 1
