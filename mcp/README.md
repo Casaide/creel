@@ -68,6 +68,11 @@ is missing is left out.
 | `creel_save`, `creel_load` | Save or load a match by name. |
 | `creel_capture` | Takes a picture of the match as it is now. Only offered when the game sets `capture`. |
 | `creel_run_tests` | Runs one of the suites the game names under `tests`. |
+| `creel_schema` | What this build has, in the engine's words: its systems in tick order and who added each (core, an addon, the game), the event kinds, the Lua functions with their owner and whether they change the sim, the commands, the query masks, the tick rate, the tile, the map size and the game's addons. |
+| `creel_query` | Asks the colliders as any engine's physics does: a ray or a swept circle (every hit, nearest first, with the point and the surface normal), or what overlaps a circle or a box. |
+| `creel_entity` | Any entity by id, unit, building or body: what, where, whose, who commands it, what it rides, and its own fields. |
+| `creel_bodies` | Bodies (shots, probes, anything a script spawns), filtered like units. |
+| `creel_eval` | Runs Lua against the sim as it is, read-only, and gives what it returns: an agent's question ("what does a ray from here hit?"), never a move. It works before a match too, for the maths. |
 | `creel_restart` | Starts a fresh sim process, after a code or data change. |
 
 ## The runner

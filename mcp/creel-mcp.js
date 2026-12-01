@@ -148,6 +148,11 @@ function tools (cfg) {
     { name: 'creel_order', description: 'Give a player\'s order, as a player would. It runs at the start of the turn after next, like every order. a, b, c, d are the order\'s own values (a point in sim units, a building type, a target id, ...).', inputSchema: { type: 'object', properties: { player: { type: 'integer' }, command: { type: ['string', 'integer'], description: 'an order name from creel_names, or a code' }, ids, a: { type: 'integer' }, b: { type: 'integer' }, c: { type: 'integer' }, d: { type: 'integer' }, queue: { type: 'integer' } }, required: ['player', 'command'] } },
     { name: 'creel_save', description: 'Save the match under a name (letters, digits, - and _), in the server\'s scratch folder.', inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
     { name: 'creel_load', description: 'Load a match saved with creel_save.', inputSchema: { type: 'object', properties: { name: { type: 'string' } }, required: ['name'] } },
+    { name: 'creel_schema', description: 'What this build has, in the engine\'s words: its systems in the order a tick runs them and who added each (core, an addon, the game), the event kinds, the Lua functions and who added each (and whether it changes the sim), the commands, the query masks, the tick rate, the tile and the map size.', inputSchema: { type: 'object', properties: {} } },
+    { name: 'creel_query', description: 'Ask the colliders, as any engine\'s physics answers: shape "ray" (x0, y0 to x1, y1: every hit, nearest first, with where and the surface normal in 1/65536ths), "cast" (the same, a circle of radius r swept along), "circle" (x, y, r: the ids it overlaps) or "box" (x0, y0, x1, y1). Sim units (creel_schema\'s tile a tile). mask: what to look at (creel_schema\'s masks, summed or listed; all by default); skip: an id to leave out.', inputSchema: { type: 'object', properties: { shape: { type: 'string', enum: ['ray', 'cast', 'circle', 'box'] }, x0: { type: 'integer' }, y0: { type: 'integer' }, x1: { type: 'integer' }, y1: { type: 'integer' }, x: { type: 'integer' }, y: { type: 'integer' }, r: { type: 'integer' }, mask: { type: 'array', items: { type: 'integer' } }, skip: { type: 'integer' } }, required: ['shape'] } },
+    { name: 'creel_entity', description: 'Any entity by id, whatever it is (a unit, a building or a body): what, where, whose, who commands it (controller, -1: its owner), what it rides (attached_to, 0: nothing), and its own fields.', inputSchema: { type: 'object', properties: { id: { type: 'integer' } }, required: ['id'] } },
+    { name: 'creel_bodies', description: 'Bodies (entities that fly: shots, probes, anything a script spawns) with position, velocity, radius, life and mask, filtered.', inputSchema: { type: 'object', properties: filters } },
+    { name: 'creel_eval', description: 'Run Lua against the sim as it is now, read-only (the Lua API\'s and core\'s functions; any that would change the sim fail), and give what it returns. A bare expression is returned as is: "raycast(0, 0, 9000, 0)", "#overlap_circle(5000, 5000, 2000)". For questions, not moves: orders go through creel_order.', inputSchema: { type: 'object', properties: { code: { type: 'string' } }, required: ['code'] } },
     { name: 'creel_restart', description: 'Stop the sim process; the next call starts a fresh one (after a code or data change).', inputSchema: { type: 'object', properties: {} } }
   ]
   if (cfg.capture) t.push({ name: 'creel_capture', description: 'A picture of the match as it is now, drawn by the game. ' + (cfg.capture_help || ''), inputSchema: { type: 'object', properties: { args: { type: 'object', description: 'the capture\'s own options' } } } })
@@ -205,6 +210,16 @@ async function call (cfg, sim, name, a) {
     case 'creel_buildings': return simCall('buildings', a)
     case 'creel_players': return simCall('players', {})
     case 'creel_cell': return simCall('cell', a)
+    case 'creel_schema': {
+      const r = await sim.request('schema', {})
+      if (!r.ok) return text(r.error, true)
+      r.result.addons = cfg.addons || []
+      return text(r.result)
+    }
+    case 'creel_query': return simCall('query', a)
+    case 'creel_entity': return simCall('entity', { entity: a.id })
+    case 'creel_bodies': return simCall('bodies', a)
+    case 'creel_eval': return simCall('eval', { code: String(a.code || '') })
     case 'creel_order': return simCall('order', a)
     case 'creel_save': return simCall('save', { path: savePath(a.name) })
     case 'creel_load': return simCall('load', { path: savePath(a.name) })
