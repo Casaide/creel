@@ -1,8 +1,7 @@
 // ------------------------------------------------------------------ the RTS kit's own state (#268)
 // What only the RTS kit reads and writes: combat's and the economy's rules, unit and building types' kit-only fields,
-// heroes, trade, garrisons, walls and bridges, animals, trails and the kit's event kinds. It moved here from core's
-// lib/state so a game on core alone doesn't carry it. The per-unit and per-building columns stay in lib/state for now:
-// they're in unit_columns() order, which the state hash and scenario files follow.
+// heroes, trade, garrisons, walls and bridges, animals, trails, the kit's event kinds and its own per-unit and per-building
+// columns (#272). It moved here from core's lib/state so a game on core alone doesn't carry it.
 // The kit's modules import it first, so it's declared before they use it; build/globals saves it with the rest.
 
 var extras = dictionary<string, [int]>(64)  // the scenario's EXTRA section
@@ -220,3 +219,55 @@ var tr_decay_every = 100
 var tr_decay = 1
 var tr_trail = 30
 var tr_speed_pct = 0
+
+// The kit's own unit and building columns (#272), added to core's: kept in step with the units, saved, listed by name.
+var u_cooldown = []::int
+var u_gx = []::int
+var u_gy = []::int
+var u_target = []::int      // resource cell (GATHER) or building id (RETURN, BUILD)
+var u_carry_kind = []::int  // resource index + 1, or 0
+var u_carry = []::int
+var u_patient = []::int  // healers: the unit id being healed (or walked to), or 0
+var u_route = []::int    // trade carts: the home market's id (target: the far one), or 0
+var u_ready = []::int    // packing engines: ticks stood unpacking, or below 0 while packing up (World._pack)
+var u_wgoal = []::int    // on a wall: the cell it walks to + 1; climbing: where it goes once up
+var u_wnext = []::int    // on a wall: the next cell on its way + 1
+var u_wexit = []::int    // on a wall: the way down it is leaving by (a building or siege tower id), or 0
+var u_wtime = []::int    // on a wall: ticks left climbing down, or 0
+var u_hull = []::int     // a turret: the way its hull last moved (tenths of a degree)
+var u_lx = []::int       // a turret: where the hull was when that was worked out
+var u_ly = []::int
+var b_train = []::int
+var b_rally_x = []::int
+var b_rally_y = []::int
+var b_cooldown = []::int  // shooting buildings: ticks until the next volley
+
+let KIT_UNIT_COLUMNS = [ "cooldown", "gx", "gy", "target", "carry_kind", "carry", "patient", "route", "ready", "wgoal", "wnext",
+    "wexit", "wtime", "hull", "lx", "ly" ]
+unit_columns_add("rts-kit", KIT_UNIT_COLUMNS): [ u_cooldown, u_gx, u_gy, u_target, u_carry_kind, u_carry, u_patient, u_route,
+    u_ready, u_wgoal, u_wnext, u_wexit, u_wtime, u_hull, u_lx, u_ly ]
+let KIT_BUILDING_COLUMNS = [ "train", "rally_x", "rally_y", "cooldown" ]
+building_columns_add("rts-kit", KIT_BUILDING_COLUMNS): [ b_train, b_rally_x, b_rally_y, b_cooldown ]
+
+// The kit's layout of a unit's and a building's columns, core's and its own: unit_fields order, as the scenario file, the
+// state hash, a new unit's values and the dump for diffing against GDScript have them (the first UNIT_HASHED are hashed).
+def kit_unit_layout() -> [[int]]:
+    return [ u_id, u_x, u_y, u_tx, u_ty, u_moving, u_arrive, u_wx, u_wy, u_group, u_stuck, u_prog, u_fkey, u_pace,
+             u_hp, u_foe, u_cooldown, u_stance, u_posture, u_gx, u_gy, u_amx, u_amy, u_amc,
+             u_task, u_target, u_home, u_gspot, u_carry_kind, u_carry, u_work, u_reach, u_rx0, u_ry0, u_rx1, u_ry1, u_patient,
+             u_route, u_ready, u_perch, u_wgoal, u_wnext, u_wexit, u_wtime, u_hull, u_lx, u_ly,
+             u_owner, u_kind, u_speed, u_radius, u_mclass, u_block, u_bx, u_by, u_vx, u_vy ]
+let UNIT_HASHED = 47    // the columns hashed (unit_fields)
+
+def kit_building_layout() -> [[int]]:
+    return [ b_id, b_owner, b_kind, b_cx, b_cy, b_sx, b_sy, b_hp, b_progress, b_done, b_train, b_rally_x, b_rally_y, b_cooldown, b_diag ]
+
+// A unit's fields in the kit's layout, the hashed ones (the dump's and trace's line, export.gd's).
+def kit_unit_line(i:int) -> string:
+    var s = ""
+    for(kit_unit_layout()) col, k:
+        if k < UNIT_HASHED:
+            if k: s += " "
+            s += string(col[i])
+    return s
+unit_line_set("rts-kit") i: kit_unit_line(i)

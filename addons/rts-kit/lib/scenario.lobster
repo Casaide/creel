@@ -25,7 +25,7 @@ def kit_state_hash() -> int:
     for(field_queue) k: h = mix(h, k)
     let n = u_x.length
     h = mix(h, n)
-    let cols = unit_columns()
+    let cols = kit_unit_layout()
     for(n) i:
         for(UNIT_HASHED) k: h = mix(h, cols[k][i])
         h = mix(h, u_orders[i].length)
@@ -33,7 +33,7 @@ def kit_state_hash() -> int:
         for(u_inside[i]) v: h = mix(h, v)
         for(u_orders[i]) o:
             for(order_ints(o)) v: h = mix(h, v)
-    let bcols = building_columns()
+    let bcols = kit_building_layout()
     h = mix(h, b_id.length)
     for(b_id.length) b:
         for(bcols) col: h = mix(h, col[b])
@@ -84,10 +84,10 @@ def kit_state_hash() -> int:
 def dump_state() -> string:
     var s = "tick {tick} next_id {next_id} next_group {next_group} fields {field_keys} queue {field_queue} shots {shots} lost {lost} stock {stock} gathered {gathered} pop {pop} cap {pop_cap}\n"
     s += "pour " + concat_string(map(pour_ids) id: "{id}:{pour_at.get(id, 0)}", " ") + "\n"
-    for(u_x.length) i: s += unit_line(i) + "\n"
+    for(u_x.length) i: s += kit_unit_line(i) + "\n"
     for(b_id.length) b:
         s += "b"
-        for(building_columns()) col: s += " {col[b]}"
+        for(kit_building_layout()) col: s += " {col[b]}"
         s += " q {b_queue[b]}\n"
     for(t_hp.length) k:
         let v = [ t_hp[k], t_speed[k], t_reach[k], t_reload[k], t_pop[k], t_train_ticks[k], t_carry_add[k], t_build_pct[k], t_shot_speed[k],
@@ -250,7 +250,7 @@ def load(path:string):
     next_id = next_int()
     next_group = next_int()
     expect("UNITS")
-    let cols = unit_columns()
+    let cols = kit_unit_layout()
     for(next_int()):
         let f = read_ints(cols.length - 5)  // (a scenario has no marching blocks or velocities)
         for(cols) col, k: col.push(if k < f.length: f[k] else: 0)
@@ -258,7 +258,7 @@ def load(path:string):
         u_mount.push([]::int)
         u_inside.push([]::int)  // (nobody riding at the start)
     expect("BUILDINGS")
-    let bcols = building_columns()
+    let bcols = kit_building_layout()
     for(next_int()):
         let f = read_ints(bcols.length)
         for(bcols) col, k: col.push(f[k])

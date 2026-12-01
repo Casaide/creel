@@ -140,12 +140,12 @@ def scenario_tokens() -> [string]:
     sov([ tick, next_id, next_group ])
     so("UNITS")
     soi(u_id.length)
-    let cols = unit_columns().slice(0, unit_columns().length - 5)  // (a scenario has no marching blocks or velocities)
+    let cols = kit_unit_layout().slice(0, kit_unit_layout().length - 5)  // (a scenario has no marching blocks or velocities)
     for(u_id.length) i:
         for(cols) col: soi(col[i])
     so("BUILDINGS")
     soi(b_id.length)
-    let bcols = building_columns()
+    let bcols = kit_building_layout()
     for(b_id.length) b:
         for(bcols) col: soi(col[b])
         sol(b_queue[b])
