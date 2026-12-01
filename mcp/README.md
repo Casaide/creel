@@ -78,6 +78,7 @@ is missing is left out.
 | `creel_notes`, `creel_note_reply` | The notes the person left on the viewer (the tick, the spot, what they picked, a picture of what they saw), and an answer that shows under the note. |
 | `creel_rewind` | Goes back to a tick: the match starts again from the same args and every order is given again at its tick, so it's the match exactly as it was there. |
 | `creel_clip` | A contact sheet of frames recorded as the match ran, top-down, for a look at what happened. |
+| `creel_vox` | A voxel model (a MagicaVoxel `.vox` in the game's folder) as four pictures, iso, front, side and top, with its size and objects; without a file, the `.vox` files there. Opens the models page in a client that shows MCP Apps. |
 | `creel_restart` | Starts a fresh sim process, after a code or data change. |
 
 ## Watching and steering
@@ -92,6 +93,15 @@ match back to that exact tick (the sim is deterministic, so replaying the start 
 The same page is an MCP App (`ui://creel/viewer`, linked from `creel_viewer`): a client that shows them embeds it, talks
 to it through the client instead of over HTTP, and the person's note can also go into the chat so the agent picks it up
 at once. Clients that don't show apps get the address of the local page.
+
+Models get the same loop. `creel_vox` draws a `.vox` for the agent; the models page (`ui://creel/vox`, or `/vox` on the
+viewer's address) turns it in 3D (drag, zoom, iso, front, side and top), and a click picks a voxel. A note from there
+carries the model's file, the voxel in the file's own units and a picture, and comes back through `creel_notes` like the
+others. A big model is shown coarser (2x2x2, then 4x4x4) so the page stays quick. Models are looked for in the game's
+folder, or in the folder `"models"` names in the config, and nothing outside it is read.
+
+Both pages wear Creel's look (`brand.css`, from the website: ink on chalk, or chalk on the deep sea in dark) and follow
+the client's light or dark when it says. Each game keeps its notes and saves in its own scratch folder.
 
 ## The runner
 

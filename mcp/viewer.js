@@ -5,6 +5,7 @@
 const fs = require('fs')
 const http = require('http')
 const path = require('path')
+const vox = require('./vox')
 
 const NOTE_MAX_TEXT = 4000
 const NOTE_MAX_IMAGE = 3 * 1024 * 1024
@@ -35,6 +36,10 @@ class Notes {
       text,
       status: 'open',
       reply: ''
+    }
+    if (n.model) {  // (a note on a model, from the vox viewer: its file and the voxel picked)
+      note.model = String(n.model).slice(0, 300)
+      if (Array.isArray(n.voxel) && n.voxel.length === 3) note.voxel = n.voxel.map((v) => Math.floor(Number(v) || 0))
     }
     const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(n.image || ''))
     if (m && m[1].length * 0.75 <= NOTE_MAX_IMAGE) {
@@ -73,10 +78,18 @@ async function mapOf (sim, cfg) {
   return Object.assign(r.result, { name: cfg.name || 'Creel', tick_hz: cfg.tick_hz || 20 })
 }
 
-function viewerHtml (mode) {
-  const html = fs.readFileSync(path.join(__dirname, 'viewer.html'), 'utf8')
+// A page (viewer.html, vox.html) with what they share taken in: brand.css at creel:brand, page.js at creel:page. mode
+// "app" is for an MCP App host (its bridge), else the page talks to this server over HTTP.
+function pageHtml (file, mode) {
+  const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8')
+  const html = read(file).replace('/* creel:brand */', () => read('brand.css')).replace('/* creel:page */', () => read('page.js'))
   return mode === 'app' ? html.replace('<script>', '<script>window.CREEL_MODE = \'app\'</script>\n<script>') : html
 }
+const viewerHtml = (mode) => pageHtml('viewer.html', mode)
+const voxHtml = (mode) => pageHtml('vox.html', mode)
+
+// Where the game's .vox models are looked for: creel.json's "models" folder, else the game's own.
+const modelsRoot = (cfg) => path.resolve(cfg.root || '.', cfg.models || '.')
 
 class Viewer {
   constructor (cfg, sim, notes, log) {
@@ -110,6 +123,14 @@ class Viewer {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
       return res.end(viewerHtml('web'))
     }
+    if (req.method === 'GET' && u.pathname === '/vox') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
+      return res.end(voxHtml('web'))
+    }
+    if (req.method === 'GET' && u.pathname === '/api/vox/list') return json({ files: vox.listVox(modelsRoot(this.cfg), 2000) })
+    if (req.method === 'GET' && u.pathname === '/api/vox') {
+      try { return json(vox.voxData(vox.readVox(modelsRoot(this.cfg), u.searchParams.get('file')))) } catch (e) { return json({ error: e.message }, 400) }
+    }
     if (req.method === 'GET' && u.pathname === '/api/map') return json(await mapOf(this.sim, this.cfg))
     if (req.method === 'GET' && u.pathname === '/api/frames') return json(await frames(this.sim, u.searchParams.get('since')))
     if (req.method === 'GET' && u.pathname === '/api/notes') return json({ notes: this.notes.public() })
@@ -126,4 +147,4 @@ class Viewer {
   }
 }
 
-module.exports = { Viewer, Notes, frames, mapOf, viewerHtml }
+module.exports = { Viewer, Notes, frames, mapOf, viewerHtml, voxHtml, modelsRoot }

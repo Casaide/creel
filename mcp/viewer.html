@@ -4,41 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Creel viewer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono&family=Zilla+Slab:wght@600&display=swap">
 <style>
-  :root { --bg: #15171a; --panel: #1f2226; --line: #33373d; --text: #e6e6e6; --dim: #9aa0a6; --accent: #7cc4ff; --warn: #ffb74d; --ok: #81c995; }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }
-  #app { display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr auto; height: 100%; }
-  header { grid-column: 1 / 3; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line); background: var(--panel); flex-wrap: wrap; }
-  header .title { font-weight: 600; margin-right: 6px; }
-  header .tick { font-variant-numeric: tabular-nums; color: var(--dim); min-width: 120px; }
-  button { background: #2b3036; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 4px 9px; cursor: pointer; font: inherit; }
-  button:hover { border-color: var(--accent); }
-  button.on { background: #24425c; border-color: var(--accent); }
-  #stage { position: relative; overflow: hidden; background: #000; }
+/* creel:brand */
+  #app { display: grid; grid-template-columns: 1fr 320px; grid-template-rows: auto 1fr auto; height: 100%; }
+  header { grid-column: 1 / 3; display: flex; gap: 10px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tick { font: 0.8rem var(--mono); color: var(--muted); min-width: 130px; font-variant-numeric: tabular-nums; }
+  #stage { position: relative; overflow: hidden; margin: 12px 0 0 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg-2); }
   canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
-  #timeline { grid-column: 1 / 2; display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--line); background: var(--panel); }
-  #timeline input[type=range] { flex: 1; }
-  aside { grid-row: 2 / 4; grid-column: 2; border-left: 1px solid var(--line); background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
-  aside section { padding: 10px; border-bottom: 1px solid var(--line); }
-  aside h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin: 0 0 6px; }
-  #picked { color: var(--dim); min-height: 2.8em; white-space: pre-wrap; }
-  textarea { width: 100%; min-height: 70px; background: #15181b; color: var(--text); border: 1px solid var(--line); border-radius: 5px; padding: 6px; font: inherit; resize: vertical; }
-  #notes { flex: 1; overflow: auto; padding: 6px 10px; }
-  .note { border: 1px solid var(--line); border-radius: 6px; padding: 7px; margin-bottom: 7px; cursor: pointer; }
-  .note:hover { border-color: var(--accent); }
-  .note .meta { color: var(--dim); font-size: 11px; display: flex; justify-content: space-between; }
-  .note .reply { margin-top: 5px; padding-left: 7px; border-left: 2px solid var(--accent); color: #cfe7ff; }
-  .status-open { color: var(--warn); } .status-seen { color: var(--accent); } .status-done { color: var(--ok); }
-  .hint { color: var(--dim); font-size: 11px; }
-  label.check { display: flex; gap: 5px; align-items: center; color: var(--dim); font-size: 12px; margin: 6px 0; }
-  @media (max-width: 720px) { #app { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto auto; } aside { grid-row: 4; grid-column: 1; border-left: 0; } header { grid-column: 1; } }
+  #timeline { grid-column: 1 / 2; display: flex; gap: 10px; align-items: center; padding: 8px 0 12px 14px; }
+  #timeline input[type=range] { flex: 1; accent-color: var(--ink); }
+  aside { grid-row: 2 / 4; grid-column: 2; display: flex; flex-direction: column; min-height: 0; padding: 12px 14px; gap: 4px; }
+  aside section { padding: 0 0 14px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+  #picked { color: var(--muted); min-height: 2.8em; white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); }
+  #notes { flex: 1; overflow: auto; }
+  #span { font-family: var(--mono); }
+  @media (max-width: 720px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto auto; }
+    header { grid-column: 1; } #stage { margin: 12px 14px 0; } #timeline { padding-right: 14px; }
+    aside { grid-row: 4; grid-column: 1; }
+  }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
-    <span class="title" id="title">Creel</span>
+    <span class="brand"><svg class="mark" viewBox="0 0 64 58" aria-hidden="true"><path class="solid" d="M32 6L58 19V39L32 52L6 39V19Z"/><path d="M32 6L58 19V39L32 52L6 39V19ZM6 19L32 32L58 19M32 32V52"/><path d="M12.5 22.25v20M19 25.5v20M25.5 28.75v20M38.5 28.75v20M45 25.5v20M51.5 22.25v20M6 30L32 43L58 30"/><path class="thin" d="M32 6V13.5M58 19H43M32 32V24.5M6 19H21"/><path class="fill" d="M32 13.5L43 19L32 24.5L21 19Z"/></svg><span class="title" id="title">Creel</span></span>
     <button id="play">Pause</button>
     <button id="live" class="on" title="Follow the newest tick">Live</button>
     <select id="speed" title="Playback speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option><option value="8">8×</option></select>
@@ -56,7 +48,7 @@
       <h2>Note for the agent</h2>
       <textarea id="text" placeholder="What's wrong here, or what should happen instead?"></textarea>
       <label class="check" id="tellrow"><input type="checkbox" id="tell" checked> Tell Claude in the chat now</label>
-      <button id="send">Send note</button>
+      <button id="send" class="primary">Send note</button>
       <div class="hint">It goes with the tick, the spot, what you picked and a picture of the view.</div>
     </section>
     <div id="notes"></div>
@@ -64,39 +56,7 @@
 </div>
 <script>
 'use strict'
-// ---------------------------------------------------------------- transport: the MCP server's HTTP side, or an MCP App
-// host's bridge (CREEL_MODE set to app when the server hands this page out as a ui:// resource).
-const APP = window.CREEL_MODE === 'app'
-const bridge = (() => {
-  let next = 1
-  const waiting = new Map()
-  const onTool = []
-  window.addEventListener('message', (ev) => {
-    const m = ev.data
-    if (!m || m.jsonrpc !== '2.0') return
-    if (m.id !== undefined && waiting.has(m.id) && (m.result !== undefined || m.error)) {
-      const w = waiting.get(m.id); waiting.delete(m.id)
-      m.error ? w.reject(new Error(m.error.message || 'error')) : w.resolve(m.result)
-      return
-    }
-    if (m.method === 'ui/resource-teardown' && m.id !== undefined) { window.parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*'); return }
-    if (m.method === 'ui/notifications/tool-result') onTool.forEach((f) => f(m.params))
-    if (m.id !== undefined && m.method) window.parent.postMessage({ jsonrpc: '2.0', id: m.id, result: {} }, '*')
-  })
-  const request = (method, params) => new Promise((resolve, reject) => {
-    const id = next++
-    waiting.set(id, { resolve, reject })
-    window.parent.postMessage({ jsonrpc: '2.0', id, method, params }, '*')
-  })
-  const notify = (method, params) => window.parent.postMessage({ jsonrpc: '2.0', method, params }, '*')
-  return { request, notify, onTool }
-})()
-
-async function tool (name, args) {
-  const r = await bridge.request('tools/call', { name, arguments: args || {} })
-  if (r.isError) throw new Error(r.content && r.content[0] ? r.content[0].text : 'error')
-  return JSON.parse(r.content[0].text)
-}
+/* creel:page */
 const api = APP ? {
   map: () => tool('creel_map'),
   frames: (since) => tool('creel_frames', { since }),
@@ -130,7 +90,6 @@ function parseFrame (text) {
   return { tick, units, buildings, bodies }
 }
 
-const $ = (id) => document.getElementById(id)
 const canvas = $('view')
 const ctx = canvas.getContext('2d')
 let map = null
@@ -168,8 +127,12 @@ function draw () {
   const dpr = window.devicePixelRatio || 1
   if (canvas.width !== Math.round(r.width * dpr) || canvas.height !== Math.round(r.height * dpr)) { canvas.width = Math.round(r.width * dpr); canvas.height = Math.round(r.height * dpr) }
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-  ctx.fillStyle = '#000'; ctx.fillRect(0, 0, r.width, r.height)
-  if (!map || !frames.length) return
+  ctx.fillStyle = css('--bg-2'); ctx.fillRect(0, 0, r.width, r.height)
+  if (!map || !frames.length) {
+    ctx.fillStyle = css('--muted'); ctx.font = '600 20px ' + css('--slab'); ctx.textAlign = 'center'
+    ctx.fillText(map ? 'Waiting for the first frame' : 'Waiting for a match', r.width / 2, r.height / 2); ctx.textAlign = 'start'
+    return
+  }
   const f = frames[at]
   const [gx, gy] = toScreen(0, 0)
   ctx.imageSmoothingEnabled = false
@@ -182,14 +145,15 @@ function draw () {
   for (const u of f.units) {
     const [x, y] = toScreen(u.x, u.y)
     ctx.fillStyle = playerColour(u.owner); ctx.beginPath(); ctx.arc(x, y, Math.max(2, u.r * cam.scale), 0, 7); ctx.fill()
+    if (cam.scale * u.r > 3) { ctx.strokeStyle = 'rgba(0,0,0,.35)'; ctx.lineWidth = 1; ctx.stroke() }
   }
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = css('--text')
   for (const d of f.bodies) { const [x, y] = toScreen(d.x, d.y); ctx.beginPath(); ctx.arc(x, y, Math.max(1.5, d.r * cam.scale), 0, 7); ctx.fill() }
   // the notes near this tick, and what's picked
   for (const n of notes) {
     if (Math.abs(n.tick - f.tick) > tickHz * 10) continue
     const [x, y] = toScreen(n.x, n.y)
-    ctx.fillStyle = n.status === 'done' ? '#81c995' : '#ffb74d'
+    ctx.fillStyle = css(n.status === 'done' ? '--done' : '--open')
     ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 6, y - 14); ctx.lineTo(x + 6, y - 14); ctx.fill()
   }
   if (picked) {
@@ -197,7 +161,7 @@ function draw () {
     const e = picked.entity && findEntity(f, picked.entity)
     if (e) { px = e.x !== undefined ? e.x : (e.x0 + e.x1) / 2; py = e.y !== undefined ? e.y : (e.y0 + e.y1) / 2 }
     const [x, y] = toScreen(px, py)
-    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke()
+    ctx.strokeStyle = css('--ink'); ctx.lineWidth = 2.4; ctx.beginPath(); ctx.arc(x, y, 12, 0, 7); ctx.stroke()
   }
 }
 
@@ -269,8 +233,8 @@ async function send () {
   try {
     const r = await api.add(note)
     $('text').value = ''
-    if (APP && $('tell').checked) {
-      bridge.request('ui/message', { role: 'user', content: { type: 'text', text: `Note #${r.id} on the game at tick ${note.tick}` + (note.entity ? ` (${note.what} ${note.entity})` : '') + `: ${text}\n(creel_notes has the spot and a picture; creel_rewind goes to that tick.)` } }).catch(() => {})
+    if ($('tell').checked) {
+      tellChat(`Note #${r.id} on the game at tick ${note.tick}` + (note.entity ? ` (${note.what} ${note.entity})` : '') + `: ${text}\n(creel_notes has the spot and a picture; creel_rewind goes to that tick.)`)
     }
     await refreshNotes()
   } catch (e) { alert('The note didn\'t send: ' + e.message) } finally { $('send').disabled = false }
@@ -348,13 +312,7 @@ $('text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaK
 if (!APP) $('tellrow').style.display = 'none'
 
 async function start () {
-  if (APP) {
-    try {
-      await bridge.request('ui/initialize', { appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] }, clientInfo: { name: 'creel-viewer', version: '0.1.0' }, protocolVersion: '2026-01-26' })
-      bridge.notify('ui/notifications/initialized', {})
-      bridge.notify('ui/notifications/size-changed', { width: 960, height: 620 })
-    } catch (e) {}
-  }
+  await appStart('creel-viewer', { width: 960, height: 620 })
   poll(); refreshNotes(); setInterval(refreshNotes, 3000)
   requestAnimationFrame(loop)
 }

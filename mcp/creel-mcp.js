@@ -13,7 +13,8 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
-const { Viewer, Notes, frames, mapOf, viewerHtml } = require('./viewer.js')
+const { Viewer, Notes, frames, mapOf, viewerHtml, voxHtml, modelsRoot } = require('./viewer.js')
+const vox = require('./vox.js')
 const raster = require('./raster.js')
 
 const PREFIX = '@mcp '
@@ -33,7 +34,7 @@ function loadConfig (file) {
   cfg.root = root
   cfg.lobster = home(process.env.LOBSTER || cfg.lobster || 'lobster')
   cfg.cwd = path.resolve(root, cfg.cwd || '.')
-  cfg.scratch = path.resolve(root, home(cfg.scratch || path.join(os.tmpdir(), 'creel-mcp')))
+  cfg.scratch = path.resolve(root, home(cfg.scratch || path.join(os.tmpdir(), 'creel-mcp', String(cfg.name || path.basename(root)).replace(/[^A-Za-z0-9_-]/g, '_'))))  // (each game its own: notes, saves)
   cfg.tests = cfg.tests || {}
   cfg.timeout_s = cfg.timeout_s || 600
   if (!cfg.server) throw new Error(file + ': no "server" (the game\'s Lobster program built on src/mcp/serve.lobster)')
@@ -136,6 +137,8 @@ class Sim {
 // ---------------------------------------------------------------- the tools
 
 const VIEWER_URI = 'ui://creel/viewer'
+const VOX_URI = 'ui://creel/vox'
+const APP_CSP = { resourceDomains: ['https://fonts.googleapis.com', 'https://fonts.gstatic.com'] }
 const ids = { type: 'array', items: { type: 'integer' } }
 const filters = {
   ids,
@@ -172,6 +175,9 @@ function tools (cfg) {
     { name: 'creel_note_reply', description: 'Answer a note: the person sees the reply under it on the viewer. done marks it handled.', inputSchema: { type: 'object', properties: { id: { type: 'integer' }, text: { type: 'string' }, done: { type: 'boolean' } }, required: ['id'] } },
     { name: 'creel_rewind', description: 'Go back to a tick: the match starts again from the same args and every order is given again at its tick, so it\'s exactly the match as it was there (the sim is deterministic). Orders after that tick are dropped. Not after a creel_load.', inputSchema: { type: 'object', properties: { tick: { type: 'integer', minimum: 0 } }, required: ['tick'] } },
     { name: 'creel_clip', description: 'A picture of the match over time: frames recorded as it ran, from tick from to tick to, top-down side by side (terrain, buildings as boxes, units as dots in their owner\'s colour). For a quick look at what happened without the game\'s own drawing.', inputSchema: { type: 'object', properties: { from: { type: 'integer' }, to: { type: 'integer' }, count: { type: 'integer', minimum: 1, maximum: 12 } } } },
+    { name: 'creel_vox', description: 'A voxel model (a MagicaVoxel .vox in the game\'s folder) as pictures: iso, front, side and top, side by side, with its size, voxel count and objects. turn: quarter turns about the up axis first. Without a file, the .vox files there. A client that shows MCP Apps also shows the model in 3D, where the person can turn it, click a voxel and leave a note (it reaches creel_notes with the file and the voxel). The viewer\'s address has it too, at /vox.', inputSchema: { type: 'object', properties: { file: { type: 'string', description: 'a path from the game\'s folder, as creel_vox lists them' }, turn: { type: 'integer', minimum: 0, maximum: 3 }, size: { type: 'integer', minimum: 120, maximum: 512 } } }, _meta: { ui: { resourceUri: VOX_URI } } },
+    { name: 'creel_vox_list', description: 'The game\'s .vox files (for the vox app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
+    { name: 'creel_vox_data', description: 'A model\'s visible voxels (for the vox app).', inputSchema: { type: 'object', properties: { file: { type: 'string' } }, required: ['file'] }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_map', description: 'The viewer\'s map (for the viewer app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_frames', description: 'The viewer\'s recorded frames from a tick (for the viewer app).', inputSchema: { type: 'object', properties: { since: { type: 'integer' } } }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_note', description: 'Leave a note on the match (for the viewer app).', inputSchema: { type: 'object', properties: { tick: { type: 'integer' }, x: { type: 'integer' }, y: { type: 'integer' }, entity: { type: 'integer' }, what: { type: 'string' }, text: { type: 'string' }, image: { type: 'string' } }, required: ['text'] }, _meta: { ui: { visibility: ['app'] } } },
@@ -288,7 +294,7 @@ async function call (cfg, sim, name, a) {
     case 'creel_viewer': {
       if (!sim.viewer) sim.viewer = new Viewer(cfg, sim, notes(), () => {})
       const url = await sim.viewer.start()
-      return text({ url, how: 'Open it in a browser on this machine. Click the map to pause and pick; write a note; it reaches creel_notes.' })
+      return text({ url, models: url + 'vox', how: 'Open it in a browser on this machine. Click the map to pause and pick; write a note; it reaches creel_notes. The models page turns the game\'s .vox models in 3D, with notes on a voxel.' })
     }
     case 'creel_notes': {
       const list = notes().all.filter((n) => a.all || n.status === 'open')
@@ -305,6 +311,20 @@ async function call (cfg, sim, name, a) {
     case 'creel_note_reply': return text(notes().reply(Math.floor(Number(a.id)), a.text, !!a.done))
     case 'creel_note': return text({ id: notes().add(a).id })
     case 'creel_note_list': return text({ notes: notes().public() })
+    case 'creel_vox': {
+      const root = modelsRoot(cfg)
+      if (!a.file) {
+        const files = vox.listVox(root, 2000)
+        return { content: [{ type: 'text', text: JSON.stringify({ files, folder: root }) }], structuredContent: { files } }
+      }
+      const m = vox.readVox(root, a.file)
+      const size = Math.min(512, Math.max(120, Math.floor(Number(a.size) || 300)))
+      const info = { file: a.file, size: m.size, min: m.min, voxels: m.voxels.length / 4, models: m.models.length, objects: m.objects.map((o) => o.name + ' (' + o.count + ')'), views: 'iso, front, side, top, left to right' }
+      if (sim.viewer && sim.viewer.url) info.page = sim.viewer.url + 'vox?file=' + encodeURIComponent(a.file)
+      return { content: [{ type: 'text', text: JSON.stringify(info) }, { type: 'image', data: vox.voxSheet(m, size, Math.floor(Number(a.turn) || 0)).toString('base64'), mimeType: 'image/png' }], structuredContent: { file: a.file } }
+    }
+    case 'creel_vox_list': return text({ files: vox.listVox(modelsRoot(cfg), 2000) })
+    case 'creel_vox_data': return text(vox.voxData(vox.readVox(modelsRoot(cfg), a.file)))
     case 'creel_map': return text(await mapOf(sim, cfg))
     case 'creel_frames': return text(await frames(sim, a.since))
     case 'creel_clip': {
@@ -384,11 +404,15 @@ function main () {
         })
       case 'ping': return reply({})
       case 'tools/list': return reply({ tools: tools(cfg) })
-      case 'resources/list': return reply({ resources: [{ uri: VIEWER_URI, name: 'Creel viewer', description: 'The match as the agent runs it, with notes for the agent', mimeType: 'text/html;profile=mcp-app' }] })
+      case 'resources/list': return reply({ resources: [
+        { uri: VIEWER_URI, name: 'Creel viewer', description: 'The match as the agent runs it, with notes for the agent', mimeType: 'text/html;profile=mcp-app' },
+        { uri: VOX_URI, name: 'Creel models', description: 'The game\'s voxel models in 3D, with notes for the agent', mimeType: 'text/html;profile=mcp-app' }
+      ] })
       case 'resources/read': {
         const uri = msg.params && msg.params.uri
-        if (uri !== VIEWER_URI) return fail(-32002, 'no resource ' + uri)
-        return reply({ contents: [{ uri: VIEWER_URI, mimeType: 'text/html;profile=mcp-app', text: viewerHtml('app'), _meta: { ui: { prefersBorder: true } } }] })
+        const page = { [VIEWER_URI]: viewerHtml, [VOX_URI]: voxHtml }[uri]
+        if (!page) return fail(-32002, 'no resource ' + uri)
+        return reply({ contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: page('app'), _meta: { ui: { prefersBorder: true, csp: APP_CSP } } }] })
       }
       case 'tools/call': {
         const p = msg.params || {}
