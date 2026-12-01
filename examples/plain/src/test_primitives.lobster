@@ -103,6 +103,32 @@ check(probe_hits.length == 1 and probe_hits[0].b == 3, "the probe passes through
 check(body_index(probe) >= 0 and bd_x[body_index(probe)] == 21000, "and goes on")
 check((find(contacts) e: e.kind == EV_EXPIRED and e.a == spark) >= 0 and body_index(spark) < 0, "a body whose life runs out")
 
+// ---- a body resting on two others: a contact with each as it starts, none while it stays, one again on coming back (#267)
+let rest_hash0 = bodies_hash(1)
+let rock = body_spawn(0, 20, 60000, 60000, 0, 0, 500, -1, Q_BODIES, 0, 0)
+let left = body_spawn(1, 21, 59700, 60000, 0, 0, 500, -1, 0, 0, 0)
+let right = body_spawn(1, 22, 60300, 60000, 0, 0, 500, -1, 0, 0, 0)
+def rock_contacts(ticks:int) -> [int]:
+    let got = []::int
+    for(ticks):
+        events.remove_range(0, events.length)
+        bodies_tick()
+        for(events) e: if e.kind == EV_CONTACT and e.a == rock: got.push(e.b)
+    return got
+let first = rock_contacts(1)
+check(first.length == 2 and (find(first): _ == left) >= 0 and (find(first): _ == right) >= 0, "touching two: a contact with each ({first})")
+let held = rock_contacts(20)
+check(held.length == 0, "and none while it stays on them ({held})")
+bd_x[body_index(right)] = 90000  // (one moves away, then back)
+check(rock_contacts(3).length == 0, "nothing new as one leaves")
+bd_x[body_index(right)] = 60300
+let back = rock_contacts(3)
+check(back.length == 1 and back[0] == right, "one again as it comes back ({back})")
+check(bodies_hash(1) != rest_hash0, "what bodies touch is hashed with them")
+for([ rock, left, right ]) id: body_destroy(id)
+bodies_tick()
+check(bd_touching.length == 0, "a body that\'s gone touches nothing")
+
 // ---- seats
 check(may_command(0, 1, 0) and not may_command(1, 1, 0), "a player commands what it owns")
 control_grant(1, 0)

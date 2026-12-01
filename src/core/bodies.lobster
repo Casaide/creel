@@ -45,6 +45,7 @@ def body_event(kind:int, a:int, b:int, c:int, x:int, y:int, n:int):
 
 // The bodies step (the schedule's "bodies", after movement): each living body, in id order, swept along its velocity.
 def bodies_tick():
+    let now = []::int  // (this tick's touches, for the next)
     for(bd_id.length) j:
         if bd_alive[j] != 0:
             let x0 = bd_x[j]
@@ -56,7 +57,11 @@ def bodies_tick():
                 for(shapecast_all(x0, y0, x1, y1, bd_radius[j], bd_mask[j], bd_skip[j])) h:
                     if h.id != bd_id[j] and bd_alive[j] != 0 and (touched == 0 or bd_stop[j] == 0):
                         if touched == 0: touched = h.id
-                        if h.id != bd_last[j]:
+                        let key = (bd_id[j] << 32) | h.id
+                        let was, _at = binary_search(bd_touching, key)
+                        let seen, at = binary_search(now, key)
+                        if not seen: now.insert(at, key)
+                        if not was and not seen:
                             let normal = angle_of(h.nx, h.ny)
                             body_event(EV_CONTACT, bd_id[j], h.id, normal, h.x, h.y, h.what)
                             lua_on_contact(bd_id[j], h.id, h.x, h.y, normal)
@@ -73,6 +78,7 @@ def bodies_tick():
                     if bd_life[j] == 0:
                         body_event(EV_EXPIRED, bd_id[j], 0, 0, bd_x[j], bd_y[j], 0)
                         bd_alive[j] = 0
+    bd_touching = now
     bodies_sweep()
 
 def bodies_hash(h:int) -> int:
@@ -81,4 +87,6 @@ def bodies_hash(h:int) -> int:
     for(body_columns()) col:
         g = mix(g, col.length)
         for(col) v: g = mix(g, v)
+    g = mix(g, bd_touching.length)
+    for(bd_touching) v: g = mix(g, v)
     return g
