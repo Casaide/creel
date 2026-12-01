@@ -142,7 +142,7 @@ function build (data, file) {
 function matrix () {
   const r = canvas.getBoundingClientRect()
   const yaw = cam.yaw * Math.PI / 180; const pitch = cam.pitch * Math.PI / 180
-  const span = Math.max(...model.size) * 0.62 / cam.zoom
+  const span = Math.hypot(...model.size) * 0.54 / cam.zoom  // (the model's bounding ball, a little over: it fits whichever way it's turned)
   const aspect = r.width / r.height
   const sx = 1 / (span * (aspect > 1 ? aspect : 1)); const sy = 1 / (span / (aspect < 1 ? aspect : 1))
   // world (z up) -> eye: turn about z by yaw, then tip by pitch; x right, y up, depth into -z

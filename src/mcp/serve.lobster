@@ -321,9 +321,8 @@ def mcp_order(q:JV) -> string, JV:
 // Lua's functions, core's among them, before any match has declared them (and never over a match's packs).
 def mcp_lua_ready():
     lua_core_api()
-    let base = lua_base_names()
-    if l_packs.length == 0 and l_api_names.length != base.length + lua_exts.length:
-        l_api_names = append(base, map(lua_exts) e: e.name)
+    if l_packs.length == 0 and l_api_names.length != lua_base_names().length + lua_exts.length:
+        l_api_names = lua_api_names()
         lua_reset()
         lua_consts_run()
 

@@ -184,6 +184,72 @@ def trace(what:string):
 
 def zeros(n:int) -> [int]: return map(n): 0
 
+// An empty world of w by h tiles for `players` players, each on its own team, with no scenario file: one terrain
+// ("ground"), every cell open, nothing standing anywhere. A game that isn't built from a map (ships in open space, a
+// board, an arena) starts here and spawns its bodies; the RTS kit's start_world loads a whole scenario instead.
+def world_new(w:int, h:int, players:int):
+    for(unit_columns()) col: col.remove_range(0, col.length)
+    for(building_columns()) col: col.remove_range(0, col.length)
+    for(body_columns()) col: col.remove_range(0, col.length)
+    for([ ctrl_by, ctrl_owner, ctrl_ent, ctrl_player, at_child, at_parent, at_dx, at_dy, shots, field_keys, field_queue ]) col:
+        col.remove_range(0, col.length)
+    u_orders = []
+    u_mount = []
+    u_inside = []
+    b_queue = []
+    b_inside = []
+    hook_unit_cols = []
+    hook_player_cols = []
+    hook_building_cols = []
+    field_vals = []
+    cmds = []
+    next_cmd = 0
+    pending = []
+    tick = 0
+    next_id = 0
+    bodies_made = 0
+    winner = -1
+    unit_changes++
+    W = w
+    H = h
+    let cells = W * H
+    num_players = players
+    teams = map(players) p: p
+    lane_base = map(players): 0
+    defeated = map(players): 0
+    lost = map(players): 0
+    walks = [ map(cells): 1 ]
+    speed_pct = [ map(cells): 100 ]
+    terrain = zeros(cells)
+    amount = zeros(cells)
+    occupied = zeros(cells)
+    walk_over = zeros(cells)
+    cliff = zeros(cells)
+    ramp = zeros(cells)
+    level = zeros(cells)
+    deck = zeros(cells)
+    high = zeros(cells)
+    opaque = zeros(cells)
+    gate = zeros(cells)
+    pool = map(cells): -1
+    tr_walk = [ 1 ]
+    tr_move = [ (1 << NUM_CLASSES) - 1 ]
+    tr_res = [ 0 ]
+    tr_amount = [ 0 ]
+    tr_reseed = [ 0 ]
+    tr_cleared = [ 0 ]
+    tr_opaque = [ 0 ]
+    tr_depleted = [ -1 ]
+    tr_names = [ "ground" ]
+    if ring.length < RING:
+        for(RING - ring.length): ring.push([]::int)
+    spatial_clear()
+    fresh_at = zeros(cells)
+    grow_scratch()
+    make_room()
+    make_chunks()
+    next_seq = map(players): 0
+
 // Roomy and tight grids per lane (SimMap.roomy_grid), worked out at the start; refresh keeps them.
 def make_room():
     room_cw = (W + ROOM_CHUNK - 1) / ROOM_CHUNK

@@ -2,10 +2,12 @@
 // would: initialize, list the tools, call them. Run by check.sh: LOBSTER=<lobster> node mcp/test/test.js
 'use strict'
 const path = require('path')
+const os = require('os')
+const fs = require('fs')
 const { spawn } = require('child_process')
 
 const root = path.resolve(__dirname, '../..')
-const proc = spawn(process.execPath, [path.join(root, 'mcp/creel-mcp.js'), path.join(root, 'examples/plain/creel-mcp.json')], { stdio: ['pipe', 'pipe', 'inherit'] })
+const proc = spawn(process.execPath, [path.join(root, 'mcp/creel-mcp.js'), path.join(root, 'examples/plain/creel-mcp.json')], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, CREEL_SCRATCH: fs.mkdtempSync(path.join(os.tmpdir(), 'creel-scratch-')) } })
 let buf = ''
 const waiting = new Map()
 proc.stdout.on('data', d => {
@@ -159,8 +161,6 @@ async function main () {
 
   // The runner (#195): examples/plain's start refuses, so the whole run says so; then a stand-in sim for the rest
   const { spawnSync } = require('child_process')
-  const os = require('os')
-  const fs = require('fs')
   const script = path.join(os.tmpdir(), 'creel-run-test.json')
   fs.writeFileSync(script, JSON.stringify({ steps: [{ step: 10 }] }))
   const ran = spawnSync(process.execPath, [path.join(root, 'mcp/creel-run.js'), path.join(root, 'examples/plain/creel-mcp.json'), script], { encoding: 'utf8' })

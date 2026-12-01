@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // creel: one command for a game on Creel (#264). Plain Node 18 or newer, no packages.
 //
-//   creel new <dir> [--name <name>]   a new game: creel.json, a headless sim, the MCP wired up, a first test
+//   creel new <dir> [--name <name>] [--template bare|rts]   a new game: creel.json, a headless sim, the MCP wired up, a first
+//                                     test; bare is core alone (any game), rts adds the RTS kit, fog and the isometric look
 //   creel test [suite ...]            run the game's test suites (creel.json "tests"), all by default
 //   creel check                       compile the game's programs (creel.json "check") and run its tests
 //   creel run [args ...]              run the game (creel.json "main")
@@ -96,27 +97,41 @@ const tail = (out, n) => out.split('\n').filter((l) => l.trim() && !/warning/.te
 // ---- the commands
 
 function cmdNew (args) {
-  const dir = args.find((a) => !a.startsWith('--'))
-  if (!dir) die('creel new <dir>')
-  const ni = args.indexOf('--name')
-  const name = ni >= 0 ? args[ni + 1] : path.basename(path.resolve(dir))
+  const [rest, f] = flags(args, ['name', 'template'])
+  const dir = rest[0]
+  if (!dir) die('creel new <dir> [--template bare|rts]')
+  const name = f.name || path.basename(path.resolve(dir))
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name || '')) die('a game\'s name is lower-case letters, digits and -')
+  const template = f.template || 'bare'
+  const from = { bare: 'bare', rts: 'plain' }[template]
+  if (!from) die(`no template "${template}": bare (core alone, any game) or rts (with the RTS kit, fog and the isometric look)`)
   const root = path.resolve(dir)
   if (fs.existsSync(root) && fs.readdirSync(root).length) die(root + ' is there and not empty')
   const src = path.join(root, 'src')
   fs.mkdirSync(path.join(src, 'hooks'), { recursive: true })
   const creelRel = path.relative(root, CREEL).split(path.sep).join('/')
   const fromSrc = path.relative(src, CREEL).split(path.sep).join('/')
-  const plain = path.join(CREEL, 'examples', 'plain', 'src')
-  for (const f of fs.readdirSync(path.join(plain, 'hooks'))) fs.copyFileSync(path.join(plain, 'hooks', f), path.join(src, 'hooks', f))
-  const mods = fs.readFileSync(path.join(plain, 'sim_modules.lobster'), 'utf8').split('import from "../../../').join(`import from "${fromSrc}/`)
+  const tpl = path.join(CREEL, 'examples', from, 'src')
+  for (const h of fs.readdirSync(path.join(tpl, 'hooks'))) fs.copyFileSync(path.join(tpl, 'hooks', h), path.join(src, 'hooks', h))
+  const mods = fs.readFileSync(path.join(tpl, 'sim_modules.lobster'), 'utf8').split('import from "../../../').join(`import from "${fromSrc}/`)
   fs.writeFileSync(path.join(src, 'sim_modules.lobster'), mods)
+  const bare = template === 'bare'
   fs.writeFileSync(path.join(src, 'mcp_server.lobster'), [
     `// ${name}'s side of Creel's MCP (${creelRel}/mcp/README.md): how a match starts, steps and saves.`,
     'import sim_modules',
     'import mcp.serve',
     '',
-    'def mcp_start(args:JV) -> string: return "no match yet: write mcp_start in src/mcp_server.lobster"',
+    ...(bare
+      ? ['// A match: an empty world (w by h tiles of 1000) and bodies in it, [owner, kind, x, y, vx, vy, radius] each. Make it',
+          '// the game\'s own: what a match starts with, from its data.',
+          'def mcp_start(args:JV) -> string:',
+          '    world_new(gint(args, "w", 64), gint(args, "h", 48), gint(args, "players", 2))',
+          '    for(glist(args, "bodies")) b:',
+          '        let v = map(b.a) n: as_int(n)',
+          '        if v.length < 7: return "a body is [owner, kind, x, y, vx, vy, radius]"',
+          '        body_spawn(v[0], v[1], v[2], v[3], v[4], v[5], v[6], -1, Q_BODIES, 0, 0)',
+          '    return ""']
+      : ['def mcp_start(args:JV) -> string: return "no match yet: write mcp_start in src/mcp_server.lobster"']),
     '',
     'def mcp_step(): step()',
     '',
@@ -139,10 +154,16 @@ function cmdNew (args) {
     '        fails++',
     '        print "FAIL: {what}"',
     '',
-    'check(vlen(3000, 4000) == 5000, "the engine is there")',
+    ...(bare
+      ? ['world_new(64, 48, 2)',
+          'let ship = body_spawn(0, 1, 10000, 10000, 100, 0, 500, -1, Q_BODIES, 0, 0)',
+          'for(10): step()',
+          'check(bd_x[body_index(ship)] == 11000, "a body flies: {bd_x[body_index(ship)]}")']
+      : ['check(vlen(3000, 4000) == 5000, "the engine is there")']),
     '',
     'print "test_game: {passes} passed, {fails} failed"',
     ''].join('\n'))
+  const uses = bare ? [] : ['rts-kit', 'visibility', 'fog-look']
   const project = {
     name,
     creel: creelRel,
@@ -150,13 +171,13 @@ function cmdNew (args) {
     cwd: 'src',
     check: ['mcp_server.lobster', 'test_game.lobster'],
     tests: { game: ['{lobster}', 'test_game.lobster'] },
-    addons: Object.fromEntries(['visibility', 'fog-look'].map((n) => [n, addons()[n].version])),  // (the template's sim takes these)
-    mcp: { server: 'mcp_server.lobster', start_help: 'args: the game\'s own (write them here once mcp_start reads them)' }
+    addons: Object.fromEntries(uses.map((n) => [n, addons()[n].version])),  // (the template's sim takes these)
+    mcp: { server: 'mcp_server.lobster', start_help: bare ? 'args: {"w": 64, "h": 48, "players": 2, "bodies": [[owner, kind, x, y, vx, vy, radius], ...]} (a tile is 1000 across)' : 'args: the game\'s own (write them here once mcp_start reads them)' }
   }
   fs.writeFileSync(path.join(root, 'creel.json'), JSON.stringify(project, null, 2) + '\n')
   fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { [name]: { command: 'node', args: [`${creelRel}/bin/creel.js`, 'mcp'] } } }, null, 2) + '\n')
   fs.copyFileSync(path.join(CREEL, 'examples', 'plain', 'rules-contract.md'), path.join(root, 'rules-contract.md'))
-  fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](${creelRel}). \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
+  fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](${creelRel})${bare ? '' : ' with the RTS kit'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
   say(`made ${name} in ${root}`)
   say(`  creel.json, .mcp.json, src/sim_modules.lobster, src/mcp_server.lobster, src/test_game.lobster, src/hooks/`)
   say(`  next: cd ${dir} && creel test   (creel is ${path.join(CREEL, 'bin', 'creel.js')}; npm link in ${CREEL} puts it on the PATH)`)

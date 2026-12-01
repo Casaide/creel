@@ -94,9 +94,16 @@ def with_process(xs:[string], first:string) -> [string]:
 
 // As a match starts (the game's hook_declare): every pack's Lua runs, the game's first, and is then read-only. A pack
 // the match's state says stopped stays stopped (a loaded save).
+// Lua's functions by id: the base's (an addon's whole API), then the extensions'. An extension whose name the base has
+// already (core's tick beside the RTS kit's) is there by id but not by name: the base's keeps it, so a game's packs
+// call what they always called.
+def lua_api_names() -> [string]:
+    let base = lua_base_names()
+    return append(base, map(lua_exts) e: if (find(base): _ == e.name) >= 0: "(" + e.name + ")" else: e.name)
+
 def lua_declare() -> void:
     lua_core_api()
-    l_api_names = append(lua_base_names(), map(lua_exts) e: e.name)
+    l_api_names = lua_api_names()
     lua_reset()
     lua_consts_run()
     lua_rules = su_rules

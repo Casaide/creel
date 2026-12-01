@@ -248,6 +248,27 @@ def lua_core_api():
         let team = lx_int(a, 0, "end_match")
         if not lfail: lx_ret(lv_bool(end_match(team)))
     lua_ext_add("winner", "core", false) a: lx_ret(lv_int(winner))
+    // the match (the RTS kit has its own of the same names: a game with the kit calls the kit's, which do the same)
+    lua_ext_add("tick", "core", false) a: lx_ret(lv_int(tick))
+    lua_ext_add("player_count", "core", false) a: lx_ret(lv_int(num_players))
+    lua_ext_add("team", "core", false) a:
+        let p = lx_int(a, 0, "team")
+        if p < 0 or p >= num_players: lua_fail("team: no player {p}")
+        else: lx_ret(lv_int(teams[p]))
+    // events: a pack's own, EV_PACK + code (0 to 899), and this tick's so far
+    lua_ext_add("emit", "core", true) a:
+        let code = lx_int(a, 0, "emit")
+        let v = map(4) j: lx_int(a, j + 1, "emit")
+        if code < 0 or code >= 900: lua_fail("emit: a pack\'s event code is 0 to 899, not {code}")
+        elif events_on: events.push(Event { EV_PACK + code, v[0], v[1], v[2], 0, 0, v[3] })
+    lua_ext_add("event_count", "core", false) a: lx_ret(lv_int(events.length))
+    lua_ext_add("event_get", "core", false) a:
+        let i = lx_int(a, 0, "event_get")
+        let f = lx_int(a, 1, "event_get")
+        if i < 0 or i >= events.length or f < 0 or f > 6: lua_fail("event_get: no event {i} field {f} ({events.length} this tick)")
+        else:
+            let e = events[i]
+            lx_ret(lv_int([ e.kind, e.a, e.b, e.c, e.n, e.x, e.y ][f]))
 
 // A body touched something (core/bodies): each pack's on_contact(body, hit, x, y, normal).
 def lua_on_contact(body:int, hit:int, x:int, y:int, normal:int):

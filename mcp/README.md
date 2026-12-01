@@ -47,7 +47,7 @@ It also adds an `.mcp.json`, so that Claude Code in the game's folder offers the
 { "mcpServers": { "my-game": { "command": "node", "args": ["creel/mcp/creel-mcp.js", "creel-mcp.json"] } } }
 ```
 
-`LOBSTER` in the environment overrides `lobster`. Commands can use `{lobster}`, `{save}`, `{png}` and `{scratch}`. They can
+`LOBSTER` in the environment overrides `lobster`, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}` and `{scratch}`. They can
 also use `{start.<key>}`, which is that arg of the last `creel_start`, with a list joined by commas. An argument whose key
 is missing is left out.
 

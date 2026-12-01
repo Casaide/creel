@@ -34,7 +34,7 @@ function loadConfig (file) {
   cfg.root = root
   cfg.lobster = home(process.env.LOBSTER || cfg.lobster || 'lobster')
   cfg.cwd = path.resolve(root, cfg.cwd || '.')
-  cfg.scratch = path.resolve(root, home(cfg.scratch || path.join(os.tmpdir(), 'creel-mcp', String(cfg.name || path.basename(root)).replace(/[^A-Za-z0-9_-]/g, '_'))))  // (each game its own: notes, saves)
+  cfg.scratch = path.resolve(root, home(process.env.CREEL_SCRATCH || cfg.scratch || path.join(os.tmpdir(), 'creel-mcp', String(cfg.name || path.basename(root)).replace(/[^A-Za-z0-9_-]/g, '_'))))  // (each game its own: notes, saves)
   cfg.tests = cfg.tests || {}
   cfg.timeout_s = cfg.timeout_s || 600
   if (!cfg.server) throw new Error(file + ': no "server" (the game\'s Lobster program built on src/mcp/serve.lobster)')
