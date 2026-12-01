@@ -3,6 +3,7 @@
 // attack on its blows and shots, armour off what hits it, the strongest of each stat from every
 // hero. A hurt hero heals a hit point every regen ticks; one that falls may be revived at the Town
 // Center after revive ticks, for revive_pct of its price.
+import lib.kit_state  // (the kit's own state, #268)
 
 var hero_fx = []::[Effect]  // per hero type (alongside hero_types): its aura's effects
 

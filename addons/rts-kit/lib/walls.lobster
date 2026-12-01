@@ -5,6 +5,7 @@
 // that touch (8-way) are one network, walked cell to cell. Ordered elsewhere a unit walks to the best
 // way down and climbs down. A unit whose cell stops being a walkway falls. Breaches: a wall piece of a
 // type in breach.from destroyed leaves rubble its owner can rebuild cheaply (repair_cost).
+import lib.kit_state  // (the kit's own state, #268)
 
 let T_CLIMB = 6
 let DOCK = 1600

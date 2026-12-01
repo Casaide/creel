@@ -2,6 +2,7 @@
 // Timber decks over a river, placed by the map, owned by nobody. A standing bridge lays a deck
 // ground units walk; anyone breaks one by attacking it (the deck falls, the crossing is gone);
 // any player's workers rebuild it, the first to start paying. Ids from the shared id counter.
+import lib.kit_state  // (the kit's own state, #268)
 
 def bridge_index(id:int) -> int:
     for(br_id) v, k:

@@ -2,6 +2,7 @@
 // Early on a worker walks a tour (round the enemy's start, the crossings, the middle, home); from
 // age 2 the fastest idle soldier at home (a scout first) walks it again now and then. Hit, it runs
 // home. The enemy soldiers it sees are remembered for `memory` seconds: the counter-pick reads them.
+import lib.kit_state  // (the kit's own state, #268)
 
 class Scout:
     id = 0  // the scout out now (unit id), 0: none

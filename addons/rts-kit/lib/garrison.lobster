@@ -4,6 +4,7 @@
 // Coming out they take their old id and slot back, beside the building. The Town Center's call to
 // arms sends the workers near it into the nearest building with room; back to work brings them out.
 // GARRISON sends units in by hand, UNGARRISON brings everyone out (toward the rally point).
+import lib.kit_state  // (the kit's own state, #268)
 
 let T_GARRISON = 4  // economy.gd NONE, GATHER, RETURN, BUILD, GARRISON
 

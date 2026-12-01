@@ -4,6 +4,7 @@
 // type, b_hold(b, r) what it holds of resource r. A setter is set_<name>. Each function checks its arguments: a bad one
 // is an error in the pack, never a crash. A game calls the lua_<hook> functions from its own hooks (examples/plain).
 
+import lib.kit_state  // (the kit's own state, #268)
 import lua.lua
 import lua.process
 import lua.core_api

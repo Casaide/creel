@@ -3,6 +3,7 @@
 // hurts whoever is there (friends a share, falling off to the rim); a bolt goes through the foes on
 // the last stretch of its flight; a sapper's charge blows up a building, everyone near, and itself;
 // the great sling unpacks before it throws and packs up before it rolls.
+import lib.kit_state  // (the kit's own state, #268)
 
 let BASE_RADIUS = 300  // a foot soldier's body, for minimum-range looks
 let BACK_OFF = 1500    // how far beyond its minimum range an engine steps back

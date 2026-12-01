@@ -5,6 +5,7 @@
 // line's steps, the race's bonuses, then the starts (Economy.setup), animals (seeded), bridges,
 // heroes, the match and the fog. What export.gd writes for the same match, scenario_text writes
 // back (scenario_out.lobster), so the two can be compared token by token.
+import lib.kit_state  // (the kit's own state, #268)
 
 let SPEED_SCALE = 5
 let MAX_RADIUS = 500

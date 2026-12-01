@@ -25,11 +25,13 @@ function home (p) { return p.startsWith('~/') ? path.join(os.homedir(), p.slice(
 
 function loadConfig (file) {
   let cfg = JSON.parse(fs.readFileSync(file, 'utf8'))
+  const declared = cfg.addons !== undefined  // (a config that names its addons, even none: a game made by creel new)
   if (cfg.mcp) {  // (a game's creel.json: its "mcp" part, over the rest)
-    const addons = Object.keys(cfg.addons || {})
-    cfg = Object.assign({}, cfg, cfg.mcp, { addons })
+    cfg = Object.assign({}, cfg, cfg.mcp)
     delete cfg.mcp
   }
+  cfg.addons = Array.isArray(cfg.addons) ? cfg.addons : Object.keys(cfg.addons || {})
+  cfg.addons_declared = declared
   const root = path.dirname(path.resolve(file))
   cfg.root = root
   cfg.lobster = home(process.env.LOBSTER || cfg.lobster || 'lobster')
@@ -156,6 +158,9 @@ const filters = {
   limit: { type: 'integer', description: 'at most this many (200 by default); "total" says how many matched' }
 }
 
+const RTS_TOOLS = ['creel_buildings', 'creel_players', 'creel_cell']
+const rtsKit = (cfg) => !cfg.addons_declared || cfg.addons.includes('rts-kit')
+
 function tools (cfg) {
   const t = [
     { name: 'creel_start', description: 'Start a fresh match in the headless sim: {"args": {...the game\'s own...}}. ' + (cfg.start_help || 'The args are the game\'s own.'), inputSchema: { type: 'object', properties: { args: { type: 'object' } } } },
@@ -195,7 +200,9 @@ function tools (cfg) {
   if (cfg.capture) t.push({ name: 'creel_capture', description: 'A picture of the match as it is now, drawn by the game. ' + (cfg.capture_help || ''), inputSchema: { type: 'object', properties: { args: { type: 'object', description: 'the capture\'s own options' } } } })
   const suites = Object.keys(cfg.tests)
   if (suites.length) t.push({ name: 'creel_run_tests', description: 'Run one of the game\'s test suites and give its result and the end of its output. Suites: ' + suites.join(', ') + '.', inputSchema: { type: 'object', properties: { suite: { type: 'string', enum: suites } }, required: ['suite'] } })
-  return t
+  // The RTS kit's own views (buildings, a player's stock, a cell's road and resource) only for a game that takes it, or
+  // one whose config doesn't say which addons it takes (#268).
+  return t.filter((x) => rtsKit(cfg) || !RTS_TOOLS.includes(x.name))
 }
 
 // Lobster's advice to declare a global that's never reassigned with let: hundreds of lines on every compile, about globals
@@ -218,6 +225,7 @@ function text (v, isError) { return { content: [{ type: 'text', text: typeof v =
 
 async function call (cfg, sim, name, a) {
   a = a || {}
+  if (RTS_TOOLS.includes(name) && !rtsKit(cfg)) return text('no tool "' + name + '": it\'s the RTS kit\'s, and this game doesn\'t take it', true)
   const simCall = async (cmd, fields) => {
     const r = await sim.request(cmd, fields)
     if (r.ok && r.result && typeof r.result.tick === 'number') sim.tick = r.result.tick

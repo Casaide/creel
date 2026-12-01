@@ -4,6 +4,7 @@
 // else to a spot by their Town Center). Nobody owns them at first: gaia, one past the last player,
 // on a team of its own. A dead animal leaves a carcass, food, and its hunters gather it. A finished
 // pen is walked into; its owner's sheep standing inside feed the owner now and then, and breed.
+import lib.kit_state  // (the kit's own state, #268)
 
 let CLAIM_EVERY = 10
 let PEN_GAP = 850

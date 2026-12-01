@@ -35,8 +35,14 @@ class ColumnInfo:
 // Every column: the engine's, the added ones, and the packs'.
 def columns_all() -> [ColumnInfo]:
     let out = []::ColumnInfo
-    for(UNIT_COLUMN_NAMES) n: out.push(ColumnInfo { n, if (find(UNIT_CORE_COLUMNS): _ == n) >= 0: "core" else: "rts-kit", "unit" })
-    for(BUILDING_COLUMN_NAMES) n: out.push(ColumnInfo { n, if (find(BUILDING_CORE_COLUMNS): _ == n) >= 0: "core" else: "rts-kit", "building" })
+    // (the RTS kit's columns are listed only when it's installed: a game on core alone keeps them, but never sees them, #268)
+    let kit = schedule_has_owner("rts-kit")
+    for(UNIT_COLUMN_NAMES) n:
+        let core = (find(UNIT_CORE_COLUMNS): _ == n) >= 0
+        if core or kit: out.push(ColumnInfo { n, if core: "core" else: "rts-kit", "unit" })
+    for(BUILDING_COLUMN_NAMES) n:
+        let core = (find(BUILDING_CORE_COLUMNS): _ == n) >= 0
+        if core or kit: out.push(ColumnInfo { n, if core: "core" else: "rts-kit", "building" })
     for(BODY_COLUMN_NAMES) n: out.push(ColumnInfo { n, "core", "body" })
     for(columns_added) c: out.push(ColumnInfo { c.name, c.owner, c.per })
     for(hook_unit_names) n: out.push(ColumnInfo { n, "pack", "unit" })

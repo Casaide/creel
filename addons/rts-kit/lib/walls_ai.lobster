@@ -4,6 +4,7 @@
 // foot soldiers near it up onto the enemy's wall, then on at the target (a queued attack-move); an
 // undocked tower is pushed to the enemy walkway cell nearest it, the foot soldiers by it riding inside. besiege: a side with no town (the
 // Siege mode's attackers) keeps its whole army on the attack.
+import lib.kit_state  // (the kit's own state, #268)
 
 // Finished walkway cells of the player's (mine) or of its enemies' it can see, ascending.
 def walkway_cells(p:int, mine:bool) -> [int]:

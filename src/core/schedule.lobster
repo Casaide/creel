@@ -15,6 +15,9 @@ class System:
 var systems = []::System  // not state: the game sets them up at load
 var schedule_set = false  // not state: the default systems are in (lib/world's sim_schedule)
 
+// Whether any system in the schedule is this owner's (an addon is installed when its systems are).
+def schedule_has_owner(owner:string) -> bool: return (find(systems): _.owner == owner) >= 0
+
 // The system's place in the schedule, or -1.
 def system_at(name:string) -> int: return find(systems): _.name == name
 

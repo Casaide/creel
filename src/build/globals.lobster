@@ -110,7 +110,7 @@ def gl_folder(dir:string, prefix:string) -> [string]:
 // from a game's `import from "<creel>/src"`).
 // The sim modules of addons that moved out of src/, as Lobster finds them once the game imports from the addon's
 // folder (left out when it doesn't).
-let ADDON_SIM_MODULES = [ "lib/fog.lobster", "lib/combat.lobster", "lib/economy.lobster", "lib/carry.lobster", "lib/recipes.lobster",
+let ADDON_SIM_MODULES = [ "lib/fog.lobster", "lib/kit_state.lobster", "lib/combat.lobster", "lib/economy.lobster", "lib/carry.lobster", "lib/recipes.lobster",
                           "lib/tech.lobster", "lib/garrison.lobster", "lib/match.lobster", "lib/bot.lobster", "lib/eco_bot.lobster",
                           "lib/expand.lobster", "lib/scout.lobster", "lib/land.lobster", "lib/ai_cfg.lobster",
                           "lib/heal.lobster", "lib/heroes.lobster", "lib/abilities.lobster", "lib/siege.lobster", "lib/walls.lobster", "lib/walls_ai.lobster", "lib/bridges.lobster", "lib/trails.lobster", "lib/trade.lobster", "lib/animals.lobster" ]

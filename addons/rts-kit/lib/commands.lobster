@@ -3,6 +3,7 @@
 // queue (units.orders) and takes it when it's done (next_orders); idle ones act now. A plain order
 // empties the queues of the units it's for. A group MOVE / ATTACK_MOVE gets its formation first, and
 // each queued copy keeps its own slot. Left out: walls you stand on (World._wall_orders).
+import lib.kit_state  // (the kit's own state, #268)
 
 let QUEUEABLE = [ CMD_MOVE, CMD_GATHER, CMD_BUILD, CMD_HELP_BUILD, CMD_ATTACK, CMD_ATTACK_MOVE, CMD_DROP_OFF, CMD_GARRISON, CMD_REPAIR ]
 

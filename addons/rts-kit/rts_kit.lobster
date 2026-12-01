@@ -5,6 +5,7 @@
 //   import rts_kit          (after lib.world and before the addons that sit by its systems, like visibility)
 // Each system goes just before a core one, so the tick runs in the order it always has (World.step's).
 
+import lib.kit_state  // (the kit's own state, #268)
 import lib.scenario
 
 // The kit's commands by code, in their order in lib/consts (CMD_MOVE is 0).
