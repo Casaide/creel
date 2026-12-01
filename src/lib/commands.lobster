@@ -165,7 +165,38 @@ def hands_off(uid:int) -> bool:
 // Rules economy.town_builds (#94): a building is laid with no workers named; the pack's rules say who builds it.
 def town_builds() -> bool: return gbool(rules_part("economy"), "town_builds", false)
 
-def run(c0:Cmd):
+// Seats (core/control): a command for entities its player commands but doesn't own runs as their owner's, one owner at
+// a time (the player's own first, then by owner), and entities it may not command are left out. With no grants or
+// controllers, nothing changes.
+var seat_running = false
+
+def run_seated(c:Cmd) -> bool:
+    if seat_running or (ctrl_by.length == 0 and ctrl_ent.length == 0): return false
+    let p = c.player
+    if not c.ids.length:
+        let b = b_index_of(c.a)
+        if b < 0 or b_owner[b] == p or not may_command(p, c.a, b_owner[b]): return false
+        let as = copy_cmd(c, c.ids)
+        as.player = b_owner[b]
+        seat_running = true
+        run(as)
+        seat_running = false
+        return true
+    let owners = []::int
+    for(c.ids) uid:
+        let i = index_of(uid)
+        if i >= 0 and may_command(p, uid, u_owner[i]) and not contains(owners, u_owner[i]): owners.push(u_owner[i])
+    insertion_sort(owners) a, b: (a == p and b != p) or (a != p and b != p and a < b)
+    seat_running = true
+    for(owners) o:
+        let as = copy_cmd(c, filter(c.ids) uid: index_of(uid) >= 0 and u_owner[index_of(uid)] == o and may_command(p, uid, o))
+        as.player = o
+        run(as)
+    seat_running = false
+    return true
+
+def run(c0:Cmd) -> void:
+    if run_seated(c0): return
     var c = c0
     let p = c.player
     if cmd_log:

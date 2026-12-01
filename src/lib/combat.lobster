@@ -1,3 +1,5 @@
+import core.maths
+
 // ------------------------------------------------------------------ combat (combat.gd, shots.gd)
 // Targets, chasing, blows, shots in flight and deaths: units against units and buildings, towers
 // (and Town Centers with people inside) shooting volleys, heroes' auras on blows and shots, high
@@ -577,22 +579,6 @@ let MOUNT_TARGET = 1
 let MOUNT_COOLDOWN = 2
 let HULL_STEP = 200                                                                                                                                                                 // milli-tiles a hull moves before its heading is worked out again
 let AIR_ORBIT_STEP = 28                                                                                                                                                             // of 256 round a circle, an aircraft's next point
-let ATAN_TENTHS = [ 0, 18, 36, 54, 71, 89, 106, 123, 140, 157, 174, 190, 206, 221, 236, 251, 266, 280, 294, 307, 320, 333, 345, 357, 369, 380, 391, 402, 412, 422, 432, 441, 450 ]  // atan(k / 32) in tenths of a degree
-
-// The direction of a vector, tenths of a degree from +x towards +y, 0 to 3599 (integers only: the sim).
-def angle_of(dx:int, dy:int) -> int:
-    let big, small = max(abs(dx), abs(dy)), min(abs(dx), abs(dy))
-    if big == 0: return 0
-    let q = small * 32 / big
-    var a = ATAN_TENTHS[q]
-    if q < 32: a += (ATAN_TENTHS[q + 1] - a) * (small * 32 % big) / big
-    if abs(dy) > abs(dx): a = 900 - a
-    if dx < 0: a = 1800 - a
-    if dy < 0: a = 3600 - a
-    return a % 3600
-
-// The shortest way round from angle a to angle b: -1800 to 1799.
-def angle_gap(a:int, b:int) -> int: return (b - a + 5400) % 3600 - 1800
 
 // Where a target (a unit or building id) is, and whether it's still there.
 def gun_spot(g:int) -> int, int, bool:

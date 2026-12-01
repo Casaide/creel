@@ -3,6 +3,7 @@
 // hash export.gd checks, and the scenario loader. Imported last: it uses every module.
 
 import core.schedule
+import core.control
 
 // ------------------------------------------------------------------ the tick
 
@@ -108,6 +109,8 @@ def sim_schedule():
             spatial_build()
             solid_tick()
         trace("separate")
+    schedule_add("bodies", "core"): bodies_tick()
+    schedule_add("attachments", "core"): attachments_tick()
 
 var trace_tick = -1
 
@@ -197,6 +200,8 @@ def state_hash() -> int:
     for(grow_cells) c, g:  // (what's planted, #109)
         h = mix(h, c)
         h = mix(h, grow_due[g])
+    h = bodies_hash(h)   // (core: unchanged by these while a match has never had a body, a grant or an attachment)
+    h = control_hash(h)
     return h
 
 def dump_state() -> string:

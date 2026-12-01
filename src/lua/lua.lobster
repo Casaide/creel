@@ -946,6 +946,8 @@ def lua_region_end():
 
 // Calls f in pack pk with a budget: false if it failed (the pack is then off, and says why; unless l_view, when it's
 // only logged, once per reason). Its steps add to pk.spent.
+var l_pack_id = ""  // the pack whose Lua is running ("" between calls)
+
 def lua_run(pk:LPack, f:int, args:[int], budget:int) -> bool:
     if pk.error != "": return false
     let env0 = l_env
@@ -953,7 +955,9 @@ def lua_run(pk:LPack, f:int, args:[int], budget:int) -> bool:
     let budget0 = lbudget
     let line0 = lline
     let file0 = lerr_file
+    let pack0 = l_pack_id
     l_env = pk.env
+    l_pack_id = pk.id
     if ldepth == 0:
         lsteps = 0
         lbudget = budget
@@ -974,6 +978,7 @@ def lua_run(pk:LPack, f:int, args:[int], budget:int) -> bool:
         lbudget = budget0
     lline = line0
     lerr_file = file0
+    l_pack_id = pack0
     return ok
 
 // A pack's global function by name, or nil if it has none.

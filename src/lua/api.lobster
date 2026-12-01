@@ -6,6 +6,7 @@
 
 import lua.lua
 import lua.process
+import lua.core_api
 
 // The functions, in id order (lua_api's switch below goes by these ids).
 let LA_NAMES = [ "unit_count", "u_id", "u_x", "u_y", "u_kind", "u_owner", "u_task", "u_target", "u_carry", "u_carry_kind",
@@ -130,6 +131,14 @@ def lua_api_call(id:int, a:[int]):
     rets = got
 
 def lua_api(id:int, a:[int]):
+    if id >= LA_NAMES.length:
+        let e = lua_exts[id - LA_NAMES.length]
+        if lua_read_only and e.writes:
+            lua_fail("{e.name}: this hook only reads (it isn\'t the sim)")
+            return
+        let f = e.run
+        f(a)
+        return
     if lua_read_only and contains(LA_WRITES, id):
         lua_fail("{lx_la_name(id)}: this hook only reads (it isn\'t the sim)")
         return
@@ -651,7 +660,8 @@ def with_process(xs:[string], first:string) -> [string]:
 // As a match starts (the game's hook_declare): every pack's Lua runs, the game's first, and is then read-only. A pack
 // the match's state says stopped stays stopped (a loaded save).
 def lua_declare() -> void:
-    l_api_names = LA_NAMES
+    lua_core_api()
+    l_api_names = append(LA_NAMES, map(lua_exts) e: e.name)
     lua_reset()
     lua_api_consts()
     lua_rules = su_rules
@@ -817,3 +827,4 @@ def view_can_place(player:int, k:int, cx:int, cy:int, along:int = 0) -> bool:
     let ok = can_place(player, k, cx, cy, along)
     hook_view = view0
     return ok
+

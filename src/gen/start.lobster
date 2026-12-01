@@ -6,6 +6,7 @@ def setup_world(seed_value:int, map_id:string, sides:[JV], rules:JV, team_ids:[i
     su_sides = sides
     su_rules = rules
     su_rng = new_rng(seed_value)
+    sim_seed = seed_value
     scenario_mode = "match"
     next_id = 1
     next_group = 1
