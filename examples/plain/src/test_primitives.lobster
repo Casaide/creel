@@ -191,7 +191,7 @@ check(heatok and heat == u_x[1] / 100 and (find(columns_all()) c: c.name == "hea
 
 // ---- the sim's globals, for a game's reset and save code
 let gfiles = creel_sim_files()
-check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0 and (find(gfiles): _ == "lib/fog.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")
+check((find(gfiles): _ == "core/state.lobster") >= 0 and (find(gfiles): _ == "lib/world.lobster") >= 0 and (find(gfiles): _ == "lib/fog.lobster") >= 0 and (find(gfiles): _ == "lib/combat.lobster") >= 0, "the engine\'s sim files: {gfiles.length}")
 let globs = sim_globals(gfiles)
 check((find(globs) g: g.name == "bd_id" and g.full == "[int]") >= 0, "core\'s state is found")
 check((find(globs) g: g.name == "systems" or g.name == "seat_running") < 0, "what isn\'t state is left out")

@@ -6,21 +6,21 @@
     "core"
   ],
   "modules": [
-    "src/lib/combat.lobster",
-    "src/lib/economy.lobster",
-    "src/lib/carry.lobster",
-    "src/lib/recipes.lobster",
-    "src/lib/tech.lobster",
-    "src/lib/garrison.lobster",
-    "src/lib/match.lobster",
-    "src/lib/bot.lobster",
-    "src/lib/eco_bot.lobster",
-    "src/lib/expand.lobster",
-    "src/lib/scout.lobster",
-    "src/lib/land.lobster",
-    "src/lib/ai_cfg.lobster",
-    "src/game/controls.lobster",
-    "src/game/order_marks.lobster",
+    "addons/rts-kit/lib/combat.lobster",
+    "addons/rts-kit/lib/economy.lobster",
+    "addons/rts-kit/lib/carry.lobster",
+    "addons/rts-kit/lib/recipes.lobster",
+    "addons/rts-kit/lib/tech.lobster",
+    "addons/rts-kit/lib/garrison.lobster",
+    "addons/rts-kit/lib/match.lobster",
+    "addons/rts-kit/lib/bot.lobster",
+    "addons/rts-kit/lib/eco_bot.lobster",
+    "addons/rts-kit/lib/expand.lobster",
+    "addons/rts-kit/lib/scout.lobster",
+    "addons/rts-kit/lib/land.lobster",
+    "addons/rts-kit/lib/ai_cfg.lobster",
+    "addons/rts-kit/game/controls.lobster",
+    "addons/rts-kit/game/order_marks.lobster",
     "addons/rts-kit/rts_kit.lobster"
   ],
   "systems": [
@@ -44,7 +44,7 @@
     "abilities",
     "orders"
   ],
-  "status": "mapped",
+  "status": "moved",
   "import_from": "addons/rts-kit",
   "entry": "rts_kit"
 }
