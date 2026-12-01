@@ -69,18 +69,21 @@ What every game builds on, in core:
 
 | Today | Goes to |
 | --- | --- |
-| `lib/world` (the tick, commands), `lib/state`'s kernel columns, `gen/scenario_out`, `lib/tokens`, `lib/fixed`, `gen/rng`, events, `testkit/invariants`, `testkit/pack_tests` | Core |
+| `lib/world` (the tick, `world_new` for an empty world, the hooks an addon fills: commands, the state hash, scratch), `lib/state`'s kernel columns, `lib/tokens`, `lib/fixed`, `gen/rng`, events, `testkit/invariants`, `testkit/pack_tests` | Core |
 | `lib/spatial`, `lib/map`, `lib/flow`, `lib/movement`, `lib/steering`'s avoidance | Core (spatial index, tile map, navigation) |
-| `lib/combat`, `lib/economy`, `lib/carry`, `lib/recipes`, `lib/tech`, the bot (`bot`, `eco_bot`, `expand`, `scout`, `land`, `ai_cfg`), formations, `game/controls`, `game/order_marks` | Addon: rts-kit (moved to `addons/rts-kit`; its systems install themselves from `rts_kit`) |
+| `lib/combat`, `lib/economy`, `lib/carry`, `lib/recipes`, `lib/tech`, the bot (`bot`, `eco_bot`, `expand`, `scout`, `land`, `ai_cfg`), formations, the commands (`lib/commands`), match setup (`gen/start`, `gen/setup`, `gen/modes`, `gen/scenario_out`, the scenario loader `lib/scenario`), the Lua API over units and buildings (`lua/api`), `testkit/kit`, `net/room`; and `lib/heal`, `heroes`, `abilities`, `siege`, `walls`, `walls_ai`, `bridges`, `trails`, `trade`, `animals` | Addon: rts-kit (moved to `addons/rts-kit`; its systems, commands, state hash, Lua API and per-unit scratch register through core's hooks from `rts_kit`). Nothing in core reaches into it: `tools/boundary.js` counts 0 crossings |
 | `lib/fog` | Addon: visibility (moved: `addons/visibility`) |
 | `game/fog_look` | Addon: fog-look (moved: `addons/fog-look`) |
-| `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `world_view`, `voxel_units` | Addon: iso-world (moved to `addons/iso-world`). The voxel mesher, `.vox` reader and model kit (`view/voxel*`, `view/vox`, `model/*`) stay in core: any renderer can use them |
+| `game/ground`, `relief`, `levels`, `doodads`, `world_draw`, `world_view`, `voxel_units`, `match_loop`, `perf`, `controls`, `order_marks` | Addon: iso-world (moved to `addons/iso-world`). The voxel mesher, `.vox` reader and model kit (`view/voxel*`, `view/vox`, `model/*`) stay in core: any renderer can use them |
 | `src/audio` | Addon: synth (moved: `addons/synth`) |
 | `sidecar/`, `net/swarm` | Addon: transport-swarm (`net/swarm` moved to `addons/transport-swarm`; `sidecar/` follows when the games that pack it do) |
-| `lib/heal`, `heroes`, `abilities`, `siege`, `walls`, `walls_ai`, `bridges`, `trails`, `trade`, `animals`, `gen/datalib`'s race builder | Age of Anything |
-| `lua/parse`, `lua/lua`, the generic part of `lua/api`, `process{}` | Core |
+| `gen/datalib`'s race builder | Age of Anything |
+| `lua/parse`, `lua/lua`, `lua/hooks` (the hook points, and the registry an addon's whole Lua API joins), `lua/core_api`, `process{}` | Core |
 | `src/net` (lockstep, LAN, rooms) | Core |
-| `game/hud_kit`, `ui`, windows, `game/audio`, `game/match_loop`, cameras, input | Core |
+| `game/hud_kit`, `ui`, windows, `game/audio`, cameras, input | Core |
+
+`examples/bare` is the proof that core stands alone: no addon, an empty world with bodies, a window, its tests and its
+MCP, all in `check.sh`.
 
 Each move keeps Age of Anything's and Smyana's replays' hashes, or says in its pull request why they changed.
 

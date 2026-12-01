@@ -98,6 +98,18 @@ fs.writeFileSync(path.join(game, 'creel.json'), JSON.stringify(cj, null, 2))
 r = run(['build', 'test_game.lobster', '--target', 'windows', '--zip'], game)
 const wd = path.join(game, 'dist', 'skiff-windows')
 check(r.code === 0 && ['default.lpak', 'lobster.exe', 'SDL2.dll', 'run.bat'].every((f) => fs.existsSync(path.join(wd, f))) && fs.existsSync(wd + '.zip'), 'with it, a Windows build and its zip (' + r.out + ')')
+// Android: Lobster's project with the game in it, where Lobster's source is beside its binary (the APK needs an SDK)
+const lobster = (process.env.LOBSTER || '~/Dev/lobster/bin/lobster').replace(/^~\//, os.homedir() + '/')
+if (fs.existsSync(path.resolve(path.dirname(lobster), '..', 'dev', 'android-project'))) {
+  delete process.env.ANDROID_HOME; delete process.env.ANDROID_SDK_ROOT
+  r = run(['build', '--target', 'android'], game)
+  const ad = path.join(game, 'dist', 'skiff-android')
+  const mk = fs.existsSync(path.join(ad, 'app', 'jni', 'Android.mk')) ? fs.readFileSync(path.join(ad, 'app', 'jni', 'Android.mk'), 'utf8') : ''
+  const lp = (/^LOBSTER_PATH := (.*)$/m.exec(mk) || [])[1] || ''
+  check(r.code === 0 && fs.existsSync(path.join(ad, 'app', 'src', 'main', 'assets', 'default.lpak')) && fs.statSync(path.join(ad, 'app', 'jni', 'compiled_lobster.cpp')).size > 1000 &&
+    fs.existsSync(path.join(ad, 'app', 'jni', lp, 'src', 'vm.cpp')) && /applicationId "org\.creel\.skiff"/.test(fs.readFileSync(path.join(ad, 'app', 'build.gradle'), 'utf8')),
+    'an Android project: the pak in its assets, the game as C++, Lobster found from it, the game\'s id (' + r.out.slice(-300) + ')')
+}
 r = run(['fly'], game)
 check(r.code === 2 && /creel new/.test(r.out), 'an unknown command shows the help')
 fs.rmSync(tmp, { recursive: true, force: true })

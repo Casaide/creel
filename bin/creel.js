@@ -17,7 +17,8 @@
 //   creel build [program] [--target <os>] [--zip]
 //                                     a runnable build: the game compiled to a pak, beside Lobster and what it ships;
 //                                     for another OS (linux, macos, windows) with creel.json "lobster_for" naming its
-//                                     Lobster
+//                                     Lobster; android: Lobster's Android project with the game in it as a pak and C++
+//                                     (creel.json "android": { "id", "label", "sdk", "ndk" }), and the APK where ANDROID_HOME is set
 //   creel doctor                      what's found where: Lobster, its version, Creel, the game
 //
 // The game's creel.json (found from the current folder up):
@@ -116,6 +117,7 @@ function cmdNew (args) {
   const mods = fs.readFileSync(path.join(tpl, 'sim_modules.lobster'), 'utf8').split('import from "../../../').join(`import from "${fromSrc}/`)
   fs.writeFileSync(path.join(src, 'sim_modules.lobster'), mods)
   const bare = template === 'bare'
+  if (bare) fs.copyFileSync(path.join(tpl, 'main.lobster'), path.join(src, 'main.lobster'))  // (a window on it: creel run)
   fs.writeFileSync(path.join(src, 'mcp_server.lobster'), [
     `// ${name}'s side of Creel's MCP (${creelRel}/mcp/README.md): how a match starts, steps and saves.`,
     'import sim_modules',
@@ -169,7 +171,8 @@ function cmdNew (args) {
     creel: creelRel,
     lobster: '~/Dev/lobster/bin/lobster',
     cwd: 'src',
-    check: ['mcp_server.lobster', 'test_game.lobster'],
+    ...(bare ? { main: 'main.lobster' } : {}),
+    check: bare ? ['main.lobster', 'mcp_server.lobster', 'test_game.lobster'] : ['mcp_server.lobster', 'test_game.lobster'],
     tests: { game: ['{lobster}', 'test_game.lobster'] },
     addons: Object.fromEntries(uses.map((n) => [n, addons()[n].version])),  // (the template's sim takes these)
     mcp: { server: 'mcp_server.lobster', start_help: bare ? 'args: {"w": 64, "h": 48, "players": 2, "bodies": [[owner, kind, x, y, vx, vy, radius], ...]} (a tile is 1000 across)' : 'args: the game\'s own (write them here once mcp_start reads them)' }
@@ -376,8 +379,9 @@ function cmdBuild (argv) {
   const p = loadProject()
   const prog = args[0] || p.main
   if (!prog) die('creel build <program> (or "main" in creel.json)')
+  if (String(opt.target || '').toLowerCase() === 'android') return buildAndroid(p, prog)
   const target = opt.target ? OS[String(opt.target).toLowerCase()] : process.platform
-  if (!target) die(`--target: linux, macos or windows`)
+  if (!target) die(`--target: linux, macos, windows or android`)
   // The Lobster that runs it there: this one for this OS, else creel.json's "lobster_for" (the pak is the same for all).
   const lf = p.lobster_for || {}
   const runner = target === process.platform && !lf[OS_NAME[target]] ? p.lobster : home(lf[OS_NAME[target]] || lf[target] || '')
@@ -412,6 +416,73 @@ function cmdBuild (argv) {
     fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
     say(`  ${out}.zip`)
   }
+  return 0
+}
+
+// Android: Lobster's own Android project (its dev/android-project), with the game's pak in its assets and the game
+// compiled to C++ (Android runs no JIT), the game's id and name in it. With ANDROID_HOME (or ANDROID_SDK_ROOT) and an
+// NDK there, Gradle builds the APK; without, the project is ready for Android Studio.
+function buildAndroid (p, prog) {
+  const lsrc = home(p.lobster_src || path.resolve(path.dirname(p.lobster), '..'))
+  const tpl = path.join(lsrc, 'dev', 'android-project')
+  if (!fs.existsSync(tpl)) die(`no ${tpl}: Android builds need Lobster's source (creel.json "lobster_src": the folder with dev/)`)
+  const and = p.android || {}
+  const id = and.id || 'org.creel.' + p.name.replace(/-/g, '_')
+  if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(id)) die(`creel.json android.id: "${id}" isn't an application id (like com.example.game)`)
+  const out = path.join(p.root, 'dist', p.name + '-android')
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.cpSync(tpl, out, { recursive: true, filter: (f) => !/[\\/](build|\.gradle|\.cxx|local\.properties)$/.test(f) })
+  // the pak (the data; the code goes in as C++)
+  const pak = path.join(p.cwdAbs, 'default.lpak')
+  fs.rmSync(pak, { force: true })
+  let r = run([p.lobster, '--pak', prog], p.cwdAbs)
+  if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
+  const assets = path.join(out, 'app', 'src', 'main', 'assets')
+  fs.mkdirSync(assets, { recursive: true })
+  fs.rmSync(path.join(assets, 'put_lbc_and_other_files_here.txt'), { force: true })
+  fs.renameSync(pak, path.join(assets, 'default.lpak'))
+  for (const sh of p.ship || []) {
+    const from = path.resolve(p.cwdAbs, sh)
+    if (!fs.existsSync(from)) { say(`ship: ${sh} isn't there`); return 1 }
+    fs.cpSync(from, path.join(assets, path.relative(p.cwdAbs, from)), { recursive: true })
+  }
+  // the code, as C++ (Lobster writes it into its own dev/compiled_lobster)
+  const cpp = path.join(lsrc, 'dev', 'compiled_lobster', 'src', 'compiled_lobster.cpp')
+  fs.rmSync(cpp, { force: true })
+  r = run([p.lobster, '--cpp', prog], p.cwdAbs)
+  if (!fs.existsSync(cpp)) { say(`${prog}: didn't compile to C++`); say(tail(r.out, 20)); return 1 }
+  const jni = path.join(out, 'app', 'jni')
+  fs.copyFileSync(cpp, path.join(jni, 'compiled_lobster.cpp'))
+  const devRel = path.relative(jni, path.join(lsrc, 'dev')).split(path.sep).join('/')
+  const mk = path.join(jni, 'Android.mk')
+  fs.writeFileSync(mk, fs.readFileSync(mk, 'utf8')
+    .replace(/^LOBSTER_PATH := .*$/m, `LOBSTER_PATH := ${devRel}`)
+    .replace('$(LOBSTER_PATH)/compiled_lobster/src/compiled_lobster.cpp', 'compiled_lobster.cpp'))
+  // the game's id and name
+  const gradle = path.join(out, 'app', 'build.gradle')
+  const ndk = and.ndk || process.env.ANDROID_NDK_VERSION  // (the NDK to build with, where there are several)
+  let gtext = fs.readFileSync(gradle, 'utf8').replace(/applicationId "[^"]*"/, `applicationId "${id}"`)
+    .replace(/versionName "[^"]*"/, `versionName "${and.version || p.version || '1.0'}"`)
+  if (and.sdk) gtext = gtext.replace(/compileSdkVersion \d+/, `compileSdkVersion ${and.sdk}`).replace(/targetSdkVersion \d+/, `targetSdkVersion ${and.sdk}`)
+  if (ndk) gtext = gtext.replace(/(compileSdkVersion \d+)/, `$1\n    ndkVersion "${ndk}"`)
+  fs.writeFileSync(gradle, gtext)
+  const strings = path.join(out, 'app', 'src', 'main', 'res', 'values', 'strings.xml')
+  const label = String(and.label || p.name).replace(/[<&>"]/g, '')
+  fs.writeFileSync(strings, fs.readFileSync(strings, 'utf8').replace(/<string name="app_name">[^<]*<\/string>/, `<string name="app_name">${label}</string>`))
+  say(`${p.name}: an Android project for ${prog} in ${out} (${id})`)
+  const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT
+  if (!sdk) {
+    say('  no ANDROID_HOME: open it in Android Studio (with the NDK), or set ANDROID_HOME and build again for the APK')
+    return 0
+  }
+  fs.writeFileSync(path.join(out, 'local.properties'), `sdk.dir=${sdk}\n`)
+  const gw = path.join(out, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew')
+  if (process.platform !== 'win32') fs.chmodSync(gw, 0o755)
+  const g = spawnSync(gw, ['assembleDebug'], { cwd: out, stdio: 'inherit' })
+  const apk = path.join(out, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
+  if (g.status !== 0 || !fs.existsSync(apk)) { say('  Gradle didn\'t build the APK (its output is above)'); return 1 }
+  fs.copyFileSync(apk, path.join(p.root, 'dist', p.name + '.apk'))
+  say(`  ${path.join(p.root, 'dist', p.name + '.apk')} (a debug build: sign a release one for a store)`)
   return 0
 }
 

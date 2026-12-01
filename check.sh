@@ -82,7 +82,7 @@ if command -v node >/dev/null; then
 	echo "$out" | grep -q "test_mcp: .* 0 failed" || bad=1
 fi
 # (and core alone, a game with no addon at all: examples/bare compiles, runs, and works over the MCP)
-for prog in mcp_server.lobster test_bare.lobster; do
+for prog in main.lobster mcp_server.lobster test_bare.lobster; do
 	out="$(cd ../../bare/src && "$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
 	if [ -n "$out" ]; then
 		echo "bare/$prog:"

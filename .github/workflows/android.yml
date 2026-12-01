@@ -1,0 +1,37 @@
+# An Android build of a game on Creel (#264): a new bare game, its window compiled to C++ with Lobster at
+# LOBSTER_VERSION, and Gradle making the APK with the runner's SDK and NDK. The APK is kept as an artifact.
+name: Android
+on:
+  pull_request:
+    paths: ['bin/**', 'examples/bare/**', 'src/**', 'LOBSTER_VERSION', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lobster at LOBSTER_VERSION
+        run: |
+          git clone --filter=blob:none https://github.com/Drache93/lobster.git "$HOME/Dev/lobster"
+          git -C "$HOME/Dev/lobster" checkout "$(cat LOBSTER_VERSION)"
+          sudo apt-get update && sudo apt-get install -y mesa-common-dev libgl1-mesa-dev libxext-dev
+          cd "$HOME/Dev/lobster/dev" && cmake -DCMAKE_BUILD_TYPE=Release . > cmake.log && make -j4 > make.log
+          ls -la "$HOME/Dev/lobster/bin/lobster"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '11'
+      - name: A new game, built for Android
+        run: |
+          node bin/creel.js new "$RUNNER_TEMP/skiff"
+          cd "$RUNNER_TEMP/skiff"
+          export ANDROID_NDK_VERSION="$(sed -n 's/^Pkg.Revision *= *//p' "$ANDROID_NDK_ROOT/source.properties")"
+          echo "NDK $ANDROID_NDK_VERSION at $ANDROID_NDK_ROOT"
+          node "$GITHUB_WORKSPACE/bin/creel.js" build --target android
+          ls -la dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: skiff-apk
+          path: ${{ runner.temp }}/skiff/dist/skiff.apk

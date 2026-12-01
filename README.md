@@ -50,8 +50,9 @@ import from "../creel/src"
 ```
 
 That adds Creel's folder to Lobster's search path, so `import lib.world` and the rest find it. The game brings its
-data, its main program, and the functions Creel calls into: the sim's hooks (`examples/plain/src/hooks/active.lobster`)
-and the view's (`hooks/view.lobster`). The example's versions do nothing.
+data, its main program, and the functions Creel calls into: the sim's hooks. `examples/bare` is a game on core alone
+(an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the RTS kit, its hooks
+(`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`). The examples' versions do nothing.
 
 Creel needs the `master` branch of [this Lobster fork](https://github.com/Drache93/lobster), which is upstream Lobster
 plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the commit it was last tested with.
@@ -65,7 +66,8 @@ plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the co
 `bin/creel.js` (plain Node 18 or newer; `npm link` here puts `creel` on the PATH) is one command over a game:
 
 ```
-creel new my-game         # a game that compiles and passes its first test: creel.json, the MCP wired up, hooks
+creel new my-game         # a game on core alone that compiles and passes its first test: creel.json, the MCP wired
+                          # up, hooks, a window on its bodies (--template rts: with the RTS kit, fog and the iso look)
 creel check               # compile the game's programs, then run its tests
 creel test [suite]        # the game's test suites (creel.json "tests")
 creel run                 # the game (creel.json "main")
@@ -76,6 +78,7 @@ creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a conten
 creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/packs/my_mod-0.1.0.zip
 creel build               # the game compiled to a pak beside Lobster and what it ships (creel.json "ship")
 creel build --target windows --zip   # for another OS: the same pak beside that OS's Lobster (creel.json "lobster_for")
+creel build --target android         # Lobster's Android project with the game in it (pak and C++); the APK with ANDROID_HOME
 creel doctor              # what's found where
 ```
 
@@ -84,7 +87,7 @@ A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same 
 ## Coming soon
 
 - Writing a `.vox` back out (the MCP's `creel_vox` and its models page show them, with notes on a voxel).
-- `creel build` for Android, and Lobster builds for each OS fetched for you instead of named in `"lobster_for"`.
+- Lobster builds for each OS fetched for you instead of named in `"lobster_for"`, and a signed release APK.
 - Pad and touch play as engine modules. The camera, world drawing, selection, orders, minimap, the kit a HUD is drawn
   with and the steps of a match's frame are here, and `examples/plain/src/loop.lobster` is a plain frame loop to start
   from. A game's own loop, menus and panels (top bar, command panel, tech tree) stay in the game.
