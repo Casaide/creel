@@ -25,6 +25,7 @@ var bd_alive = []::int // 0 once destroyed: it goes at the end of the tick's bod
 var bd_touching = []::int  // what each body touched last tick, as body id << 32 | touched id, sorted: a contact is said
                           // once, as it starts, however many a body touches at once (#267). Saved with the bodies.
 var bodies_made = 0    // bodies ever made this match (the hash leaves bodies out while it's 0)
+var scene_index = 0    // scene changes this match (lib/world's scene_new; the hash leaves it out while it's 0)
 
 // Seats and attachment (core/control)
 var ctrl_by = []::int     // grants: player ctrl_by[k] may command what ctrl_owner[k] owns

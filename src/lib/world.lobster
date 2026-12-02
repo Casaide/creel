@@ -87,6 +87,7 @@ def core_state_hash() -> int:
     var h = FNV_START
     h = mix(h, tick)
     h = mix(h, next_id)
+    if scene_index != 0: h = mix(h, scene_index)
     for(hook_unit_cols) col:
         for(col) v: h = mix(h, v)
     for(hook_player_cols) col:
@@ -199,6 +200,7 @@ def world_new(w:int, h:int, players:int):
     bodies_made = 0
     bd_touching = []
     winner = -1
+    scene_index = 0
     unit_changes++
     W = w
     H = h
@@ -239,6 +241,60 @@ def world_new(w:int, h:int, players:int):
     make_room()
     make_chunks()
     next_seq = map(players): 0
+
+// A scene change inside the running match (#282): a fresh map of w by h tiles, as world_new makes one, with every unit,
+// building and body gone but the bodies in `keep`, which stay as they are (their ids, columns, contacts, seats and
+// attachments to each other). The run goes on: the tick, the recorded and pending orders, the next id, the players and
+// their teams, the seed and the grants. `scene_index` counts the changes and an EV_SCENE event says so (a: the new count).
+// What a scene is, what's in it and what carries over are the game's: it calls this, then spawns the new scene.
+
+def scene_new(w:int, h:int, keep:[int]):
+    let kept = filter(bd_id.length) j: bd_alive[j] != 0 and (find(keep): _ == bd_id[j]) >= 0
+    let rows = map(body_columns()) col: map(kept) j: col[j]
+    let ids = map(kept) j: bd_id[j]
+    def is_kept(id:int) -> bool: return (find(ids): _ == id) >= 0
+    let touching = filter(bd_touching) t: is_kept(t >> 32) and is_kept(t & 0xFFFFFFFF)
+    let seats = filter(ctrl_ent.length) k: is_kept(ctrl_ent[k])
+    let seat_ent = map(seats) k: ctrl_ent[k]
+    let seat_player = map(seats) k: ctrl_player[k]
+    let rides = filter(at_child.length) k: is_kept(at_child[k]) and is_kept(at_parent[k])
+    let ride_rows = map([ at_child, at_parent, at_dx, at_dy ]) col: map(rides) k: col[k]
+    let grant_by = copy(ctrl_by)
+    let grant_owner = copy(ctrl_owner)
+    let run = [ tick, next_id, next_cmd, bodies_made, winner, scene_index ]
+    let run_cmds = cmds
+    let run_pending = pending
+    let run_seq = next_seq
+    let run_teams = teams
+    let run_lanes = lane_base
+    let run_defeated = defeated
+    let run_lost = lost
+    world_new(w, h, num_players)
+    for(body_columns()) col, c:
+        for(rows[c]) v: col.push(v)
+    for(touching) t: bd_touching.push(t)
+    for(seat_ent) e, k:
+        ctrl_ent.push(e)
+        ctrl_player.push(seat_player[k])
+    for([ at_child, at_parent, at_dx, at_dy ]) col, c:
+        for(ride_rows[c]) v: col.push(v)
+    for(grant_by) p, k:
+        ctrl_by.push(p)
+        ctrl_owner.push(grant_owner[k])
+    tick = run[0]
+    next_id = run[1]
+    next_cmd = run[2]
+    bodies_made = run[3]
+    winner = run[4]
+    cmds = run_cmds
+    pending = run_pending
+    next_seq = run_seq
+    teams = run_teams
+    lane_base = run_lanes
+    defeated = run_defeated
+    lost = run_lost
+    scene_index = run[5] + 1
+    if events_on: events.push(Event { EV_SCENE, scene_index, 0, 0, 0, 0, 0 })
 
 // Roomy and tight grids per lane (SimMap.roomy_grid), worked out at the start; refresh keeps them.
 def make_room():

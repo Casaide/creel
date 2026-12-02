@@ -229,4 +229,34 @@ let rsrc = reset_source(globs, "// test")
 check(find_string(rsrc, "    bd_id = []::int\n") >= 0 and find_string(rsrc, "    stashed_sim_seed = sim_seed\n") >= 0, "reset and stash code")
 check(find_string(save_fields_source(globs), "    bodies_made:int\n") >= 0, "a save record\'s fields")
 
+// ---- a scene change inside the match (#282): the kept bodies stay, the rest go, the run goes on
+let sc_hash0 = core_state_hash()
+check(scene_index == 0, "no scene change yet: the hash leaves the count out")
+let ship = body_spawn(0, 30, 5000, 6000, 10, 0, 300, -1, 0, 0, 0)
+let gun = body_spawn(0, 31, 5100, 6000, 0, 0, 0, -1, 0, 0, 0)
+let wreck = body_spawn(1, 32, 8000, 8000, 0, 0, 500, -1, 0, 0, 0)
+check(attach(gun, ship, 100, 0), "a gun rides the ship")
+set_controller(ship, 1)
+tick = 40
+let sc_next = next_id
+let sc_units = u_x.length
+let sc_ship_x = bd_x[body_index(ship)]
+events.remove_range(0, events.length)
+scene_new(30, 20, [ ship, gun ])
+check(W == 30 and H == 20 and u_x.length == 0 and b_id.length == 0 and sc_units > 0, "a fresh map, every unit and building gone")
+check(body_index(wreck) < 0 and body_index(ship) >= 0 and body_index(gun) >= 0 and bd_id.length == 2, "the kept bodies stay, the rest go")
+check(bd_x[body_index(ship)] == sc_ship_x and bd_kind[body_index(ship)] == 30 and bd_vx[body_index(ship)] == 10, "with their columns")
+check(attached_to(gun) == ship and may_command(1, ship, 0) and not may_command(0, ship, 0), "and their attachments and seats")
+check(tick == 40 and next_id == sc_next and scene_index == 1, "the tick and the ids carry on, the count rises")
+check((find(events) e: e.kind == EV_SCENE and e.a == 1) >= 0 and ev_name(EV_SCENE) == "scene", "a scene event says so")
+check(core_state_hash() != sc_hash0, "the hash changes")
+let sc_h1 = core_state_hash()
+scene_index = 0
+check(core_state_hash() != sc_h1, "and counts the scene")
+scene_index = 1
+check(body_spawn(0, 30, 0, 0, 0, 0, 0, -1, 0, 0, 0) == sc_next + 1, "a new body takes the next id")
+world_new(10, 10, 3)
+check(scene_index == 0 and tick == 0, "a new match starts at scene 0")
+check((find(sim_globals(creel_sim_files())) g: g.name == "scene_index") >= 0, "the count is saved with the sim")
+
 print "test_primitives: {passes} passed, {fails} failed"
