@@ -510,7 +510,7 @@ def surround(b:int, chasers:[int], hitters:[int]):
                     (u_moving[i] == 0 and dist2(u_x[i], u_y[i], px[best], py[best]) > SLOT_ARRIVE * SLOT_ARRIVE * 16):
                 order_beside(i, px[best], py[best], x0r, y0r, x1r, y1r, fkey)
 
-var combat_spare = false  // no hit kills: a unit keeps its last hit point (a film's fights, where no one is to die)
+var combat_spare = false  // no hit kills a man: a unit keeps its last hit point (a film's fights, where no one is to die); animals as ever
 
 // Land this tick's hits together, then remove the dead units and buildings (by descending slot).
 // Units hit while idle (or walking back) turn on the attacker, unless passive.
@@ -518,7 +518,7 @@ def apply_hits(n:int):
     for(n) j:
         if c_hurt[j] != 0:
             u_hp[j] -= c_hurt[j]
-            if combat_spare: u_hp[j] = max(u_hp[j], 1)
+            if combat_spare and t_animal[u_kind[j]] == 0: u_hp[j] = max(u_hp[j], 1)
             let k = u_kind[j]
             if t_animal[k] != 0: animal_hurt(j, c_hurt_by[j])  // a deer bolts, a sheep stands for the knife
             if u_foe[j] == 0 and (u_stance[j] == NONE or u_stance[j] == RETURN) and u_task[j] == T_NONE and not t_worker[k] and not (t_mounts[k].length and u_moving[j] != 0) and can_hit_id(k, c_hurt_by[j]) and
