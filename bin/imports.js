@@ -1,0 +1,27 @@
+// Creel's folders on Lobster's import path (#289): core's src, then each addon a game names, in the order it names them.
+// Every Lobster run the creel command and the MCP make passes these, so a game's sources import Creel's modules
+// (import lib.world, import audio.synth) with no import from "../creel/..." of their own, whichever Creel runs them.
+'use strict'
+const fs = require('fs')
+const path = require('path')
+
+const CREEL = path.resolve(__dirname, '..')
+
+// The --import arguments for this Creel and those addons (names, or creel.json's { name: version }). An addon that
+// still lives in src/ ("mapped") needs nothing more; one this Creel doesn't have is left to creel check to report.
+function lobsterImports (addons) {
+  const names = Array.isArray(addons) ? addons : Object.keys(addons || {})
+  const dirs = [path.join(CREEL, 'src')]
+  for (const n of names) {
+    const f = path.join(CREEL, 'addons', n, 'addon.json')
+    if (!fs.existsSync(f)) continue
+    const a = JSON.parse(fs.readFileSync(f, 'utf8'))
+    if (a.status === 'moved') dirs.push(path.join(CREEL, a.import_from || path.join('addons', n, 'src')))
+  }
+  return dirs.flatMap((d) => ['--import', d])
+}
+
+// A command from creel.json with {lobster} as its own argument: Lobster, then the import path.
+const withImports = (args, lobster, imports) => args.flatMap((a) => (a === '{lobster}' ? [lobster].concat(imports) : [a.split('{lobster}').join(lobster)]))
+
+module.exports = { CREEL, lobsterImports, withImports }

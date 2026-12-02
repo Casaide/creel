@@ -43,13 +43,17 @@ changes without notice.
 
 ## Using it
 
-A game keeps Creel beside its own code, usually as a git submodule, and starts each program with:
+Install Creel once, then use it from any game:
 
 ```
-import from "../creel/src"
+npm install -g github:Casaide/creel     # or, in a clone you work on: npm link
+creel new my-game && cd my-game && creel check
 ```
 
-That adds Creel's folder to Lobster's search path, so `import lib.world` and the rest find it. The game brings its
+Every Lobster run the `creel` command and the MCP make puts Creel's `src` and the game's addons on Lobster's import
+path (`--import`), so `import lib.world`, `import audio.synth` and the rest find them with no `import from` in the
+game's sources. Run any program of the game's through it: `creel run` for its main, `creel lobster <program>` for the
+rest. The game brings its
 data, its main program, and the functions Creel calls into: the sim's hooks. `examples/bare` is a game on core alone
 (an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the RTS kit, its hooks
 (`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`). The examples' versions do nothing.
@@ -63,7 +67,7 @@ plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the co
 
 ### The creel command
 
-`bin/creel.js` (plain Node 18 or newer; `npm link` here puts `creel` on the PATH) is one command over a game:
+`bin/creel.js` (plain Node 18 or newer, no packages) is one command over a game:
 
 ```
 creel new my-game         # a game on core alone that compiles and passes its first test: creel.json, the MCP wired
@@ -71,10 +75,12 @@ creel new my-game         # a game on core alone that compiles and passes its fi
 creel check               # compile the game's programs, then run its tests
 creel test [suite]        # the game's test suites (creel.json "tests")
 creel run                 # the game (creel.json "main"); a crash leaves .creel/crash-<time>.log with its stack trace
+creel lobster sheet.lobster   # any other program of the game's, with Creel on the import path
 creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
 creel replay run.json     # drive the headless sim from a script (--html page.html: the run as a page that plays it)
 creel call start '{"args":{}}' step '{"ticks":600}' bodies   # the MCP's tools from the command line, on one sim
-creel update              # Creel's newest main, for a game that follows it instead of pinning a commit
+creel update              # the newest Creel: the installed clone pulled, or a vendored copy fetched again from its ref
+creel vendor v0.2.0       # keep Creel at a branch, tag or commit inside the game (vendor/creel); --remove: back to installed
 creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
 creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a content hash
 creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/packs/my_mod-0.1.0.zip
@@ -86,15 +92,19 @@ creel doctor              # what's found where
 
 A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same keys as a `creel-mcp.json`).
 
-To keep Creel inside the game's repository and follow its main rather than a pinned commit, add it first and make the
-game around it; `creel new` uses a `creel/` it finds there:
+A game uses the installed Creel unless it chooses otherwise. To hold an older or newer Creel than the one installed,
+vendor it: `creel vendor <ref>` copies Creel at that branch, tag or commit into `vendor/creel` as plain files (commit
+them with the game) and records it in `creel.json`:
 
 ```
-git init my-game && cd my-game
-git submodule add -b main https://github.com/Casaide/creel.git creel
-node creel/bin/creel.js new .
-node creel/bin/creel.js update      # later: Creel's newest main
+"creel": "vendor/creel",
+"creel_vendored": { "from": "https://github.com/Casaide/creel.git", "ref": "v0.2.0", "commit": "<sha>" }
 ```
+
+From then on the installed `creel` hands every command in that game to the vendored copy's own, so the command, the MCP
+and the modules always match. `creel update` fetches that ref again; `creel vendor main` moves to another;
+`creel vendor --remove` goes back to the installed Creel. `creel doctor` says which one a game uses. (A game that
+still has Creel as a git submodule at `creel/` with `"creel": "creel"` keeps working the same way.)
 
 ## Coming soon
 
