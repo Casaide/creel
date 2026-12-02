@@ -58,6 +58,9 @@ What every game builds on, in core:
   hand-roll trig.
 - **Random streams**: per script, seeded from the sim seed, the script and the tick.
 - **Seats**: which player's input may command which entities, as sim state changed by commands and rules.
+- **Scenes** (`scene_new` in `src/lib/world.lobster`): a fresh map inside the running match, keeping the bodies a game
+  names (their ids, columns, seats and attachments) and the run itself (the tick, orders, ids, players). `scene_index`
+  counts the changes and an `EV_SCENE` event says so; what a scene is and what carries over are the game's.
 - **Attachment**: an entity carried by another.
 - **Ending a match** from rules, with a result per player.
 - **3D cameras and wireframe meshes** (`src/view/wire.lobster`): a camera by yaw, pitch and roll or its own axes,

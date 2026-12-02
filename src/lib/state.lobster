@@ -201,7 +201,7 @@ let EV_GATHER = 12   // unit a took n of c from cell b
 let EV_PACK = 100    // a pack's own (lua emit): EV_PACK + its code
 // The kinds by name ("" for none); a pack's own are "pack:<code>". A game or addon adds its own with event_kind_add.
 let EV_NAMES = [ "hit", "die", "shot", "miss", "heal", "splash", "", "", "", "", "pick", "drop", "gather", "made", "used", "built",
-    "trained", "lost", "taken", "put", "sent", "stock_taken", "stock_put", "contact", "expired" ]
+    "trained", "lost", "taken", "put", "sent", "stock_taken", "stock_put", "contact", "expired", "scene" ]
 
 // A new kind of event named `name` (or the one it already is), below EV_PACK. Games and addons call it once at load, in a
 // fixed order, so every machine numbers them alike. Events aren't state: the number only has to agree within a build.

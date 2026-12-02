@@ -39,6 +39,7 @@ def bodies_sweep():
 
 let EV_CONTACT = 23  // a: the body, b: what it touched (a unit, building or body id), c: the normal's angle, n: Q_*; x, y where
 let EV_EXPIRED = 24  // a: the body, whose life ran out; x, y where
+let EV_SCENE = 25    // a: the scene the match changed to (lib/world's scene_new)
 
 def body_event(kind:int, a:int, b:int, c:int, x:int, y:int, n:int):
     if events_on: events.push(Event { kind, a, b, c, x, y, n })
