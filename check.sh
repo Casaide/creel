@@ -5,7 +5,7 @@
 LOBSTER="${LOBSTER:-$HOME/Dev/lobster/bin/lobster}"
 cd "$(dirname "$0")/examples/plain/src" || exit 1
 bad=0
-for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster; do
+for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster demo_shapes.lobster; do
 	out="$("$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
 	if [ -n "$out" ]; then
 		echo "$prog:"

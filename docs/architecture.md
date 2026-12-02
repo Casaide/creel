@@ -62,6 +62,11 @@ What every game builds on, in core:
 - **Ending a match** from rules, with a result per player.
 - **3D cameras and wireframe meshes** (`src/view/wire.lobster`): a camera by yaw, pitch and roll or its own axes,
   meshes of lines whose back edges hide, clipped at the near plane, checkable headless.
+- **Rounded boxes, shadows, glows and spaced lettering** (`src/view/ui_shapes.lobster`): a rounded box filled,
+  outlined or with a vertical gradient, a drop shadow or glow outside it and a shadow inside it (CSS's `box-shadow`,
+  with offset, blur and spread, the blur a true Gaussian), and text with letter spacing and its width. One quad and a
+  distance shader per box, in the current transform's units, so a UI drawn scaled from a design space stays exact.
+  `examples/plain/src/demo_shapes.lobster` draws the same key, lamp and screen as `examples/plain/shapes.html` does in CSS.
 - **Input actions** (`src/game/actions.lobster`): named actions bound to keys, mouse and pad buttons and stick
   directions, rebindable and saved as JSON; code asks about the action, never the key.
 
