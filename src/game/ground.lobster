@@ -331,9 +331,9 @@ SHADER terrain
             float gate = 0.0;
             float wsum = 0.0;
             for (int k = 0; k < 2; k++) {
-                float ph = fract(time * 0.25 + float(k) * 0.5);
+                float ph = fract(time * 0.5 + float(k) * 0.5);
                 float wk = 1.0 - abs(2.0 * ph - 1.0);
-                vec2 carried = ap - fdir * (run * ph * 44.0) + vec2(float(k) * 23.0, float(k) * 7.0);  // (11 art px a second)
+                vec2 carried = ap - fdir * (run * ph * 66.0) + vec2(float(k) * 23.0, float(k) * 7.0);  // (33 art px a second: as fast as the stream sounds)
                 float r = 0.0;
                 float ab = 0.0;
                 for (int j = 0; j < 4; j++) {
