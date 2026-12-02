@@ -318,12 +318,13 @@ SHADER terrain
             float sky = vnoise(sp + vec2(time * 0.03, 0.0)) * 0.6 + vnoise(sp * 2.3 + vec2(-time * 0.05, 3.0)) * 0.4;
             col = mix(col, vec3(0.52, 0.68, 0.70), smoothstep(0.6, 0.85, sky) * 0.25 * (0.4 + depth * 0.6));
             // The ripples run with the water (prop_tex's B and A: its flow, in tiles): two layers carried down the
-            // stream, each fading in and out as the other comes round, so the pattern never stretches out of shape.
-            // They stay drawn out across the screen, as light lies on water seen from above at a slant.
+            // stream, each fading in and out as the other comes round, so the pattern never stretches out of shape. Each
+            // dab is drawn out along the flow (several taps down it), so the eye reads the way it runs, whichever way
+            // that is on the screen.
             vec2 fl = pm.ba * 2.0 - 1.0;
             vec2 fd = vec2(32.0 * (fl.x - fl.y), tile_h * (fl.x + fl.y));
             float fmag = length(fd);
-            vec2 fdir = fmag > 0.5 ? fd / fmag : vec2(0.0);
+            vec2 fdir = fmag > 0.5 ? fd / fmag : vec2(1.0, 0.0);
             float run = clamp(length(fl) * 2.0, 0.0, 1.0);  // (1 along a stream; 0 in still water)
             float rip = 0.0;
             float above = 0.0;
@@ -333,10 +334,17 @@ SHADER terrain
                 float ph = fract(time * 0.25 + float(k) * 0.5);
                 float wk = 1.0 - abs(2.0 * ph - 1.0);
                 vec2 carried = ap - fdir * (run * ph * 44.0) + vec2(float(k) * 23.0, float(k) * 7.0);  // (11 art px a second)
-                vec2 rp = carried * vec2(0.055, 0.42);
-                rip += wk * (vnoise(rp) * 0.7 + vnoise(rp * 2.1 + 7.0) * 0.3 - 0.5);
-                above += wk * (vnoise(rp - vec2(0.0, 0.42)) * 0.7 + vnoise((rp - vec2(0.0, 0.42)) * 2.1 + 7.0) * 0.3 - 0.5);
-                gate += wk * (vnoise(carried * vec2(0.02, 0.1) + vec2(0.0, 4.0)) - 0.5);
+                float r = 0.0;
+                float ab = 0.0;
+                for (int j = 0; j < 4; j++) {
+                    vec2 q = (carried - fdir * (float(j) * 2.5)) * 0.3;
+                    r += vnoise(q) * 0.7 + vnoise(q * 2.1 + 7.0) * 0.3;
+                    vec2 qa = q - vec2(0.0, 0.3);
+                    ab += vnoise(qa) * 0.7 + vnoise(qa * 2.1 + 7.0) * 0.3;
+                }
+                rip += wk * (r * 0.25 - 0.5) * 1.5;
+                above += wk * (ab * 0.25 - 0.5) * 1.5;
+                gate += wk * (vnoise(carried * 0.05 + vec2(0.0, 4.0)) - 0.5);
                 wsum += wk * wk;
             }
             // (blended so the pattern keeps its contrast as the layers cross)
@@ -443,6 +451,7 @@ var ground_water_deep = float3 { 0.141, 0.314, 0.416 }
 var ground_water_ripples = 0.0  // 0: a calm water's few glints; toward 1: a running stream's white dabs all along it
 var prop_tex:resource<texture>? = nil  // the ground under props (prop_channel)
 var mask_bytes = []::int               // the masks as Godot's image holds them (RGBA bytes, MASK_K a tile)
+var water_flow_texels = []::float2     // prop_tex's B and A: the water's flow, MASK_K a tile (a game that rebuilds prop_tex keeps these)
 var paths_tex:resource<texture>? = nil
 var arc_tex:resource<texture>? = nil
 var wear_tex:resource<texture>? = nil
@@ -502,8 +511,8 @@ def mask_weight(name:string) -> float:
         default: 1.0
 
 // Which way each water tile runs, a unit vector in tiles (0, 0: still). Each body of water that reaches the map's edge
-// flows away from one place where it does (the highest, on a map with hills; else the first), along its course: the
-// way its distance from there grows, smoothed. Water that never reaches the edge (a pond) is still.
+// flows from where it does highest and furthest right on the screen, along its course (the way its distance from there
+// grows, smoothed), so it runs down the screen and off to the left. Water that never reaches the edge (a pond) is still.
 def water_flow() -> [float2]:
     let n = W * H
     let wet = map(n) c: mask_channel(tr_names[terrain[c]]) == 0
@@ -529,12 +538,18 @@ def water_flow() -> [float2]:
                         if wet[m] and comp[m] < 0:
                             comp[m] = k
                             body.push(m)
+            // (it comes in at the end highest and furthest right on the screen, and runs down and off to the left)
             var seed = -1
+            var seed_d = 0.0
             for(body) c:
                 let cx = c % W
                 let cy = c / W
                 if cx == 0 or cy == 0 or cx == W - 1 or cy == H - 1:
-                    if seed < 0 or (has_heights != 0 and level[c] > level[seed]): seed = c
+                    let sp = iso(float(cx * 1000 + 500), float(cy * 1000 + 500))
+                    let d = sp.y - sp.x
+                    if seed < 0 or d < seed_d:
+                        seed = c
+                        seed_d = d
             if seed >= 0:
                 let dist = map(n): -1.0
                 dist[seed] = 0.0
@@ -603,7 +618,8 @@ def build_masks():
     mask_bytes = map(w * h * 4) i: clamp(int(a[(i / 4) * MASK_CH + i % 4] * 255.0 + 0.5), 0, 255)
     def texel(k:int, c:int) -> float4: return float4 { byte_of(a[k * MASK_CH + c]), byte_of(a[k * MASK_CH + c + 1]), byte_of(a[k * MASK_CH + c + 2]), byte_of(a[k * MASK_CH + c + 3]) }
     mask_tex = gl.create_texture(map(h) y: map(w) x: texel(y * w + x, 0), texture_format_clamp | texture_format_nomipmap)
-    prop_tex = gl.create_texture(map(h) y: map(w) x: float4 { byte_of(a[(y * w + x) * MASK_CH + 4]), byte_of(a[(y * w + x) * MASK_CH + 5]), byte_of(a[(y * w + x) * MASK_CH + 6] * 0.5 + 0.5), byte_of(a[(y * w + x) * MASK_CH + 7] * 0.5 + 0.5) }, texture_format_clamp | texture_format_nomipmap)
+    water_flow_texels = map(w * h) i: float2 { byte_of(a[i * MASK_CH + 6] * 0.5 + 0.5), byte_of(a[i * MASK_CH + 7] * 0.5 + 0.5) }
+    prop_tex = gl.create_texture(map(h) y: map(w) x: float4 { byte_of(a[(y * w + x) * MASK_CH + 4]), byte_of(a[(y * w + x) * MASK_CH + 5]), water_flow_texels[y * w + x].x, water_flow_texels[y * w + x].y }, texture_format_clamp | texture_format_nomipmap)
     ground_stale = true
     if not paths_tex:  // (until the paths are painted: game/paths.lobster)
         let zero = map(4): map(4): float4_0
