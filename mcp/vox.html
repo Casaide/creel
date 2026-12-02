@@ -21,21 +21,56 @@
   aside section { padding: 0 0 14px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
   #picked { color: var(--muted); min-height: 2.8em; white-space: pre-wrap; font: 0.8rem/1.5 var(--mono); }
   #notes { flex: 1; overflow: auto; }
+  /* a models board (#280): groups of cells, each an item to turn */
+  #board { display: none; grid-column: 1; grid-row: 2 / 4; overflow: auto; padding: 12px 0 16px 14px; min-height: 0; }
+  #app.on-board #board { display: block; } #app.on-board #stage, #app.on-board #bar { display: none; }
+  #app.on-board #voxpicked { display: none; } #app:not(.on-board) #picks { display: none; }
+  #board .lede { color: var(--muted); margin: 0 0 10px; max-width: 80ch; }
+  #board h1 { font: 600 1.5rem/1.15 var(--slab); color: var(--ink); margin: 0 0 4px; }
+  .tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 14px; position: sticky; top: -12px; padding: 8px 0; background: var(--bg); z-index: 1; }
+  .tools .sep { width: 1px; align-self: stretch; background: var(--line); margin: 0 4px; }
+  .group { border: 1px solid var(--line); border-radius: 6px; padding: 12px; margin-bottom: 14px; background: var(--bg); }
+  .group h2 { margin: 0 0 2px; }
+  .group.tone-warn h2 { color: var(--open); } .group.tone-good h2 { color: var(--done); } .group.tone-muted h2 { color: var(--muted); }
+  .group > p { margin: 0 0 10px; color: var(--muted); font-size: 0.85rem; max-width: 80ch; }
+  .cells { display: grid; max-width: 1500px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+  .cell { border: 1px solid var(--line); border-radius: 4px; background: var(--bg-2); display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr auto; min-width: 0; }
+  .cell.big { grid-column: 1 / -1; }
+  .cell.focus { border-color: var(--ink); }
+  .cell.chosen { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink) inset; }
+  .cell header { grid-column: auto; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding: 6px 8px 0; border: 0; flex-wrap: nowrap; }
+  .cell h3 { margin: 0; font: 600 0.95rem/1.2 var(--slab); color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .badge { font: 0.7rem var(--mono); color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 0 5px; white-space: nowrap; }
+  .cell canvas { width: 100%; aspect-ratio: 4 / 3; height: auto; }
+  .cell.big canvas { aspect-ratio: 16 / 8; }
+  .cell footer { display: flex; gap: 6px; padding: 0 8px 8px; align-items: center; }
+  .cell footer button { min-height: 28px; padding: 0 9px; font-size: 0.78rem; }
+  .cell footer .pick { margin-left: auto; }
+  :root.caps .title, :root.caps h2, :root.caps h3 { text-transform: uppercase; letter-spacing: 0.1em; }
+  .cell .desc { font-size: 0.75rem; color: var(--muted); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #picklist { font: 0.8rem/1.6 var(--mono); color: var(--muted); margin-bottom: 8px; white-space: pre-wrap; }
+  #full { margin-left: auto; }
   @media (max-width: 720px) {
     #app { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto auto; }
     header { grid-column: 1; } #stage { margin: 12px 14px 0; } #bar { padding-right: 14px; }
     aside { grid-row: 4; grid-column: 1; }
+    #app.on-board { grid-template-rows: auto auto auto; height: auto; } #app.on-board #board { grid-row: 2; padding-right: 14px; overflow: visible; }
+    #app.on-board aside { grid-row: 3; }
+    .cells { grid-template-columns: 1fr 1fr; } .cell footer { flex-wrap: wrap; }
   }
+  @media (max-width: 420px) { .cells { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <span class="brand"><svg class="mark" viewBox="0 0 64 58" aria-hidden="true"><path class="solid" d="M32 6L58 19V39L32 52L6 39V19Z"/><path d="M32 6L58 19V39L32 52L6 39V19ZM6 19L32 32L58 19M32 32V52"/><path d="M12.5 22.25v20M19 25.5v20M25.5 28.75v20M38.5 28.75v20M45 25.5v20M51.5 22.25v20M6 30L32 43L58 30"/><path class="thin" d="M32 6V13.5M58 19H43M32 32V24.5M6 19H21"/><path class="fill" d="M32 13.5L43 19L32 24.5L21 19Z"/></svg><span class="title">Models</span></span>
-    <select id="file" aria-label="Model"><option value="">Looking for .vox files…</option></select>
+    <select id="file" aria-label="Model"><option value="">Looking for models…</option></select>
     <span class="info" id="info"></span>
+    <button id="full" title="Show the page full screen" hidden>Full screen</button>
   </header>
   <div id="stage"><canvas id="view"></canvas><div id="empty">Pick a model</div></div>
+  <div id="board" aria-label="Models board"></div>
   <div id="bar">
     <button data-view="iso" class="on">Iso</button>
     <button data-view="front">Front</button>
@@ -45,16 +80,23 @@
     <span class="hint">Drag to turn, wheel to zoom, click a voxel to pick it.</span>
   </div>
   <aside>
-    <section>
+    <section id="voxpicked">
       <h2>Picked</h2>
       <div id="picked">Click the model to pick a voxel.</div>
     </section>
+    <section id="picks">
+      <h2>Picks</h2>
+      <div id="picklist"></div>
+      <button id="sendpicks" class="primary">Send picks</button>
+      <div class="hint" id="pickhint">They reach the agent as a note, with a picture of each.</div>
+    </section>
     <section>
       <h2>Note for the agent</h2>
+      <div class="hint" id="about"></div>
       <textarea id="text" placeholder="What's wrong with this model, or what should change?"></textarea>
       <label class="check" id="tellrow"><input type="checkbox" id="tell" checked> Tell Claude in the chat now</label>
       <button id="send" class="primary">Send note</button>
-      <div class="hint">It goes with the model, the voxel you picked and a picture of the view.</div>
+      <div class="hint" id="notehint">It goes with the model, the voxel you picked and a picture of the view.</div>
     </section>
     <div id="notes"></div>
   </aside>
@@ -62,16 +104,20 @@
 <script>
 'use strict'
 /* creel:page */
+/* creel:mesh3 */
+const SAVED = window.CREEL_MODE === 'saved'
 
 // ---------------------------------------------------------------- the server: the HTTP side or the app's tools
 const api = APP ? {
   list: () => tool('creel_vox_list'),
   model: (file) => tool('creel_vox_data', { file }),
+  board: (file) => tool('creel_models_data', { file }),
   notes: () => tool('creel_note_list'),
   add: (n) => tool('creel_note', n)
 } : {
   list: () => fetch('api/vox/list').then((r) => r.json()),
   model: (file) => fetch('api/vox?file=' + encodeURIComponent(file)).then((r) => r.json()),
+  board: (file) => fetch('api/board?file=' + encodeURIComponent(file)).then((r) => r.json()),
   notes: () => fetch('api/notes').then((r) => r.json()),
   add: (n) => fetch('api/notes', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(n) }).then((r) => r.json()).then((r) => { if (r.error) throw new Error(r.error); return r })
 }
@@ -274,6 +320,7 @@ function snapshot () {
 }
 
 async function send () {
+  if (board) return sendBoardNote()
   const text = $('text').value.trim()
   if (!text || !model) return
   const note = { tick: 0, x: 0, y: 0, entity: 0, what: picked ? 'voxel' : 'model', model: model.file, text, image: snapshot() }
@@ -289,28 +336,307 @@ async function send () {
 $('send').addEventListener('click', send)
 if (!APP) $('tellrow').style.display = 'none'
 
+// The file on show: a .vox or a board.
+const shownFile = () => (board ? board.file : model ? model.file : '')
 function renderNotes () {
   const box = $('notes')
   box.textContent = ''
-  const mine = notes.filter((n) => model && n.model === model.file).reverse()
+  const mine = notes.filter((n) => n.model && n.model === shownFile()).reverse()
   for (const n of mine) {
     const d = document.createElement('div'); d.className = 'note'
     const meta = document.createElement('div'); meta.className = 'meta'
-    const a = document.createElement('span'); a.textContent = `#${n.id}` + (n.voxel ? ` · ${n.voxel.join(', ')}` : '')
+    const a = document.createElement('span'); a.textContent = `#${n.id}` + (n.voxel ? ` · ${n.voxel.join(', ')}` : '') + (n.item ? ` · ${itemName(n.item)}` : '') + (n.picks ? ' · picks' : '')
     const b = document.createElement('span'); b.className = 'status-' + n.status; b.textContent = n.status
     meta.append(a, b)
     const t = document.createElement('div'); t.textContent = n.text
     d.append(meta, t)
     if (n.reply) { const rp = document.createElement('div'); rp.className = 'reply'; rp.textContent = n.reply; d.append(rp) }
-    if (n.voxel) d.addEventListener('click', () => { const cell = n.voxel.map((v, k) => Math.floor((v - model.min[k]) / model.step)); picked = { cell, voxel: n.voxel, colour: '' }; $('picked').textContent = `voxel ${n.voxel.join(', ')} (note #${n.id})`; draw() })
+    if (n.voxel && model) d.addEventListener('click', () => { const cell = n.voxel.map((v, k) => Math.floor((v - model.min[k]) / model.step)); picked = { cell, voxel: n.voxel, colour: '' }; $('picked').textContent = `voxel ${n.voxel.join(', ')} (note #${n.id})`; draw() })
+    if (n.item && board) d.addEventListener('click', () => focusCell(n.item, n.view))
     box.append(d)
   }
 }
-async function refreshNotes () { try { notes = (await api.notes()).notes || []; renderNotes() } catch (e) {} }
+async function refreshNotes () {
+  if (SAVED) return renderNotes()
+  try { notes = (await api.notes()).notes || []; renderNotes() } catch (e) {}
+}
+
+// ---------------------------------------------------------------- a models board (#280)
+// The board is data (models.js checks it): groups of items, each a mesh drawn by mesh3.js on its own canvas, turned by
+// dragging (all together or each alone), from the board's views or spinning, with its pins labelled. A pick per group
+// that takes one, and a note on an item, reach the agent through creel_notes.
+let board = null  // { file, spec, b (Mesh3.prepare's), cells: [{ g, it, canvas, cam, el }], picks, focus }
+const bcam = { yaw: 50, pitch: 28, spin: true, together: true, labels: true, view: '' }
+let spun = 0  // (degrees the spin has added)
+let lastT = 0
+
+// A material's colour: "#rrggbb", or a theme token the page has now (so a board without its own colours follows light
+// and dark).
+const TOKEN_VARS = { bg: '--bg', panel: '--bg-2', accent: '--ink', on_accent: '--on-ink', text: '--text', muted: '--muted', line: '--line', grid: '--grid', warn: '--open', good: '--done' }
+const colourOf = (v) => (v.startsWith('#') ? Mesh3.rgb(v) : (css(TOKEN_VARS[v] || '--ink').match(/\d+/g) || [128, 128, 128]).slice(0, 3).map(Number))
+
+// The board's own theme over the page's (the game's, from its config, is already in the page's CSS).
+function applyTheme (t) {
+  const root = document.documentElement
+  for (const [k, v] of Object.entries(TOKEN_VARS)) root.style.removeProperty(v)
+  root.style.removeProperty('--slab'); root.style.removeProperty('--mono'); root.style.removeProperty('color-scheme')
+  root.classList.remove('caps')
+  if (!t) return
+  for (const [k, v] of Object.entries(TOKEN_VARS)) if (t[k]) root.style.setProperty(v, t[k])
+  if (t.font_head) root.style.setProperty('--slab', `'${t.font_head}', Rockwell, Georgia, serif`)
+  if (t.font_mono) root.style.setProperty('--mono', `'${t.font_mono}', ui-monospace, monospace`)
+  if (t.mode) root.style.setProperty('color-scheme', t.mode)
+  if (t.caps) root.classList.add('caps')
+  if (t.fonts && t.fonts.length && !SAVED) {
+    const href = 'https://fonts.googleapis.com/css2?' + t.fonts.map((f) => 'family=' + f.replace(/ /g, '+')).join('&') + '&display=swap'
+    if (!document.querySelector(`link[href="${href}"]`)) { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.append(l) }
+  }
+}
+
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e }
+const itemName = (ref) => {
+  if (!board) return ref
+  const [g, i] = String(ref).split('/')
+  const grp = board.b.groups.find((x) => x.id === g)
+  const it = grp && grp.items.find((x) => x.id === i)
+  return it ? it.name : ref
+}
+const pickKey = (file) => 'creel-picks:' + file
+
+function showBoard (file, spec) {
+  model = null
+  board = { file, spec, b: Mesh3.prepare(spec, colourOf), cells: [], picks: Object.assign({}, spec.picks || {}), focus: null }
+  try { Object.assign(board.picks, JSON.parse(localStorage.getItem(pickKey(file)) || '{}')) } catch (e) {}
+  for (const [g, i] of Object.entries(board.picks)) { const grp = board.b.groups.find((x) => x.id === g); if (!grp || !grp.pick || !grp.items.some((x) => x.id === i)) delete board.picks[g] }
+  applyTheme(spec.theme)
+  $('app').classList.add('on-board')
+  const box = $('board'); box.textContent = ''
+  box.append(el('h1', 'title', spec.title))
+  if (spec.text) box.append(el('p', 'lede', spec.text))
+  // the tools: views, spin, together, labels
+  const tools = el('div', 'tools'); tools.setAttribute('role', 'group'); tools.setAttribute('aria-label', 'View')
+  const spinB = el('button', 'on', 'Spin')
+  spinB.addEventListener('click', () => { bcam.spin = !bcam.spin; syncTools(); kick() })
+  tools.append(spinB)
+  for (const v of board.b.views) {
+    const b = el('button', '', v.name); b.dataset.bview = v.id
+    b.addEventListener('click', () => { bcam.spin = false; bcam.view = v.id; spun = 0; for (const c of board.cells) { c.cam.yaw = v.yaw; c.cam.pitch = v.pitch }; bcam.yaw = v.yaw; bcam.pitch = v.pitch; syncTools(); kick() })
+    tools.append(b)
+  }
+  tools.append(el('span', 'sep'))
+  const togB = el('button', 'on', 'Turn together'); togB.title = 'Dragging one turns them all'
+  togB.addEventListener('click', () => { bcam.together = !bcam.together; syncTools() })
+  const labB = el('button', 'on', 'Labels')
+  labB.addEventListener('click', () => { bcam.labels = !bcam.labels; syncTools(); kick() })
+  tools.append(togB, labB)
+  box.append(tools)
+  function syncTools () {
+    spinB.classList.toggle('on', bcam.spin); togB.classList.toggle('on', bcam.together); labB.classList.toggle('on', bcam.labels)
+    tools.querySelectorAll('[data-bview]').forEach((b) => b.classList.toggle('on', !bcam.spin && b.dataset.bview === bcam.view))
+  }
+  board.syncTools = syncTools
+  // the groups
+  board.b.groups.forEach((g) => {
+    const sec = el('section', 'group tone-' + g.tone)
+    sec.append(el('h2', '', g.title))
+    if (g.text) sec.append(el('p', '', g.text))
+    const cells = el('div', 'cells')
+    g.items.forEach((it, k) => {
+      const c = el('article', 'cell')
+      const head = el('header')
+      head.append(el('h3', '', it.name))
+      if (it.badge) head.append(el('span', 'badge', it.badge))
+      const canvas = el('canvas')
+      canvas.setAttribute('role', 'img'); canvas.setAttribute('aria-label', `${g.title}: ${it.name}, a model to turn`)
+      const foot = el('footer')
+      foot.append(el('span', 'desc', it.text))
+      const big = el('button', '', 'Expand')
+      big.addEventListener('click', () => { const on = !c.classList.contains('big'); c.classList.toggle('big', on); big.textContent = on ? 'Shrink' : 'Expand'; kick(); if (on) c.scrollIntoView({ block: 'nearest' }) })
+      foot.append(big)
+      const cell = { g, it, canvas, el: c, ref: g.id + '/' + it.id, cam: { yaw: bcam.yaw, pitch: bcam.pitch } }
+      if (g.pick) {
+        const pb = el('button', 'pick', 'Pick')
+        pb.addEventListener('click', () => { if (board.picks[g.id] === it.id) delete board.picks[g.id]; else board.picks[g.id] = it.id; savePicks(); renderPicks() })
+        foot.append(pb)
+        cell.pickB = pb
+      }
+      c.append(head, canvas, foot)
+      cells.append(c)
+      board.cells.push(cell)
+      dragCell(cell)
+    })
+    sec.append(cells)
+    box.append(sec)
+  })
+  $('info').textContent = `${board.b.groups.reduce((n, g) => n + g.items.length, 0)} models in ${board.b.groups.length} group${board.b.groups.length === 1 ? '' : 's'}`
+  $('about').textContent = 'Click a model to say which one the note is about.'
+  $('notehint').textContent = 'It goes with the board, the model you clicked, your picks and a picture of what you see.'
+  renderPicks(); renderNotes(); kick()
+}
+
+function savePicks () { try { localStorage.setItem(pickKey(board.file), JSON.stringify(board.picks)) } catch (e) {} }
+
+function renderPicks () {
+  const pickGroups = board.b.groups.filter((g) => g.pick)
+  $('picks').hidden = !pickGroups.length
+  for (const c of board.cells) {
+    const on = board.picks[c.g.id] === c.it.id
+    c.el.classList.toggle('chosen', on)
+    if (c.pickB) { c.pickB.textContent = on ? 'Picked' : 'Pick'; c.pickB.classList.toggle('on', on); c.pickB.setAttribute('aria-pressed', String(on)) }
+  }
+  $('picklist').textContent = pickGroups.map((g) => {
+    const it = g.items.find((x) => x.id === board.picks[g.id])
+    return g.title + ': ' + (it ? it.name : '—')
+  }).join('\n')
+  $('sendpicks').textContent = SAVED ? 'Copy picks' : 'Send picks'
+  $('pickhint').textContent = SAVED ? 'Paste them wherever this page was shared with you.' : 'They reach the agent as a note, with a picture of each.'
+}
+const pickLine = () => 'Picks on ' + board.spec.title + ': ' + board.b.groups.filter((g) => g.pick && board.picks[g.id]).map((g) => g.title + ' = ' + g.items.find((x) => x.id === board.picks[g.id]).name + ' (' + g.id + '/' + board.picks[g.id] + ')').join('; ')
+
+// A picture of some cells side by side (their canvases as they are now).
+function cellsPicture (cells) {
+  const w = 360; const h = 270
+  const c = document.createElement('canvas'); c.width = w * Math.max(1, cells.length); c.height = h
+  const g = c.getContext('2d')
+  cells.forEach((cell, k) => g.drawImage(cell.canvas, k * w, 0, w, h))
+  return c.toDataURL('image/png')
+}
+
+async function sendPicks () {
+  if (SAVED) {
+    const line = pickLine()
+    const done = () => { $('sendpicks').textContent = 'Copied'; setTimeout(renderPicks, 1500) }
+    try { await navigator.clipboard.writeText(line); done() } catch (e) { $('picklist').textContent = line }
+    return
+  }
+  if (!Object.keys(board.picks).length) return
+  const chosen = board.cells.filter((c) => board.picks[c.g.id] === c.it.id)
+  $('sendpicks').disabled = true
+  try {
+    const text = pickLine()
+    const r = await api.add({ what: 'picks', model: board.file, picks: board.picks, text, image: cellsPicture(chosen) })
+    if ($('tell').checked) tellChat(`Note #${r.id}: ${text}\n(creel_notes has a picture of the picks.)`)
+    await refreshNotes()
+  } catch (e) { $('about').textContent = 'The picks didn\'t send: ' + e.message } finally { $('sendpicks').disabled = false }
+}
+$('sendpicks').addEventListener('click', () => sendPicks())
+
+async function sendBoardNote () {
+  const text = $('text').value.trim()
+  if (!text || SAVED) return
+  const f = board.focus
+  const note = { what: f ? 'item' : 'board', model: board.file, text, image: f ? cellsPicture([f]) : cellsPicture(board.cells.slice(0, 4)) }
+  if (f) { note.item = f.ref; note.view = { yaw: camOf(f).yaw, pitch: camOf(f).pitch } }
+  if (Object.keys(board.picks).length) note.picks = board.picks
+  $('send').disabled = true
+  try {
+    const r = await api.add(note)
+    $('text').value = ''
+    if ($('tell').checked) tellChat(`Note #${r.id} on ${board.spec.title}` + (f ? ` (${f.g.title}: ${f.it.name}, ${f.ref})` : '') + `: ${text}\n(creel_notes has a picture of what was on screen; creel_models draws the board.)`)
+    await refreshNotes()
+  } catch (e) { $('about').textContent = 'The note didn\'t send: ' + e.message } finally { $('send').disabled = false }
+}
+
+function focusCell (ref, view) {
+  const c = board.cells.find((x) => x.ref === ref)
+  if (!c) return
+  board.focus = c
+  for (const x of board.cells) x.el.classList.toggle('focus', x === c)
+  if (view) { bcam.spin = false; c.cam.yaw = view.yaw; c.cam.pitch = view.pitch; if (bcam.together) { bcam.yaw = view.yaw; bcam.pitch = view.pitch }; board.syncTools() }
+  $('about').textContent = `About ${c.g.title}: ${c.it.name}.`
+  c.el.scrollIntoView({ block: 'nearest' })
+  kick()
+}
+
+// Dragging turns the cell (or all of them); a click without a drag says which item a note is about.
+function dragCell (cell) {
+  const cv = cell.canvas
+  let d = null
+  cv.addEventListener('pointerdown', (e) => { const c = camOf(cell); d = { x: e.clientX, y: e.clientY, yaw: c.yaw, pitch: c.pitch, moved: false }; cv.setPointerCapture(e.pointerId) })
+  cv.addEventListener('pointermove', (e) => {
+    if (!d) return
+    const dx = e.clientX - d.x; const dy = e.clientY - d.y
+    if (Math.abs(dx) + Math.abs(dy) > 3) { d.moved = true; cv.classList.add('dragging') }
+    if (!d.moved) return
+    const yaw = d.yaw - dx * 0.6; const pitch = Math.max(-89.9, Math.min(89.9, d.pitch + dy * 0.6))
+    bcam.view = ''
+    spun = 0
+    if (bcam.together) { bcam.yaw = yaw; bcam.pitch = pitch; for (const c of board.cells) { c.cam.yaw = yaw; c.cam.pitch = pitch } } else { cell.cam.yaw = yaw; cell.cam.pitch = pitch }
+    board.syncTools()
+    kick()
+  })
+  const end = () => { if (d && !d.moved) focusCell(cell.ref); d = null; cv.classList.remove('dragging') }
+  cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', () => { d = null; cv.classList.remove('dragging') })
+}
+const camOf = (cell) => ({ yaw: (bcam.together ? bcam.yaw : cell.cam.yaw) + spun, pitch: bcam.together ? bcam.pitch : cell.cam.pitch })
+
+function drawCell (cell) {
+  const cv = cell.canvas
+  const r = cv.getBoundingClientRect()
+  if (!r.width) return
+  const dpr = Math.min(2, window.devicePixelRatio || 1)
+  const W = Math.round(r.width * dpr); const H = Math.round(r.height * dpr)
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H }
+  const g = cv.getContext('2d')
+  g.setTransform(1, 0, 0, 1, 0, 0)
+  g.fillStyle = css('--bg-2'); g.fillRect(0, 0, W, H)
+  const c = camOf(cell)
+  const reach = board.b.scale === 'item' ? cell.it.reach : cell.g.reach
+  const cam = Mesh3.camera(c.yaw, c.pitch, reach)
+  const { faces, pins } = Mesh3.paint(cell.it.mesh, cell.it.mats, cam, W, H, board.b.light)
+  Mesh3.drawCanvas(g, faces, dpr)
+  if (bcam.labels && pins.length) drawPins(g, pins, W, H, dpr)
+}
+
+// Pins' names along the top and bottom edges, each with a leader to its point, kept from overlapping.
+function drawPins (g, pins, W, H, dpr) {
+  const ink = css('--ink')
+  g.font = `500 ${Math.round(10.5 * dpr)}px ${css('--mono') || 'monospace'}`
+  const placed = []
+  const row = 14 * dpr
+  for (const p of pins.slice().sort((a, b) => a.x - b.x)) {
+    const tw = g.measureText(p.name).width
+    const top = p.y < H / 2
+    let ty = top ? 16 * dpr : H - 8 * dpr
+    const tx = Math.min(W - tw - 6 * dpr, Math.max(6 * dpr, p.x - tw / 2))
+    for (let n = 0; n < 6 && placed.some((q) => Math.abs(q.y - ty) < 2 && tx < q.x + q.w + 8 * dpr && tx + tw + 8 * dpr > q.x); n++) ty += top ? row : -row
+    placed.push({ x: tx, y: ty, w: tw })
+    g.strokeStyle = ink; g.globalAlpha = 0.55; g.lineWidth = dpr
+    g.beginPath(); g.moveTo(tx + tw / 2, ty + (top ? 3 * dpr : -11 * dpr)); g.lineTo(p.x, p.y); g.stroke()
+    g.globalAlpha = 1
+    g.fillStyle = ink; g.beginPath(); g.arc(p.x, p.y, 2 * dpr, 0, Math.PI * 2); g.fill()
+    g.fillText(p.name, tx, ty)
+  }
+}
+
+// Draws the cells on screen: every frame while spinning, else once after a change.
+let pending = false
+const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+if (still) bcam.spin = false
+function kick () { if (!pending) { pending = true; requestAnimationFrame(frame) } }
+function frame (t) {
+  pending = false
+  if (!board) return
+  const dt = lastT ? Math.min(100, t - lastT) : 0
+  lastT = t
+  if (bcam.spin) spun = (spun + dt * 0.02) % 360
+  for (const c of board.cells) {
+    const r = c.canvas.getBoundingClientRect()
+    if (r.bottom > -50 && r.top < window.innerHeight + 50) drawCell(c)
+  }
+  if (bcam.spin) kick(); else lastT = 0
+}
+window.addEventListener('resize', () => { if (board) kick() })
+$('board').addEventListener('scroll', () => { if (board) kick() }, { passive: true })
+window.addEventListener('scroll', () => { if (board) kick() }, { passive: true })
+if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (board) showBoard(board.file, board.spec) })
 
 // ---------------------------------------------------------------- start
 async function open (file) {
   if (!file) return
+  if (file.endsWith('.models.json') || file.startsWith('scratch:')) return openBoard(file)
+  board = null; applyTheme(null)
+  $('app').classList.remove('on-board')
   $('empty').style.display = ''; $('empty').textContent = 'Reading ' + file + '…'
   try {
     const d = await api.model(file)
@@ -319,28 +645,68 @@ async function open (file) {
     try { history.replaceState(null, '', '?file=' + encodeURIComponent(file)) } catch (e) {}
   } catch (e) { $('empty').textContent = 'Couldn\'t read ' + file + ': ' + e.message }
 }
+async function openBoard (file) {
+  $('app').classList.add('on-board')
+  $('board').textContent = 'Reading ' + file + '…'
+  try {
+    const d = await api.board(file)
+    if (d.error || d.errors) throw new Error(d.error || d.errors.join('\n'))
+    showBoard(file, d.board)
+    try { history.replaceState(null, '', '?board=' + encodeURIComponent(file)) } catch (e) {}
+  } catch (e) { $('board').textContent = 'Couldn\'t show ' + file + ': ' + e.message }
+}
 $('file').addEventListener('change', () => open($('file').value))
 
+// Full screen: the host's when it's an app, else the browser's.
+$('full').hidden = false
+$('full').addEventListener('click', async () => {
+  if (APP) {
+    const mode = $('full').classList.contains('on') ? 'inline' : 'fullscreen'
+    try { const r = await bridge.request('ui/request-display-mode', { mode }); $('full').classList.toggle('on', (r && r.mode ? r.mode : mode) === 'fullscreen') } catch (e) {}
+  } else if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
+  else document.documentElement.requestFullscreen().catch(() => {})
+})
+document.addEventListener('fullscreenchange', () => { $('full').classList.toggle('on', !!document.fullscreenElement); if (board) kick() })
+
 async function start () {
-  await appStart('creel-vox', { width: 960, height: 620 })
+  if (SAVED) {  // (one board taken into the page, no server: #280)
+    const rec = window.CREEL_BOARD
+    notes = rec.notes || []
+    $('file').hidden = true
+    $('send').style.display = 'none'; $('text').style.display = 'none'; $('about').textContent = 'Notes so far, from the agent\'s session.'
+    document.querySelector('#notes').previousElementSibling.querySelector('h2').textContent = 'Notes'
+    $('notehint').style.display = 'none'
+    showBoard(rec.file, rec.board)
+    return
+  }
+  await appStart('creel-vox', { width: 960, height: 720 })
   setupGl()
   draw()
-  let want = new URLSearchParams(location.search).get('file') || ''
-  // An app opened by creel_vox: the tool's file is the one to show.
+  const q = new URLSearchParams(location.search)
+  let want = q.get('board') || q.get('file') || ''
+  // An app opened by creel_vox or creel_models: the tool's file or board is the one to show.
   let listed = false
   bridge.onTool.push((p) => {
-    const f = p && p.structuredContent && p.structuredContent.file
-    if (!f || (model && f === model.file)) return
-    if (listed) { $('file').value = f; open(f) } else want = f
+    const sc = p && p.structuredContent
+    const f = sc && (sc.board || sc.file)
+    if (!f || f === shownFile()) return
+    if (listed) { if ([...$('file').options].some((o) => o.value === f)) $('file').value = f; open(f) } else want = f
   })
   try {
-    const { files } = await api.list()
+    const { files, boards } = await api.list()
     const sel = $('file'); sel.textContent = ''
-    const first = document.createElement('option'); first.value = ''; first.textContent = files.length ? `${files.length} models` : 'No .vox files in the game'
+    const n = files.length + (boards || []).length
+    const first = document.createElement('option'); first.value = ''; first.textContent = n ? `${n} models` : 'No models in the game'
     sel.append(first)
-    for (const f of files) { const o = document.createElement('option'); o.value = f; o.textContent = f; sel.append(o) }
+    const add = (label, list) => {
+      if (!list || !list.length) return
+      const og = document.createElement('optgroup'); og.label = label
+      for (const f of list) { const o = document.createElement('option'); o.value = f; o.textContent = f; og.append(o) }
+      sel.append(og)
+    }
+    add('Boards', boards); add('Voxel models', files)
     listed = true
-    if (want) { sel.value = want; open(want) }
+    if (want) { if ([...sel.options].some((o) => o.value === want)) sel.value = want; open(want) }
   } catch (e) { $('empty').textContent = 'Couldn\'t list the models: ' + e.message }
   refreshNotes(); setInterval(refreshNotes, 4000)
 }

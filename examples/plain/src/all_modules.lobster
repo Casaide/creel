@@ -74,6 +74,7 @@ import net.swarm
 import net.room
 import game.audio
 import view.wire
+import view.model_board
 import game.actions
 import game.pack
 import game.relief

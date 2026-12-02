@@ -6,6 +6,7 @@ const fs = require('fs')
 const http = require('http')
 const path = require('path')
 const vox = require('./vox')
+const models = require('./models')
 
 const NOTE_MAX_TEXT = 4000
 const NOTE_MAX_IMAGE = 3 * 1024 * 1024
@@ -37,9 +38,15 @@ class Notes {
       status: 'open',
       reply: ''
     }
-    if (n.model) {  // (a note on a model, from the vox viewer: its file and the voxel picked)
+    if (n.model) {  // (a note on a model, from the models page: its file and the voxel picked, or a board's item and picks)
       note.model = String(n.model).slice(0, 300)
       if (Array.isArray(n.voxel) && n.voxel.length === 3) note.voxel = n.voxel.map((v) => Math.floor(Number(v) || 0))
+      if (typeof n.item === 'string') note.item = n.item.slice(0, 130)
+      if (n.view && typeof n.view === 'object') note.view = { yaw: Math.round(Number(n.view.yaw) || 0), pitch: Math.round(Number(n.view.pitch) || 0) }
+      if (n.picks && typeof n.picks === 'object' && !Array.isArray(n.picks)) {
+        note.picks = {}
+        for (const [g, i] of Object.entries(n.picks).slice(0, 64)) note.picks[String(g).slice(0, 64)] = String(i).slice(0, 64)
+      }
     }
     const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(n.image || ''))
     if (m && m[1].length * 0.75 <= NOTE_MAX_IMAGE) {
@@ -78,14 +85,20 @@ async function mapOf (sim, cfg) {
   return Object.assign(r.result, { name: cfg.name || 'Creel', tick_hz: cfg.tick_hz || 20 })
 }
 
-// A page (viewer.html, vox.html) with what they share taken in: brand.css at creel:brand, page.js at creel:page. mode
-// "app" is for an MCP App host (its bridge), else the page talks to this server over HTTP.
-function pageHtml (file, mode) {
+// A page (viewer.html, vox.html) with what they share taken in: brand.css at creel:brand (then the game's theme over it,
+// #280), page.js at creel:page, mesh3.js at creel:mesh3. mode "app" is for an MCP App host (its bridge), else the page
+// talks to this server over HTTP.
+function pageHtml (file, mode, theme) {
   const read = (f) => fs.readFileSync(path.join(__dirname, f), 'utf8')
-  const html = read(file).replace('/* creel:brand */', () => read('brand.css')).replace('/* creel:page */', () => read('page.js'))
+  const fonts = models.themeFonts(theme)
+  let html = read(file)
+    .replace('/* creel:brand */', () => read('brand.css') + models.themeCss(theme))
+    .replace('/* creel:page */', () => read('page.js'))
+    .replace('/* creel:mesh3 */', () => read('mesh3.js'))
+  if (fonts) html = html.replace('</head>', () => '<link rel="stylesheet" href="' + fonts + '">\n</head>')
   return mode === 'app' ? html.replace('<script>', '<script>window.CREEL_MODE = \'app\'</script>\n<script>') : html
 }
-const viewerHtml = (mode) => pageHtml('viewer.html', mode)
+const viewerHtml = (mode, cfg) => pageHtml('viewer.html', mode, cfg && cfg.theme)
 
 // The viewer as one file that plays a recorded match with no server (#266): the map, the frames and any notes taken in,
 // for a person who can't reach this machine (a phone, a cloud session). rec is { map, frames, notes }.
@@ -93,11 +106,21 @@ function savedViewerHtml (rec) {
   const data = JSON.stringify({ map: rec.map, frames: rec.frames || [], notes: (rec.notes || []).map(({ image, ...n }) => n) })
     .replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')  // (safe inside a <script>)
   const title = String((rec.map && rec.map.name) || 'Creel').replace(/[<&]/g, '') + (rec.title ? ', ' + String(rec.title).replace(/[<&]/g, '') : '')
-  return pageHtml('viewer.html', 'web')
+  return pageHtml('viewer.html', 'web', rec.theme)
     .replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>')
     .replace('<script>', () => '<script>window.CREEL_MODE = \'saved\'; window.CREEL_REC = ' + data + '</script>\n<script>')
 }
-const voxHtml = (mode) => pageHtml('vox.html', mode)
+const voxHtml = (mode, cfg) => pageHtml('vox.html', mode, cfg && cfg.theme)
+
+// A models board as one page with no server behind it (#280): the board and its notes taken in. Picks are kept in the
+// page and copied out as a line, since nothing would hear a note.
+function savedBoardHtml (cfg, ref, board, notes) {
+  const safe = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')
+  const title = String(board.title || 'Models').replace(/[<&]/g, '')
+  return pageHtml('vox.html', 'web', Object.assign({}, cfg.theme || {}, board.theme || {}))
+    .replace(/<title>[^<]*<\/title>/, () => '<title>' + title + '</title>')
+    .replace('<script>', () => '<script>window.CREEL_MODE = \'saved\'; window.CREEL_BOARD = ' + safe({ file: ref, board, notes: notes || [] }) + '</script>\n<script>')
+}
 
 // Where the game's .vox models are looked for: creel.json's "models" folder, else the game's own.
 const modelsRoot = (cfg) => path.resolve(cfg.root || '.', cfg.models || '.')
@@ -132,13 +155,20 @@ class Viewer {
     const json = (v, code) => { res.writeHead(code || 200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(v)) }
     if (req.method === 'GET' && (u.pathname === '/' || u.pathname === '/index.html')) {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-      return res.end(viewerHtml('web'))
+      return res.end(viewerHtml('web', this.cfg))
     }
     if (req.method === 'GET' && u.pathname === '/vox') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' })
-      return res.end(voxHtml('web'))
+      return res.end(voxHtml('web', this.cfg))
     }
-    if (req.method === 'GET' && u.pathname === '/api/vox/list') return json({ files: vox.listVox(modelsRoot(this.cfg), 2000) })
+    if (req.method === 'GET' && u.pathname === '/api/vox/list') return json({ files: vox.listVox(modelsRoot(this.cfg), 2000), boards: models.listBoards(modelsRoot(this.cfg), 500) })
+    if (req.method === 'GET' && u.pathname === '/api/board') {
+      try {
+        const b = models.readBoard(modelsRoot(this.cfg), this.cfg.scratch, u.searchParams.get('file'))
+        const errors = models.checkBoard(b)
+        return errors.length ? json({ error: errors.join('\n') }, 400) : json({ file: u.searchParams.get('file'), board: b })
+      } catch (e) { return json({ error: e.message }, 400) }
+    }
     if (req.method === 'GET' && u.pathname === '/api/vox') {
       try { return json(vox.voxData(vox.readVox(modelsRoot(this.cfg), u.searchParams.get('file')))) } catch (e) { return json({ error: e.message }, 400) }
     }
@@ -158,4 +188,4 @@ class Viewer {
   }
 }
 
-module.exports = { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, modelsRoot }
+module.exports = { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, savedBoardHtml, modelsRoot }
