@@ -113,7 +113,7 @@ async function main () {
     try {
       const m = await mapOf(sim, cfg)
       if (m.waiting) throw new Error(m.why || 'no match')
-      fs.writeFileSync(htmlFile, savedViewerHtml({ map: m, frames: (await frames(sim, 0)).frames, title: path.basename(scriptFile, '.json') }))
+      fs.writeFileSync(htmlFile, savedViewerHtml({ map: m, frames: (await frames(sim, 0)).frames, title: path.basename(scriptFile, '.json'), theme: cfg.theme }))
       out.html = htmlFile
     } catch (e) { out.html_error = String(e.message || e) }
   }

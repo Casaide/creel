@@ -79,6 +79,7 @@ is missing is left out.
 | `creel_rewind` | Goes back to a tick: the match starts again from the same args and every order is given again at its tick, so it's the match exactly as it was there. |
 | `creel_clip` | A contact sheet of frames recorded as the match ran, top-down, for a look at what happened. |
 | `creel_vox` | A voxel model (a MagicaVoxel `.vox` in the game's folder) as four pictures, iso, front, side and top, with its size and objects; without a file, the `.vox` files there. Opens the models page in a client that shows MCP Apps. |
+| `creel_models` | Shows the person 3D meshes to look at and compare: a models board (below), checked, drawn as a picture for the agent and shown in the models page, where the person turns them, picks one a group and leaves notes. `save` writes it as one page for a phone. |
 | `creel_restart` | Starts a fresh sim process, after a code or data change. |
 
 ## Watching and steering
@@ -127,7 +128,68 @@ others. A big model is shown coarser (2x2x2, then 4x4x4) so the page stays quick
 folder, or in the folder `"models"` names in the config, and nothing outside it is read.
 
 Both pages wear Creel's look (`brand.css`, from the website: ink on chalk, or chalk on the deep sea in dark) and follow
-the client's light or dark when it says. Each game keeps its notes and saves in its own scratch folder.
+the client's light or dark when it says, unless the game gives its own look (below). Each game keeps its notes and saves in
+its own scratch folder.
+
+### Models boards
+
+When the person should see models side by side (design options to pick from, before and after, one model from every
+side) the agent sends a **models board**: strict JSON that the models page renders, never a page of its own (#280). An
+agent adds data; the page, the picture and the saved file all draw it the same way (`mcp/mesh3.js`). A board lives in
+the game's folder as `<name>.models.json`, or is sent inline to `creel_models` (kept as `scratch:<name>`). A game writes
+one from its own code with `src/view/model_board.lobster`, so the board shows the meshes the game really draws.
+
+```json
+{
+  "creel": "models/1",
+  "title": "Blocks",
+  "text": "Pick one.",
+  "materials": { "trim": { "fill": "warn", "edge": "text", "shade": [0.8, 1], "bias": 0.01 } },
+  "meshes": { "cube": { "verts": [[-1, -1, -1], ...], "faces": [[0, 3, 2, 1], ...], "materials": ["base", "trim", ...] } },
+  "groups": [
+    { "id": "blocks", "title": "Blocks", "pick": true, "items": [
+      { "id": "cube", "name": "Cube", "mesh": "cube" },
+      { "id": "wedge", "name": "Wedge", "badge": "new", "mesh": { "verts": [...], "faces": [...],
+        "pins": [{ "name": "NOSE", "at": [0, -1, 1.4], "out": [0, 0, 1] }] } } ] }
+  ]
+}
+```
+
+- **Axes** are Creel's 3D view's: x right, y up, z forward. Yaw 0 looks at a model's front (from +z), so its +x shows on
+  the left, as facing it.
+- **A mesh** is `verts` (`[x, y, z]`), `faces` (loops of 3 or more vertex indexes), and optionally a material name per
+  face (`base` when left out), each face's outward `normal` (else its loop's by the right-hand rule: a loop going +x then
+  +y faces +z) and `pins` (a labelled point; with `out`, its label shows only from that side). Items can share a mesh by
+  its id in `meshes`.
+- **Materials** say how faces look: `fill` and `edge` (`"#rrggbb"`, a theme colour's name, or `null` for none), `shade`
+  (the darkest and brightest the light makes the fill), `bias` (drawn this much nearer, for a decal on a face), `width`
+  (the edge's) and `cull` (back faces hidden; true unless said). The board's, then the group's, then the item's own win.
+  `base` is a chalk solid with ink edges in light, a vector look in dark.
+- **Groups** are rows to compare, `pick: true` when the person picks one; `tone` (`accent`, `warn`, `good`, `muted`)
+  colours the heading. `scale` is `group` (each group at one scale, so sizes compare: the default) or `item`.
+- **`views`** replace the preset ones (three quarter, front, back, side, top, below) with `{ id, name, yaw, pitch }` in
+  degrees; `light` is the direction light comes from; `picks` names items picked already; `theme` is as a game's.
+
+Anything else is an error: `creel_models` answers a wrong board with every problem by its path
+(`board.groups[0].items[1].mesh.faces[3]: should be 3 or more vertex indexes, 0..11`). A right one comes back as a
+picture (a row a group, from one view, or with `every` each item from every view) and, in a client that shows MCP Apps,
+on the models page: each item turning in its cell (together or alone), the views, pins' labels, an item expanded, full
+screen. A pick per group goes to the agent with **Send picks**, and a note on the item clicked carries its id
+(`group/item`) and the angle it was seen from; both come back through `creel_notes`. A board saved with `save` is one
+HTML file that works with no server: picks are copied out as a line instead.
+
+### A game's look
+
+A game's config can give every Creel page its own look with `"theme"`: colours (`bg`, `panel`, `accent`, `on_accent`,
+`text`, `muted`, `line`, `grid`, `warn`, `good`, each `"#rrggbb"`), `font_head` and `font_mono`, the Google Fonts
+families to load (`fonts`), `mode` (`dark` or `light`, whatever the client says) and `caps` (headings in capitals). The
+viewer, the models page, and their saved pages wear it; a board's own `theme` goes over it.
+
+```json
+"theme": { "bg": "#050706", "panel": "#0b0f0e", "accent": "#ffb547", "text": "#cfeede", "muted": "#5d8a78",
+           "line": "#1f2b27", "warn": "#f0643d", "mode": "dark", "font_head": "Barlow Condensed",
+           "fonts": ["Barlow Condensed:wght@500;600"], "caps": true }
+```
 
 ## The runner
 

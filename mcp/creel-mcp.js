@@ -13,8 +13,9 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
-const { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, modelsRoot } = require('./viewer.js')
+const { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, savedBoardHtml, modelsRoot } = require('./viewer.js')
 const vox = require('./vox.js')
+const models = require('./models.js')
 const raster = require('./raster.js')
 
 const PREFIX = '@mcp '
@@ -40,6 +41,10 @@ function loadConfig (file) {
   cfg.tests = cfg.tests || {}
   cfg.timeout_s = cfg.timeout_s || 600
   if (!cfg.server) throw new Error(file + ': no "server" (the game\'s Lobster program built on src/mcp/serve.lobster)')
+  if (cfg.theme !== undefined) {  // (the game's look for every page: #280)
+    const errors = require('./models.js').checkGameTheme(cfg.theme)
+    if (errors.length) throw new Error(file + ': ' + errors.join('; '))
+  }
   fs.mkdirSync(cfg.scratch, { recursive: true })
   return cfg
 }
@@ -189,7 +194,9 @@ function tools (cfg) {
     { name: 'creel_rewind', description: 'Go back to a tick: the match starts again from the same args and every order is given again at its tick, so it\'s exactly the match as it was there (the sim is deterministic). Orders after that tick are dropped. Not after a creel_load.', inputSchema: { type: 'object', properties: { tick: { type: 'integer', minimum: 0 } }, required: ['tick'] } },
     { name: 'creel_clip', description: 'A picture of the match over time: frames recorded as it ran, from tick from to tick to, top-down side by side (terrain, buildings as boxes, units as dots in their owner\'s colour). For a quick look at what happened without the game\'s own drawing.', inputSchema: { type: 'object', properties: { from: { type: 'integer' }, to: { type: 'integer' }, count: { type: 'integer', minimum: 1, maximum: 12 } } } },
     { name: 'creel_vox', description: 'A voxel model (a MagicaVoxel .vox in the game\'s folder) as pictures: iso, front, side and top, side by side, with its size, voxel count and objects. turn: quarter turns about the up axis first. Without a file, the .vox files there. A client that shows MCP Apps also shows the model in 3D, where the person can turn it, click a voxel and leave a note (it reaches creel_notes with the file and the voxel). The viewer\'s address has it too, at /vox.', inputSchema: { type: 'object', properties: { file: { type: 'string', description: 'a path from the game\'s folder, as creel_vox lists them' }, turn: { type: 'integer', minimum: 0, maximum: 3 }, size: { type: 'integer', minimum: 120, maximum: 512 } } }, _meta: { ui: { resourceUri: VOX_URI } } },
-    { name: 'creel_vox_list', description: 'The game\'s .vox files (for the vox app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
+    { name: 'creel_models', description: 'Show the person 3D models to look at and compare: a board (strict JSON, "creel": "models/1") of groups of items, each item a face mesh (verts [[x,y,z]], faces as vertex loops, a material per face, optional normals and labelled pins; x right, y up, z forward), with materials (fill, edge, shade, bias), views, picks and a theme. Give file (a .models.json in the game\'s folder) or board (inline; kept as scratch:<name>). A board that isn\'t right comes back as every problem by its JSON path. A good one comes back as a picture (a row a group, from view or the first view; every: each item in every view) and, in a client that shows MCP Apps, the models page shows it: drag to turn, views, labels, full screen, a pick per group and notes, which reach creel_notes. save writes the board as one HTML page for a person who can\'t reach this machine. With nothing, the boards and .vox files there are listed. See mcp/README.md for the spec.', inputSchema: { type: 'object', properties: { file: { type: 'string', description: 'a .models.json path from the game\'s folder, or scratch:<name>' }, board: { type: 'object', description: 'a board inline: {"creel": "models/1", "title", "groups": [{"id", "title", "pick", "items": [{"id", "name", "mesh": {"verts", "faces", "materials"?, "normals"?, "pins"?}}]}], "materials"?, "meshes"?, "views"?, "theme"?, "light"?, "scale"?, "picks"?}' }, name: { type: 'string', description: 'the name an inline board is kept under (letters, digits, - and _)' }, view: { type: 'string', description: 'which view the picture is from (a view\'s id)' }, every: { type: 'boolean' }, size: { type: 'integer', minimum: 100, maximum: 400 }, save: { type: 'string', description: 'a name: the board is written to the scratch folder as <name>.html, one file with no server' } } }, _meta: { ui: { resourceUri: VOX_URI } } },
+    { name: 'creel_models_data', description: 'A board, checked (for the models app).', inputSchema: { type: 'object', properties: { file: { type: 'string' } }, required: ['file'] }, _meta: { ui: { visibility: ['app'] } } },
+    { name: 'creel_vox_list', description: 'The game\'s .vox files and boards (for the models app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_vox_data', description: 'A model\'s visible voxels (for the vox app).', inputSchema: { type: 'object', properties: { file: { type: 'string' } }, required: ['file'] }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_map', description: 'The viewer\'s map (for the viewer app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_frames', description: 'The viewer\'s recorded frames from a tick (for the viewer app).', inputSchema: { type: 'object', properties: { since: { type: 'integer' } } }, _meta: { ui: { visibility: ['app'] } } },
@@ -219,6 +226,11 @@ function run (args, cwd, timeoutS) {
     p.on('error', e => { clearTimeout(timer); resolve({ code: -1, out: String(e) }) })
     p.on('exit', code => { clearTimeout(timer); resolve({ code, out: quiet(out) }) })
   })
+}
+
+// The boards an agent sent inline, as scratch:<name>.
+function keptBoards (cfg) {
+  try { return fs.readdirSync(path.join(cfg.scratch, 'boards')).filter((f) => f.endsWith(models.EXT)).sort().map((f) => 'scratch:' + f.slice(0, -models.EXT.length)) } catch (e) { return [] }
 }
 
 function text (v, isError) { return { content: [{ type: 'text', text: typeof v === 'string' ? v : JSON.stringify(v) }], isError: !!isError } }
@@ -318,7 +330,7 @@ async function call (cfg, sim, name, a) {
         if (m.waiting) return text('no match to save: creel_start one first', true)
         const f = await frames(sim, 0)
         const file = path.join(cfg.scratch, a.save + '.html')
-        fs.writeFileSync(file, savedViewerHtml({ map: m, frames: f.frames, notes: notes().all }))
+        fs.writeFileSync(file, savedViewerHtml({ map: m, frames: f.frames, notes: notes().all, theme: cfg.theme }))
         return text({ file, frames: f.frames.length, ticks: [f.frames.length ? parseInt(f.frames[0].slice(1)) : 0, sim.tick], bytes: fs.statSync(file).size })
       }
       if (!sim.viewer) sim.viewer = new Viewer(cfg, sim, notes(), () => {})
@@ -352,7 +364,44 @@ async function call (cfg, sim, name, a) {
       if (sim.viewer && sim.viewer.url) info.page = sim.viewer.url + 'vox?file=' + encodeURIComponent(a.file)
       return { content: [{ type: 'text', text: JSON.stringify(info) }, { type: 'image', data: vox.voxSheet(m, size, Math.floor(Number(a.turn) || 0)).toString('base64'), mimeType: 'image/png' }], structuredContent: { file: a.file } }
     }
-    case 'creel_vox_list': return text({ files: vox.listVox(modelsRoot(cfg), 2000) })
+    case 'creel_vox_list': return text({ files: vox.listVox(modelsRoot(cfg), 2000), boards: models.listBoards(modelsRoot(cfg), 500).concat(keptBoards(cfg)) })
+    case 'creel_models_data': {
+      const b = models.readBoard(modelsRoot(cfg), cfg.scratch, a.file)
+      const errors = models.checkBoard(b)
+      return errors.length ? text({ errors }, true) : text({ file: a.file, board: b })
+    }
+    case 'creel_models': {
+      const root = modelsRoot(cfg)
+      let ref = a.file
+      let b
+      if (a.board !== undefined) {
+        const nm = a.name === undefined ? 'board' : String(a.name)
+        if (!NAME_RE.test(nm)) return text('a board\'s name is letters, digits, - and _ only', true)
+        b = a.board
+        const errors = models.checkBoard(b)
+        if (errors.length) return text({ errors, spec: 'mcp/README.md#models-boards' }, true)
+        ref = models.keepBoard(cfg.scratch, nm, b)
+      } else if (ref) {
+        b = models.readBoard(root, cfg.scratch, ref)
+        const errors = models.checkBoard(b)
+        if (errors.length) return text({ file: ref, errors, spec: 'mcp/README.md#models-boards' }, true)
+      } else {
+        const boards = models.listBoards(root, 500).concat(keptBoards(cfg))
+        return { content: [{ type: 'text', text: JSON.stringify({ boards, vox: vox.listVox(root, 2000), folder: root }) }], structuredContent: { boards } }
+      }
+      const board = models.resolveBoard(b, cfg.theme)
+      const info = Object.assign({ file: ref }, models.summary(board))
+      if (a.save !== undefined) {
+        if (!NAME_RE.test(String(a.save))) return text('a page name is letters, digits, - and _ only', true)
+        const file = path.join(cfg.scratch, a.save + '.html')
+        fs.writeFileSync(file, savedBoardHtml(cfg, ref, b, notes().public().filter((n) => n.model === ref)))
+        info.saved = { file, bytes: fs.statSync(file).size }
+      }
+      if (sim.viewer && sim.viewer.url) info.page = sim.viewer.url + 'vox?board=' + encodeURIComponent(ref)
+      const sheet = models.boardSheet(board, { view: a.view, every: !!a.every, size: a.size })
+      info.picture = (a.every ? 'a row an item, a column a view (' + board.views.map((v) => v.id).join(', ') + ')' : 'a row a group, its items left to right') + ', each ' + sheet.size + ' px'
+      return { content: [{ type: 'text', text: JSON.stringify(info) }, { type: 'image', data: sheet.png.toString('base64'), mimeType: 'image/png' }], structuredContent: { board: ref } }
+    }
     case 'creel_vox_data': return text(vox.voxData(vox.readVox(modelsRoot(cfg), a.file)))
     case 'creel_map': return text(await mapOf(sim, cfg))
     case 'creel_frames': return text(await frames(sim, a.since))
@@ -443,13 +492,13 @@ function main () {
       case 'tools/list': return reply({ tools: tools(cfg) })
       case 'resources/list': return reply({ resources: [
         { uri: VIEWER_URI, name: 'Creel viewer', description: 'The match as the agent runs it, with notes for the agent', mimeType: 'text/html;profile=mcp-app' },
-        { uri: VOX_URI, name: 'Creel models', description: 'The game\'s voxel models in 3D, with notes for the agent', mimeType: 'text/html;profile=mcp-app' }
+        { uri: VOX_URI, name: 'Creel models', description: 'The game\'s voxel models and models boards in 3D, to turn and compare, with picks and notes for the agent', mimeType: 'text/html;profile=mcp-app' }
       ] })
       case 'resources/read': {
         const uri = msg.params && msg.params.uri
         const page = { [VIEWER_URI]: viewerHtml, [VOX_URI]: voxHtml }[uri]
         if (!page) return fail(-32002, 'no resource ' + uri)
-        return reply({ contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: page('app'), _meta: { ui: { prefersBorder: true, csp: APP_CSP } } }] })
+        return reply({ contents: [{ uri, mimeType: 'text/html;profile=mcp-app', text: page('app', cfg), _meta: { ui: { prefersBorder: true, csp: APP_CSP } } }] })
       }
       case 'tools/call': {
         const p = msg.params || {}
