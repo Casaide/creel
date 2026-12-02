@@ -7,13 +7,19 @@
 //   creel check                       compile the game's programs (creel.json "check") and run its tests
 //   creel run [args ...]              run the game (creel.json "main") with stack traces; a crash's output is kept in
 //                                     .creel/crash-<time>.log ("stack_traces": false: compiled without them)
+//   creel lobster [args ...]          Lobster in the game's folder with Creel on its import path (any program: a sheet,
+//                                     an audit, a screenshot)
 //   creel mcp                         serve the game's MCP over stdio (what .mcp.json starts)
 //   creel replay <script.json> [out] [--html page.html]
 //                                     drive the headless sim from a script (mcp/creel-run.js); --html: the run as a page
 //   creel call <tool> ['<json>'] ...  MCP tools from the command line, one sim for the list (pictures saved: --out <dir>)
-//   creel update                      Creel's newest main, for a game that follows it rather than pinning a commit
+//   creel update                      the newest Creel the game uses: a vendored copy fetched again from its ref, or the
+//                                     installed one (a git clone pulled; an npm install says the command)
+//   creel vendor [<ref>] [--from <repo>] [--to <dir>] [--remove]
+//                                     keep Creel at a branch, tag or commit inside the game (vendor/creel by default),
+//                                     as plain files named in creel.json; --remove: back to the installed Creel
 //   creel addons                      the addons there are, and which the game uses
-//   creel add <addon>                 use an addon: into creel.json, and the import line to add
+//   creel add <addon>                 use an addon: into creel.json, which puts its folder on Lobster's import path
 //   creel pack <dir> [--sign <key>]   a mod or content pack as a zip, its pack.json checked, with a content hash;
 //                                     signed with a key from creel keygen, a .sig beside it
 //   creel keygen [name]               a signing key for packs: keys/<name>.key (keep it) and keys/<name>.pub (share it)
@@ -25,21 +31,28 @@
 //                                     (creel.json "android": { "id", "label", "sdk", "ndk" }), and the APK where ANDROID_HOME is set
 //   creel doctor                      what's found where: Lobster, its version, Creel, the game
 //
+// Creel is installed once (npm install -g github:Casaide/creel, or npm link in a clone) and games use that copy. A game
+// that keeps its own (creel vendor) names it in creel.json's "creel", and the installed creel hands every command to
+// that copy's, so the command, the MCP and the modules always match (#289). Each Lobster run gets --import for Creel's
+// src and the game's addons, so a game's sources need no import from "../creel/..." lines.
+//
 // The game's creel.json (found from the current folder up):
-//   { "name": "my-game", "creel": "creel", "lobster": "~/Dev/lobster/bin/lobster", "cwd": "src",
+//   { "name": "my-game", "lobster": "~/Dev/lobster/bin/lobster", "cwd": "src",
 //     "main": "game.lobster", "check": ["game.lobster", "mcp_server.lobster"],
 //     "tests": { "sim": ["{lobster}", "test_sim.lobster"] },
 //     "addons": { "synth": "0.1.0" },
 //     "ship": ["data", "assets"], "lobster_for": { "windows": "~/lobster-win/lobster.exe" }, "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
 //     "mcp": { "server": "mcp_server.lobster", "start_help": "...", "capture": [...] } }
-// LOBSTER in the environment overrides "lobster".
+// LOBSTER in the environment overrides "lobster". "creel": "vendor/creel" with "creel_vendored": { "from", "ref", "commit" }
+// is a vendored Creel (creel vendor writes both).
 'use strict'
 const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawnSync, spawn } = require('child_process')
 
-const CREEL = path.resolve(__dirname, '..')
+const { CREEL, lobsterImports, withImports } = require('./imports.js')
+const REPO = 'https://github.com/Casaide/creel.git'
 const home = (p) => (p && p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p)
 const say = (s) => process.stdout.write(s + '\n')
 const die = (s) => { process.stderr.write('creel: ' + s + '\n'); process.exit(2) }
@@ -65,8 +78,12 @@ function loadProject (need = true) {
   p.cwdAbs = path.resolve(p.root, p.cwd || '.')
   p.tests = p.tests || {}
   p.addons = p.addons || {}
+  p.imports = lobsterImports(p.addons)
   return p
 }
+
+// The Creel a game names in creel.json ("creel": a vendored copy, or an old submodule), as a folder; null: the installed one.
+const gameCreel = (p) => (p && p.creel ? path.resolve(p.root, p.creel) : null)
 
 function addons () {
   const out = {}
@@ -89,7 +106,7 @@ function flags (args, valued) {
   return [rest, f]
 }
 
-const fill = (args, p) => args.map((a) => a.replace('{lobster}', p.lobster))
+const fill = (args, p) => withImports(args, p.lobster, p.imports)
 
 function run (args, cwd) {
   const r = spawnSync(args[0], args.slice(1), { cwd, encoding: 'utf8', maxBuffer: 1 << 28 })
@@ -111,30 +128,26 @@ function cmdNew (args) {
   const from = { bare: 'bare', rts: 'plain' }[template]
   if (!from) die(`no template "${template}": bare (core alone, any game) or rts (with the RTS kit, fog and the isometric look)`)
   const root = path.resolve(dir)
-  // A folder may already hold git's files and Creel itself, as a submodule (git submodule add <creel> creel): then the
-  // game uses that Creel, at creel/ (#266).
-  const here = path.join(root, 'creel')
-  const inside = fs.existsSync(path.join(here, 'bin', 'creel.js'))
-  const allowed = new Set(['.git', '.gitmodules', '.gitignore', ...(inside ? ['creel'] : [])])
+  // (a folder with only git's files in it is fine: git init first, then creel new .)
+  const allowed = new Set(['.git', '.gitignore'])
   const extra = fs.existsSync(root) ? fs.readdirSync(root).filter((n) => !allowed.has(n)) : []
-  if (extra.length) die(root + ' is there and not empty (' + extra.slice(0, 5).join(', ') + '); only git\'s files and a creel/ of Creel may be')
-  const creelAt = inside ? here : CREEL
+  if (extra.length) die(root + ' is there and not empty (' + extra.slice(0, 5).join(', ') + '); only git\'s files may be')
   const src = path.join(root, 'src')
   fs.mkdirSync(path.join(src, 'hooks'), { recursive: true })
-  const creelRel = path.relative(root, creelAt).split(path.sep).join('/')
-  const fromSrc = path.relative(src, creelAt).split(path.sep).join('/')
+  const docs = 'https://github.com/Casaide/creel/blob/main'
   const tpl = path.join(CREEL, 'examples', from, 'src')
   for (const h of fs.readdirSync(path.join(tpl, 'hooks'))) fs.copyFileSync(path.join(tpl, 'hooks', h), path.join(src, 'hooks', h))
-  const mods = fs.readFileSync(path.join(tpl, 'sim_modules.lobster'), 'utf8').split('import from "../../../').join(`import from "${fromSrc}/`)
+  // The examples reach Creel's folders by path, as they live inside it; a game gets them on its import path instead (#289).
+  const mods = fs.readFileSync(path.join(tpl, 'sim_modules.lobster'), 'utf8').split('\n').filter((l) => !/^import from "\.\.\/\.\.\/\.\.\//.test(l)).join('\n')
   fs.writeFileSync(path.join(src, 'sim_modules.lobster'), mods)
   const bare = template === 'bare'
-  const ours = (f) => fs.readFileSync(path.join(tpl, f), 'utf8').split('examples/bare').join(name).split('gl.window("bare"').join(`gl.window("${name}"`).split('../../../mcp/README.md').join(`${creelRel}/mcp/README.md`)
+  const ours = (f) => fs.readFileSync(path.join(tpl, f), 'utf8').split('examples/bare').join(name).split('gl.window("bare"').join(`gl.window("${name}"`).split('../../../mcp/README.md').join(`${docs}/mcp/README.md`)
   if (bare) {
     // the match (its start and its tick), the MCP's side of it, and a window that rebuilds the agent's match for creel_capture
     for (const f of ['game_match.lobster', 'mcp_server.lobster', 'main.lobster']) fs.writeFileSync(path.join(src, f), ours(f))
   } else {
     fs.writeFileSync(path.join(src, 'mcp_server.lobster'), [
-      `// ${name}'s side of Creel's MCP (${creelRel}/mcp/README.md): how a match starts, steps and saves.`,
+      `// ${name}'s side of Creel's MCP (${docs}/mcp/README.md): how a match starts, steps and saves.`,
       'import sim_modules',
       'import mcp.serve',
       '',
@@ -174,7 +187,6 @@ function cmdNew (args) {
   const uses = bare ? [] : ['rts-kit', 'visibility', 'fog-look']
   const project = {
     name,
-    creel: creelRel,
     lobster: '~/Dev/lobster/bin/lobster',
     cwd: 'src',
     ...(bare ? { main: 'main.lobster' } : {}),
@@ -188,12 +200,12 @@ function cmdNew (args) {
     }
   }
   fs.writeFileSync(path.join(root, 'creel.json'), JSON.stringify(project, null, 2) + '\n')
-  fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { [name]: { command: 'node', args: [`${creelRel}/bin/creel.js`, 'mcp'] } } }, null, 2) + '\n')
+  fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { [name]: { command: 'creel', args: ['mcp'] } } }, null, 2) + '\n')
   fs.copyFileSync(path.join(CREEL, 'examples', 'plain', 'rules-contract.md'), path.join(root, 'rules-contract.md'))
-  fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](${creelRel})${bare ? '' : ' with the RTS kit'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
+  fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](https://github.com/Casaide/creel)${bare ? '' : ' with the RTS kit'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
   say(`made ${name} in ${root}`)
   say(`  creel.json, .mcp.json, src/sim_modules.lobster, src/mcp_server.lobster, src/test_game.lobster, src/hooks/`)
-  say(`  next: cd ${dir} && creel test   (creel is ${path.join(creelAt, 'bin', 'creel.js')}; npm link in ${creelAt} puts it on the PATH)`)
+  say(`  next: cd ${dir} && creel test   (on the Creel installed at ${CREEL}; creel vendor keeps a copy in the game instead)`)
 }
 
 function cmdTest (args) {
@@ -217,7 +229,7 @@ function cmdCheck () {
   const p = loadProject()
   let bad = 0
   for (const prog of p.check || []) {
-    const r = run([p.lobster, '--compile-only', prog], p.cwdAbs)
+    const r = run([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs)
     const errs = r.out.split('\n').filter((l) => /error:/.test(l))
     say(`${prog}: ${errs.length || r.code ? 'FAILED' : 'compiles'}`)
     if (errs.length || r.code) { bad++; say(errs.slice(0, 10).map((l) => '  ' + l).join('\n') || tail(r.out, 10)) }
@@ -233,7 +245,7 @@ function cmdRun (args) {
   const p = loadProject()
   if (!p.main) die('no "main" in creel.json')
   const flags = p.stack_traces === false ? [] : ['--runtime-stack-traces']
-  const argv = flags.concat([p.main], args.length ? ['--'].concat(args) : [])
+  const argv = flags.concat(p.imports, [p.main], args.length ? ['--'].concat(args) : [])
   const child = spawn(p.lobster, argv, { cwd: p.cwdAbs, stdio: ['inherit', 'pipe', 'pipe'] })
   let kept = ''
   const keep = (out) => (chunk) => {
@@ -329,13 +341,16 @@ function cmdCall (args) {
   })()
 }
 
-// Creel's newest main, for a game that follows it instead of pinning a commit (#266): the submodule's remote branch, or a
-// pull in a plain clone. Says what it moved from and to.
+// The newest Creel the game uses (#266, #289): a vendored copy fetched again from its ref; the installed one pulled when
+// it's a git clone (npm link), or the npm command to run when it isn't; an old submodule's remote branch. Says what it
+// moved from and to.
 function cmdUpdate () {
   const p = loadProject()
-  const dir = path.resolve(p.root, p.creel || 'creel')
+  if (p.creel_vendored) return vendor(p, p.creel_vendored.ref || 'main', p.creel_vendored.from || REPO, p.creel || 'vendor/creel')
+  const dir = gameCreel(p) || CREEL
   const head = () => (spawnSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim()
   const before = head()
+  if (!before && dir === CREEL) { say(`creel: installed at ${CREEL}, not a git clone: npm install -g github:Casaide/creel takes the newest`); return 0 }
   if (!before) die(`${dir} isn't a git checkout of Creel`)
   const rel = path.relative(p.root, dir)
   const sub = !rel.startsWith('..') && spawnSync('git', ['-C', p.root, 'config', '-f', '.gitmodules', '--get-regexp', 'path'], { encoding: 'utf8' }).stdout.split('\n').some((l) => l.split(' ')[1] === rel.split(path.sep).join('/'))
@@ -346,6 +361,66 @@ function cmdUpdate () {
   const after = head()
   say(before === after ? `creel: already at ${after}` : `creel: ${before} to ${after}${sub ? ' (commit the submodule to keep it)' : ''}`)
   return 0
+}
+
+// Creel at a ref, inside the game as plain files (#289): a choice a game makes to hold an older or newer Creel than the
+// installed one. The copy is whole, its commit named in creel.json, and the installed creel hands commands to it.
+function cmdVendor (argv) {
+  const [args, f] = flags(argv, ['from', 'to'])
+  const p = loadProject()
+  if (f.remove) {
+    const raw = JSON.parse(fs.readFileSync(p.file, 'utf8'))
+    if (!raw.creel_vendored) die('creel.json names no vendored Creel')
+    const dir = path.resolve(p.root, raw.creel)
+    if (path.relative(p.root, dir).startsWith('..')) die(`${dir} is outside the game: not removing it`)
+    fs.rmSync(dir, { recursive: true, force: true })
+    delete raw.creel
+    delete raw.creel_vendored
+    fs.writeFileSync(p.file, JSON.stringify(raw, null, 2) + '\n')
+    say(`creel: ${path.relative(p.root, dir)} removed; the game uses the installed Creel (${CREEL})`)
+    return 0
+  }
+  const was = p.creel_vendored || {}
+  return vendor(p, args[0] || was.ref || 'main', f.from || was.from || REPO, f.to || p.creel || 'vendor/creel')
+}
+
+function vendor (p, ref, from, to) {
+  const dir = path.resolve(p.root, to)
+  const rel = path.relative(p.root, dir).split(path.sep).join('/')
+  if (!rel || rel.startsWith('..')) die(`--to ${to}: a folder inside the game`)
+  const fromAbs = fs.existsSync(home(from)) ? path.resolve(home(from)) : from  // (a local clone, or a URL)
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'creel-vendor-'))
+  try {
+    const git = (a, cwd) => spawnSync('git', a, { cwd, encoding: 'utf8' })
+    let r = git(['clone', '--quiet', '--no-checkout', fromAbs, tmp])
+    if (r.status !== 0) die(`couldn't clone ${from}: ${(r.stderr || '').trim()}`)
+    const branch = git(['rev-parse', '--verify', '--quiet', 'origin/' + ref], tmp).status === 0  // (else a tag or a commit)
+    r = git(['checkout', '--quiet', branch ? 'origin/' + ref : ref], tmp)
+    if (r.status !== 0) die(`no ${ref} in ${from}: ${(r.stderr || '').trim()}`)
+    const commit = git(['rev-parse', 'HEAD'], tmp).stdout.trim()
+    if (!fs.existsSync(path.join(tmp, 'bin', 'creel.js'))) die(`${from} at ${ref} isn't Creel (no bin/creel.js)`)
+    const old = p.creel_vendored ? path.resolve(p.root, p.creel || '') : null
+    const before = old === dir ? p.creel_vendored.commit : null
+    if (old && old !== dir && !path.relative(p.root, old).startsWith('..')) fs.rmSync(old, { recursive: true, force: true })
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(path.dirname(dir), { recursive: true })
+    fs.cpSync(tmp, dir, { recursive: true, filter: (x) => path.basename(x) !== '.git' })
+    const raw = JSON.parse(fs.readFileSync(p.file, 'utf8'))
+    const next = { name: raw.name, creel: rel, creel_vendored: { from, ref, commit } }
+    for (const [k, v] of Object.entries(raw)) if (!(k in next)) next[k] = v
+    fs.writeFileSync(p.file, JSON.stringify(next, null, 2) + '\n')
+    const short = commit.slice(0, 12)
+    say(before && before !== commit ? `creel: ${rel} from ${before.slice(0, 12)} to ${short} (${ref})` : before ? `creel: ${rel} already at ${short} (${ref})` : `creel: ${rel} is Creel ${ref} at ${short}; every creel command here runs it`)
+    return 0
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
+}
+
+// Lobster with Creel on its import path, in the game's folder: any program of the game's, as creel run runs main.
+function cmdLobster (args) {
+  const p = loadProject()
+  const r = spawnSync(p.lobster, p.imports.concat(args), { cwd: p.cwdAbs, stdio: 'inherit' })
+  if (r.error) die(`${p.lobster}: ${r.error.message}`)
+  return r.status === null ? 1 : r.status
 }
 
 function cmdReplay (args) {
@@ -360,7 +435,7 @@ function cmdAddons () {
   for (const [n, a] of Object.entries(addons()).sort()) {
     const used = p && p.addons[n] ? ' (used)' : ''
     say(`${n} ${a.version}${used}: ${a.summary}`)
-    say(`  requires ${a.requires.join(', ')}; ${a.status === 'moved' ? 'import from "<creel>/' + a.import_from + '"' : 'in src/ for now: nothing to add'}`)
+    say(`  requires ${a.requires.join(', ')}; ${a.status === 'moved' ? a.import_from + ' on the import path once added' : 'in src/ for now'}`)
   }
 }
 
@@ -376,12 +451,9 @@ function cmdAdd (args) {
   raw.addons = raw.addons || {}
   for (const x of want) raw.addons[x] = all[x].version
   fs.writeFileSync(p.file, JSON.stringify(raw, null, 2) + '\n')
-  say(`${want.join(', ')} in creel.json`)
-  const creelFromSrc = path.relative(p.cwdAbs, CREEL).split(path.sep).join('/')
+  say(`${want.join(', ')} in creel.json: their folders are on Lobster's import path in every creel command`)
   for (const x of want) {
-    if (all[x].status !== 'moved') continue
-    say(`  ${x}: import from "${creelFromSrc}/${all[x].import_from}" beside the game's import from Creel's src, then its modules`)
-    if (all[x].entry) say(`    and import ${all[x].entry} after lib.world: that installs it`)
+    if (all[x].status === 'moved' && all[x].entry) say(`  ${x}: import ${all[x].entry} after lib.world: that installs it`)
   }
 }
 
@@ -510,7 +582,7 @@ function cmdBuild (argv) {
   fs.mkdirSync(out, { recursive: true })
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
-  const r = run([p.lobster, '--rpak', prog], p.cwdAbs)
+  const r = run([p.lobster, '--rpak', ...p.imports, prog], p.cwdAbs)
   if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
   fs.renameSync(pak, path.join(out, 'default.lpak'))
   const bin = path.basename(runner)
@@ -553,7 +625,7 @@ function buildAndroid (p, prog) {
   // the pak (the data; the code goes in as C++)
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
-  let r = run([p.lobster, '--pak', prog], p.cwdAbs)
+  let r = run([p.lobster, '--pak', ...p.imports, prog], p.cwdAbs)
   if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
   const assets = path.join(out, 'app', 'src', 'main', 'assets')
   fs.mkdirSync(assets, { recursive: true })
@@ -567,7 +639,7 @@ function buildAndroid (p, prog) {
   // the code, as C++ (Lobster writes it into its own dev/compiled_lobster)
   const cpp = path.join(lsrc, 'dev', 'compiled_lobster', 'src', 'compiled_lobster.cpp')
   fs.rmSync(cpp, { force: true })
-  r = run([p.lobster, '--cpp', prog], p.cwdAbs)
+  r = run([p.lobster, '--cpp', ...p.imports, prog], p.cwdAbs)
   if (!fs.existsSync(cpp)) { say(`${prog}: didn't compile to C++`); say(tail(r.out, 20)); return 1 }
   const jni = path.join(out, 'app', 'jni')
   fs.copyFileSync(cpp, path.join(jni, 'compiled_lobster.cpp'))
@@ -621,13 +693,31 @@ function cmdDoctor () {
   say(`node: ${process.version}`)
   if (p) {
     say(`game: ${p.name} (${p.file})`)
-    const pinned = p.creel ? path.resolve(p.root, p.creel) : null
-    if (pinned && pinned !== CREEL) say(`  creel.json's creel is ${pinned}, but this is ${CREEL}`)
+    const own = gameCreel(p)
+    const v = p.creel_vendored
+    if (!own) say(`  uses the installed Creel (${CREEL})`)
+    else if (!fs.existsSync(path.join(own, 'bin', 'creel.js'))) say(`  creel.json's creel is ${own}, which isn't there: creel vendor fetches it${v ? '' : ', or take "creel" out to use the installed one'}`)
+    else say(`  uses its own Creel at ${own}${v ? ` (vendored: ${v.ref} at ${String(v.commit).slice(0, 12)})` : ''}${own === CREEL ? '' : `, not the installed ${CREEL}`}`)
     say(`  tests: ${Object.keys(p.tests).join(', ') || 'none'}; addons: ${Object.keys(p.addons).join(', ') || 'none'}`)
   } else say('game: none here (creel new <dir>)')
 }
 
+// A game that names its own Creel gets that copy's creel for everything but what picks the copy (#289).
+const OWN = new Set(['new', 'vendor', 'update', 'doctor', 'help', '--help', undefined])
+function handOver (argv) {
+  if (OWN.has(argv[0]) || process.env.CREEL_HANDED) return null
+  const p = loadProject(false)
+  const own = gameCreel(p)
+  if (!own || own === CREEL) return null
+  const cli = path.join(own, 'bin', 'creel.js')
+  if (!fs.existsSync(cli)) die(`creel.json's creel is ${own}, which isn't there: creel vendor fetches it${p.creel_vendored ? '' : ', or take "creel" out of creel.json to use the installed one'}`)
+  const r = spawnSync(process.execPath, [cli].concat(argv), { stdio: 'inherit', env: { ...process.env, CREEL_HANDED: '1' } })
+  return r.status === null ? 1 : r.status
+}
+
 function main (argv) {
+  const handed = handOver(argv)
+  if (handed !== null) return handed
   const [cmd, ...args] = argv
   switch (cmd) {
     case 'new': return cmdNew(args)
@@ -638,6 +728,8 @@ function main (argv) {
     case 'replay': return cmdReplay(args)
     case 'call': return cmdCall(args)
     case 'update': return cmdUpdate()
+    case 'vendor': return cmdVendor(args)
+    case 'lobster': return cmdLobster(args)
     case 'addons': return cmdAddons()
     case 'add': return cmdAdd(args)
     case 'doctor': return cmdDoctor()

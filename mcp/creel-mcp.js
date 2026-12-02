@@ -13,6 +13,7 @@ const fs = require('fs')
 const os = require('os')
 const path = require('path')
 const { spawn } = require('child_process')
+const { lobsterImports } = require('../bin/imports.js')
 const { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, savedBoardHtml, modelsRoot } = require('./viewer.js')
 const vox = require('./vox.js')
 const models = require('./models.js')
@@ -36,6 +37,7 @@ function loadConfig (file) {
   const root = path.dirname(path.resolve(file))
   cfg.root = root
   cfg.lobster = home(process.env.LOBSTER || cfg.lobster || 'lobster')
+  cfg.imports = lobsterImports(cfg.addons)  // (Creel's folders on Lobster's import path: #289)
   cfg.cwd = path.resolve(root, cfg.cwd || '.')
   cfg.scratch = path.resolve(root, home(process.env.CREEL_SCRATCH || cfg.scratch || path.join(os.tmpdir(), 'creel-mcp', String(cfg.name || path.basename(root)).replace(/[^A-Za-z0-9_-]/g, '_'))))  // (each game its own: notes, saves)
   cfg.tests = cfg.tests || {}
@@ -51,9 +53,11 @@ function loadConfig (file) {
 
 // {lobster}, {save}, {png}, {scratch} in a configured command, and {start.<key>}: that arg of the last creel_start (a list
 // joined by commas). An argument whose {start.<key>} is missing or empty is left out ("mods:{start.mods}" with no mods).
+// {lobster} as an argument of its own is Lobster and then Creel's import path (vars.imports).
 function fill (args, vars, start) {
   const out = []
   for (const a of args) {
+    if (a === '{lobster}' && vars.imports) { out.push(vars.lobster, ...vars.imports); continue }
     let empty = false
     const v = a.replace(/\{([\w.]+)\}/g, (m, k) => {
       if (k.startsWith('start.')) {
@@ -87,7 +91,7 @@ class Sim {
 
   start () {
     if (this.proc) return this.ready
-    const proc = spawn(this.cfg.lobster, [this.cfg.server], { cwd: this.cfg.cwd, stdio: ['pipe', 'pipe', 'pipe'] })
+    const proc = spawn(this.cfg.lobster, (this.cfg.imports || []).concat([this.cfg.server]), { cwd: this.cfg.cwd, stdio: ['pipe', 'pipe', 'pipe'] })
     this.proc = proc
     let buf = ''
     let readyOk, readyFail
@@ -438,14 +442,14 @@ async function call (cfg, sim, name, a) {
         if (!r.ok) return text(r.error, true)
       }
       const extra = Object.entries(a.args || {}).map(([k, v]) => String(k) + ':' + String(v)).filter(s => /^[\w.,:-]+$/.test(s))
-      const res = await run(fill(cfg.capture, { lobster: cfg.lobster, save, replay, png, tick: String(sim.tick), scratch: cfg.scratch }, sim.startArgs).concat(extra), cfg.cwd, cfg.timeout_s)
+      const res = await run(fill(cfg.capture, { lobster: cfg.lobster, imports: cfg.imports, save, replay, png, tick: String(sim.tick), scratch: cfg.scratch }, sim.startArgs).concat(extra), cfg.cwd, cfg.timeout_s)
       if (!fs.existsSync(png)) return text('no picture (exit ' + res.code + '): ' + res.out.slice(-2000), true)
       return { content: [{ type: 'image', data: fs.readFileSync(png).toString('base64'), mimeType: 'image/png' }] }
     }
     case 'creel_run_tests': {
       const suite = cfg.tests[a.suite]
       if (!suite) return text('no suite "' + a.suite + '"', true)
-      const res = await run(fill(suite, { lobster: cfg.lobster, scratch: cfg.scratch }), cfg.cwd, cfg.timeout_s)
+      const res = await run(fill(suite, { lobster: cfg.lobster, imports: cfg.imports, scratch: cfg.scratch }), cfg.cwd, cfg.timeout_s)
       return text({ suite: a.suite, exit: res.code, passed: res.code === 0, tail: res.out.split('\n').filter(l => !/warning/.test(l)).slice(-40).join('\n') }, res.code !== 0)
     }
   }

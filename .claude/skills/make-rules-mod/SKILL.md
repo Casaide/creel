@@ -6,8 +6,8 @@ description: Make or change the rules of a game or mod on Creel (an economy, a t
 # Make a rules mod
 
 A rules mod is a pack whose data and Lua change how the game plays. Each rule is written down, tested and then coded, in
-that order. The engine is never changed for one pack's rule. A game on Creel has Creel as a submodule at `creel/`, so the
-paths below are under it there.
+that order. The engine is never changed for one pack's rule. A game on Creel uses an installed Creel (`creel doctor` says
+where) or one vendored at `vendor/creel`, so the paths below are under that folder.
 
 Read first: `docs/rules-contract.md` (the template), `docs/lua.md` (hooks, the API, `process{}`, a pack's own tests) and
 CONTRIBUTING.md's "What belongs in Creel".
@@ -58,7 +58,7 @@ Run a match headless with the runner. Here's a script: it starts from the mod's 
 invariants on, then reads the buildings and the delivery events.
 
 ```
-node creel/mcp/creel-run.js creel-mcp.json run.json out.json
+creel replay run.json out.json
 ```
 
 The same script must give the same JSON every time. A save resumed must give the same hashes as the run that wasn't

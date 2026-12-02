@@ -44,7 +44,7 @@ mcp_serve()
 It also adds an `.mcp.json`, so that Claude Code in the game's folder offers the server:
 
 ```json
-{ "mcpServers": { "my-game": { "command": "node", "args": ["creel/mcp/creel-mcp.js", "creel-mcp.json"] } } }
+{ "mcpServers": { "my-game": { "command": "creel-mcp", "args": ["creel-mcp.json"] } } }
 ```
 
 `LOBSTER` in the environment overrides `lobster`, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}`, `{tick}` and `{scratch}`, and a capture command `{replay}` too. They can
@@ -197,7 +197,7 @@ viewer, the models page, and their saved pages wear it; a board's own `theme` go
 window or GPU, and prints one JSON document:
 
 ```
-node creel/mcp/creel-run.js creel-mcp.json run.json [out.json] [--html page.html]
+creel-run creel-mcp.json run.json [out.json] [--html page.html]
 ```
 
 ```json

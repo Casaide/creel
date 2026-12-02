@@ -12,12 +12,12 @@ Off-the-shelf systems a game can take or leave, built only on core's public API 
 | `modules` | The Lobster modules it owns. |
 | `systems` | The schedule systems it registers (`core/schedule`), by name. |
 | `files` | Anything else it owns (a sidecar, assets). |
-| `import_from` | Where its modules live, for a game's `import from "<creel>/<import_from>"` (default `addons/<name>/src`). |
+| `import_from` | Where its modules live: the folder the `creel` command puts on Lobster's import path (default `addons/<name>/src`). |
 | `status` | `moved` when its modules live under its folder; `mapped` while they still sit in `src/` on their way here. |
 | `entry` | The module that installs it (`core/schedule`'s `addon_install`), imported after `lib.world`. |
 
-A game uses an addon by importing from its folder (`import from "../creel/addons/synth"`, then `import audio.synth`) and
-naming it in its `creel.json` (`creel add <addon>` says the lines). An addon with systems has an entry module: importing
+A game uses an addon by naming it in its `creel.json` (`creel add <addon>`): every Lobster run the `creel` command and the
+MCP make then has its folder on the import path, and the game imports its modules by name (`import audio.synth`). An addon with systems has an entry module: importing
 it calls `addon_install`, and the default schedule runs each installer once core's systems are in, so the addon puts
 its systems where it wants them and adds its steps to the match's start (`start_add`).
 
