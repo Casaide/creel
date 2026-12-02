@@ -70,7 +70,7 @@ creel new my-game         # a game on core alone that compiles and passes its fi
                           # up, hooks, a window on its bodies (--template rts: with the RTS kit, fog and the iso look)
 creel check               # compile the game's programs, then run its tests
 creel test [suite]        # the game's test suites (creel.json "tests")
-creel run                 # the game (creel.json "main")
+creel run                 # the game (creel.json "main"); a crash leaves .creel/crash-<time>.log with its stack trace
 creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
 creel replay run.json     # drive the headless sim from a script (--html page.html: the run as a page that plays it)
 creel call start '{"args":{}}' step '{"ticks":600}' bodies   # the MCP's tools from the command line, on one sim

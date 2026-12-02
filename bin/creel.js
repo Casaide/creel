@@ -5,7 +5,8 @@
 //                                     test; bare is core alone (any game), rts adds the RTS kit, fog and the isometric look
 //   creel test [suite ...]            run the game's test suites (creel.json "tests"), all by default
 //   creel check                       compile the game's programs (creel.json "check") and run its tests
-//   creel run [args ...]              run the game (creel.json "main")
+//   creel run [args ...]              run the game (creel.json "main") with stack traces; a crash's output is kept in
+//                                     .creel/crash-<time>.log ("stack_traces": false: compiled without them)
 //   creel mcp                         serve the game's MCP over stdio (what .mcp.json starts)
 //   creel replay <script.json> [out] [--html page.html]
 //                                     drive the headless sim from a script (mcp/creel-run.js); --html: the run as a page
@@ -226,11 +227,36 @@ function cmdCheck () {
   return cmdTest([]) || (bad ? 1 : 0)
 }
 
+// The game, compiled with code locations and stack traces (#287; creel.json "stack_traces": false: without), its output
+// passed through and its tail kept: on an error exit, written to .creel/crash-<time>.log beside creel.json.
 function cmdRun (args) {
   const p = loadProject()
   if (!p.main) die('no "main" in creel.json')
-  const r = spawnSync(p.lobster, [p.main].concat(args.length ? ['--'].concat(args) : []), { cwd: p.cwdAbs, stdio: 'inherit' })
-  return r.status === null ? 1 : r.status
+  const flags = p.stack_traces === false ? [] : ['--runtime-stack-traces']
+  const argv = flags.concat([p.main], args.length ? ['--'].concat(args) : [])
+  const child = spawn(p.lobster, argv, { cwd: p.cwdAbs, stdio: ['inherit', 'pipe', 'pipe'] })
+  let kept = ''
+  const keep = (out) => (chunk) => {
+    out.write(chunk)
+    kept = (kept + chunk.toString('utf8')).slice(-(1 << 16))
+  }
+  child.stdout.on('data', keep(process.stdout))
+  child.stderr.on('data', keep(process.stderr))
+  return new Promise((resolve) => {
+    child.on('error', (e) => { say(`creel run: ${p.lobster}: ${e.message}`); resolve(1) })
+    child.on('close', (code, signal) => {
+      const status = code === null ? 1 : code
+      if (status !== 0) {
+        const dir = path.join(p.root, '.creel')
+        fs.mkdirSync(dir, { recursive: true })
+        if (!fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), '*\n')
+        const file = path.join(dir, `crash-${new Date().toISOString().replace(/[:.]/g, '-')}.log`)
+        fs.writeFileSync(file, `${[p.lobster].concat(argv).join(' ')}\n(in ${p.cwdAbs}; exit ${signal || code})\n\n${kept}`)
+        say(`crash log: ${path.relative(process.cwd(), file) || file}`)
+      }
+      resolve(status)
+    })
+  })
 }
 
 function cmdMcp () {
@@ -632,5 +658,6 @@ if (require.main === module) {
   process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); throw e })
   const code = main(process.argv.slice(2))
   if (typeof code === 'number') process.exitCode = code
+  else if (code && typeof code.then === 'function') code.then((c) => { process.exitCode = c })
 }
 module.exports = { main, findProject, addons }
