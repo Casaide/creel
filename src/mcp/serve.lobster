@@ -199,7 +199,7 @@ def mcp_unit(i:int) -> JV:
     o.set("x", jint(u_x[i]))
     o.set("y", jint(u_y[i]))
     o.set("hp", jint(u_hp[i]))
-    for([ "task", "target", "carry", "carry_kind", "work" ]) n:  // (an addon's: the RTS kit's, #272, #273)
+    for([ "task", "target", "carry", "carry_kind", "work" ]) n:  // (an addon's: the strategy addon's, #272, #273)
         let v, has = column_value("unit", n, i)
         if has: o.set(n, jint(v))
     o.set("moving", jint(u_moving[i]))

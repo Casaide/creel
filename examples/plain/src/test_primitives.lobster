@@ -209,8 +209,8 @@ check(ek > EV_EXPIRED and ek < EV_PACK and event_kind_add("docked") == ek and ev
 
 // ---- columns by name
 check(unit_column_names().length == unit_columns().length and building_column_names().length == building_columns().length and BODY_COLUMN_NAMES.length == body_columns().length, "every engine column has a name")
-check((find(unit_column_names()): _ == "carry") >= UNIT_COLUMN_NAMES.length and (find(columns_all()): _.name == "carry" and _.owner == "rts-kit") >= 0,
-      "the RTS kit adds its own unit columns after core\'s (#272)")
+check((find(unit_column_names()): _ == "carry") >= UNIT_COLUMN_NAMES.length and (find(columns_all()): _.name == "carry" and _.owner == "strategy") >= 0,
+      "the strategy addon adds its own unit columns after core\'s (#272)")
 check(kit_unit_layout().length == 57 and kit_building_layout().length == 15 and UNIT_HASHED == 47,
       "the kit\'s layout keeps unit_fields order: scenario files and hashes as before")
 let hpv, hpok = column_value("unit", "x", 0)

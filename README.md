@@ -7,7 +7,7 @@
 
 <h1 align="center">Creel</h1>
 
-A deterministic, lockstep game engine, written in [Lobster](https://github.com/aardappel/lobster), with an RTS kit
+A deterministic, lockstep game engine, written in [Lobster](https://github.com/aardappel/lobster), with a strategy addon
 among its addons. It was built for Age of Anything and split out of it so other games can stand on it: Smyana, a
 survival game, runs on it too. Core holds what any engine has plus what keeps the sim deterministic; addons hold
 off-the-shelf systems a game can take or leave; the rest is each game's ([docs/architecture.md](docs/architecture.md)).
@@ -30,7 +30,7 @@ changes without notice.
 - **Playing** (`src/game`): the camera, selection and orders, control groups, placing buildings and walls, the
   minimap.
 - **Network** (`src/net`): lockstep over TCP, and finding games on the local network.
-- **Sound** (`src/game/audio.lobster`, and the `synth` addon in `addons/synth`): the in-game player, and an offline synth.
+- **Sound** (`src/game/audio.lobster`, and the `audio-synth` addon in `addons/audio-synth`): the in-game player, and an offline synth.
 
 ## Docs
 
@@ -55,7 +55,7 @@ path (`--import`), so `import lib.world`, `import audio.synth` and the rest find
 game's sources. Run any program of the game's through it: `creel run` for its main, `creel lobster <program>` for the
 rest. The game brings its
 data, its main program, and the functions Creel calls into: the sim's hooks. `examples/bare` is a game on core alone
-(an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the RTS kit, its hooks
+(an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the strategy addon, its hooks
 (`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`). The examples' versions do nothing.
 
 Creel needs the `master` branch of [this Lobster fork](https://github.com/Drache93/lobster), which is upstream Lobster
@@ -71,7 +71,7 @@ plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the co
 
 ```
 creel new my-game         # a game on core alone that compiles and passes its first test: creel.json, the MCP wired
-                          # up, hooks, a window on its bodies (--template rts: with the RTS kit, fog and the iso look)
+                          # up, hooks, a window on its bodies (--template rts: with the strategy addon, fog and the iso look)
 creel check               # compile the game's programs, then run its tests
 creel test [suite]        # the game's test suites (creel.json "tests")
 creel run                 # the game (creel.json "main"); a crash leaves .creel/crash-<time>.log with its stack trace

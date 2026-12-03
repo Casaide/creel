@@ -1,8 +1,7 @@
 // Every module of the sim, the bots, the match start and Lua for mods: what a headless program imports.
 import from "../../../src"
-import from "../../../addons/rts-kit"
-import from "../../../addons/visibility"
-import from "../../../addons/fog-look"
+import from "../../../addons/strategy"
+import from "../../../addons/fog"
 import std
 import vec
 import dictionary
@@ -53,7 +52,7 @@ import gen.start
 import lua.lua
 import lua.api
 import hooks.active
-import rts_kit  // (the addons install themselves: after every module their systems reach)
+import strategy  // (the addons install themselves: after every module their systems reach)
 import visibility
 
 let SIM_MODULES = true  // (a file of imports alone doesn't compile)

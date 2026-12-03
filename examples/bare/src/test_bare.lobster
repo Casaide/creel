@@ -1,4 +1,4 @@
-// Core alone, headless: a game with no addon at all (no RTS kit, no fog) starts an empty world, spawns bodies, steps,
+// Core alone, headless: a game with no addon at all (no strategy addon, no fog) starts an empty world, spawns bodies, steps,
 // hashes the same twice and ends a match. ../../../check.sh runs it.
 //   lobster test_bare.lobster
 import sim_modules
@@ -25,7 +25,7 @@ check(u_id.length == 0 and b_id.length == 0, "nothing standing on it")
 check(unit_column_names().length == UNIT_COLUMN_NAMES.length and building_column_names().length == BUILDING_COLUMN_NAMES.length,
       "a unit and a building have core\'s columns alone, no addon\'s (#272)")
 check((find(unit_column_names()): _ == "carry") < 0 and (find(unit_column_names()): _ == "task") < 0 and (find(unit_column_names()): _ == "foe") < 0,
-      "no carrying, tasks or foes without the RTS kit (#272, #273)")
+      "no carrying, tasks or foes without the strategy addon (#272, #273)")
 let a = body_spawn(0, 1, 10000, 10000, 100, 0, 500, 0, 1, 1, 0)
 check(a > 0 and bd_id.length == 1, "a body spawns: {a}")
 let t0 = tick

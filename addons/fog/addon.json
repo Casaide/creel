@@ -1,0 +1,19 @@
+{
+  "name": "fog",
+  "version": "0.1.0",
+  "summary": "Fog of war: what each team sees and has seen, per cell, from its units' and buildings' sight, restamped on a cycle, with line of sight over levels and blockers (import visibility: headless, no drawing); and, if a game wants it, how the fog looks: shades for ground, props and the fog mesh from what a player sees (import game.fog_look).",
+  "requires": [
+    "core"
+  ],
+  "modules": [
+    "addons/fog/lib/fog.lobster",
+    "addons/fog/visibility.lobster",
+    "addons/fog/game/fog_look.lobster"
+  ],
+  "systems": [
+    "fog"
+  ],
+  "status": "moved",
+  "import_from": "addons/fog",
+  "entry": "visibility"
+}

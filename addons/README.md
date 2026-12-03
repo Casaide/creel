@@ -33,9 +33,13 @@ check, and so does a listed one that no longer crosses, so the list only shrinks
 
 | Addon | What | Status |
 | --- | --- | --- |
-| `visibility` | Fog of war's sim side: who sees which cells | moved: `import visibility` installs it |
-| `fog-look` | How the fog looks | moved |
-| `rts-kit` | Combat, gathering, carrying, recipes, research, win rules, the bot, RTS controls | mapped |
-| `iso-world` | The isometric look: ground, relief, doodads, voxel units | mapped |
-| `synth` | Sound made from numbers, rendered offline | moved |
-| `transport-swarm` | Matches over a peer-to-peer swarm | mapped |
+| `fog` | Fog of war: who sees which cells (`import visibility`, headless), and how the fog looks (`import game.fog_look`) | moved: `import visibility` installs it |
+| `strategy` | Real-time strategy: combat, gathering, carrying, recipes, research, win rules, the bot, the controls | moved: `import strategy` installs it |
+| `iso` | The isometric look: ground, relief, doodads, voxel units | moved |
+| `audio-synth` | Sound made from numbers, rendered offline | moved |
+| `net-p2p` | Matches over a peer-to-peer swarm | moved (its `sidecar/` still at Creel's root) |
+
+The names say what kind of module each is, as an engine names them (#293). A game's `creel.json` that still says an
+old one (`rts-kit`, `iso-world`, `visibility`, `fog-look`, `synth`, `transport-swarm`) gets the new one, and
+`creel check` says what it's called now. The fog addon is one with two modules so a headless program (an agent's
+match, a replay, a server) imports the sight rules and no drawing, and a game can draw fog its own way.

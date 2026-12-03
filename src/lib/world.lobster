@@ -66,7 +66,7 @@ def commands_set(owner:string, names:[string], run:command_fn): command_runners 
 
 def command_names() -> [string]: return if command_runners.length: command_runners[0].names else: []::string
 
-// The state's hash, in place of core's (an addon whose state is the match's: the RTS kit's covers all of it).
+// The state's hash, in place of core's (an addon whose state is the match's: the strategy addon's covers all of it).
 def state_hash_set(owner:string, run:hash_fn): hashers = [ Hasher { owner, run } ]
 
 def command_run(c:Cmd):
@@ -134,7 +134,7 @@ def step():
     tick++
 
 // Core's systems (#264), in World.step's order: Lua's hooks, the spatial index, the tile map, movement, bodies. Then the
-// addons the program imported install theirs, in import order (the RTS kit's around these, visibility's fog after the
+// addons the program imported install theirs, in import order (the strategy addon's around these, the fog addon's after the
 // kit's "match"). A game adds its own, or takes one out, after this and before the first tick.
 var units_before_fight = 0  // unit_changes before healing and fighting: the spatial index is rebuilt if they changed it
 
@@ -157,7 +157,7 @@ def sim_schedule():
     schedule_add("paths", "core"): solve_queued()
     schedule_add("bodies", "core"): bodies_tick()
     schedule_add("attachments", "core"): attachments_tick()
-    installs_run()  // (the addons the program imported: the RTS kit, then visibility's fog after "match")
+    installs_run()  // (the addons the program imported: the strategy addon, then the fog addon's after "match")
 
 var trace_tick = -1
 
@@ -176,7 +176,7 @@ def zeros(n:int) -> [int]: return map(n): 0
 
 // An empty world of w by h tiles for `players` players, each on its own team, with no scenario file: one terrain
 // ("ground"), every cell open, nothing standing anywhere. A game that isn't built from a map (ships in open space, a
-// board, an arena) starts here and spawns its bodies; the RTS kit's start_world loads a whole scenario instead.
+// board, an arena) starts here and spawns its bodies; the strategy addon's start_world loads a whole scenario instead.
 def world_new(w:int, h:int, players:int):
     for(unit_columns()) col: col.remove_range(0, col.length)
     for(building_columns()) col: col.remove_range(0, col.length)

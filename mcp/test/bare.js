@@ -1,4 +1,4 @@
-// Drives creel-mcp.js against examples/bare (core alone: no RTS kit, no fog), as an agent making a game that isn't an
+// Drives creel-mcp.js against examples/bare (core alone: no strategy addon, no fog), as an agent making a game that isn't an
 // RTS would: start an empty world with bodies, step, look, query, ask Lua, rewind. Run by check.sh:
 //   LOBSTER=<lobster> node mcp/test/bare.js
 'use strict'
@@ -59,10 +59,10 @@ async function main () {
   check(!ev.isError && body(ev).values[0] === 602, 'core\'s Lua reads the match (' + JSON.stringify(body(ev)) + ')')
   const schema = body(await tool('creel_schema', {}))
   const colOwners = new Set(schema.columns.map(c => c.owner))
-  check(!colOwners.has('rts-kit') && schema.columns.some(c => c.name === 'hp' && c.per === 'unit'), 'no RTS kit: only core\'s columns (' + [...colOwners] + ')')
+  check(!colOwners.has('strategy') && schema.columns.some(c => c.name === 'hp' && c.per === 'unit'), 'no strategy addon: only core\'s columns (' + [...colOwners] + ')')
   check(!list.includes('creel_buildings') && !list.includes('creel_players') && !list.includes('creel_cell') && list.includes('creel_units'), 'and none of the kit\'s tools (' + list.join(' ') + ')')
   const kitTool = await tool('creel_cell', { cx: 0, cy: 0 })
-  check(kitTool.isError && /RTS kit/.test(body(kitTool)), 'a kit tool called anyway says why not')
+  check(kitTool.isError && /strategy addon/.test(body(kitTool)), 'a kit tool called anyway says why not')
   const owners = new Set(schema.systems.map(s => s.owner))
   check(owners.size === 1 && owners.has('core'), 'only core\'s systems run (' + [...owners] + ')')
   const inv = body(await tool('creel_invariants', {}))

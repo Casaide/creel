@@ -37,8 +37,9 @@ and every change lands in exactly one of them. Ask these questions in order; the
    audio, networking, scripting hooks.
 3. **Is it a whole system many games would take off the shelf, but with an opinion about what things are?** Then it's
    a **first-party addon** in `addons/`, built only on core's public API, so a game can leave it out, replace it or
-   fork it, and a mod can extend it through its hooks. Examples: fog of war (the visibility tech and its look are two
-   addons), an RTS kit (orders, combat, an economy of carriers and requests, tech, bots), the isometric voxel look.
+   fork it, and a mod can extend it through its hooks. Examples: fog of war (`fog`: its sight rules headless, its look a
+   module of its own), real-time strategy (`strategy`: orders, combat, an economy of carriers and requests, tech,
+   bots), the isometric voxel look (`iso`).
 
 Everything else is the game's, in its own code, its data or its Lua. A rule that names a good, a trade, a building, a
 number or an order of priorities is never core.

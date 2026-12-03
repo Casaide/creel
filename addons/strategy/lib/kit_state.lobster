@@ -1,5 +1,5 @@
-// ------------------------------------------------------------------ the RTS kit's own state (#268)
-// What only the RTS kit reads and writes: combat's and the economy's rules, unit and building types' kit-only fields,
+// ------------------------------------------------------------------ the strategy addon's own state (#268)
+// What only the strategy addon reads and writes: combat's and the economy's rules, unit and building types' kit-only fields,
 // heroes, trade, garrisons, walls and bridges, animals, trails, the kit's event kinds and its own per-unit and per-building
 // columns (#272). It moved here from core's lib/state so a game on core alone doesn't carry it.
 // The kit's modules import it first, so it's declared before they use it; build/globals saves it with the rest.
@@ -343,11 +343,11 @@ var b_cooldown = []::int  // shooting buildings: ticks until the next volley
 let KIT_UNIT_COLUMNS = [ "foe", "stance", "posture", "amx", "amy", "amc", "task", "home", "gspot", "work", "reach", "rx0", "ry0",
     "rx1", "ry1", "perch", "cooldown", "gx", "gy", "target", "carry_kind", "carry", "patient", "route", "ready", "wgoal", "wnext",
     "wexit", "wtime", "hull", "lx", "ly" ]
-unit_columns_add("rts-kit", KIT_UNIT_COLUMNS): [ u_foe, u_stance, u_posture, u_amx, u_amy, u_amc, u_task, u_home, u_gspot, u_work,
+unit_columns_add("strategy", KIT_UNIT_COLUMNS): [ u_foe, u_stance, u_posture, u_amx, u_amy, u_amc, u_task, u_home, u_gspot, u_work,
     u_reach, u_rx0, u_ry0, u_rx1, u_ry1, u_perch, u_cooldown, u_gx, u_gy, u_target, u_carry_kind, u_carry, u_patient, u_route,
     u_ready, u_wgoal, u_wnext, u_wexit, u_wtime, u_hull, u_lx, u_ly ]
 let KIT_BUILDING_COLUMNS = [ "train", "rally_x", "rally_y", "cooldown" ]
-building_columns_add("rts-kit", KIT_BUILDING_COLUMNS): [ b_train, b_rally_x, b_rally_y, b_cooldown ]
+building_columns_add("strategy", KIT_BUILDING_COLUMNS): [ b_train, b_rally_x, b_rally_y, b_cooldown ]
 
 // The kit's layout of a unit's and a building's columns, core's and its own: unit_fields order, as the scenario file, the
 // state hash, a new unit's values and the dump for diffing against GDScript have them (the first UNIT_HASHED are hashed).
@@ -370,4 +370,4 @@ def kit_unit_line(i:int) -> string:
             if k: s += " "
             s += string(col[i])
     return s
-unit_line_set("rts-kit") i: kit_unit_line(i)
+unit_line_set("strategy") i: kit_unit_line(i)

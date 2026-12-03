@@ -1,0 +1,26 @@
+{
+  "name": "iso",
+  "version": "0.1.0",
+  "summary": "The isometric RTS look and controls: ground, relief and levels, doodads, voxel units, the world drawn from them, picking and order marks, and the steps of a match's frame.",
+  "requires": [
+    "core",
+    "fog",
+    "strategy"
+  ],
+  "modules": [
+    "addons/iso/game/controls.lobster",
+    "addons/iso/game/doodads.lobster",
+    "addons/iso/game/ground.lobster",
+    "addons/iso/game/levels.lobster",
+    "addons/iso/game/match_loop.lobster",
+    "addons/iso/game/order_marks.lobster",
+    "addons/iso/game/perf.lobster",
+    "addons/iso/game/relief.lobster",
+    "addons/iso/game/voxel_units.lobster",
+    "addons/iso/game/world_draw.lobster",
+    "addons/iso/game/world_view.lobster"
+  ],
+  "systems": [],
+  "status": "moved",
+  "import_from": "addons/iso"
+}
