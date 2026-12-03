@@ -7,6 +7,10 @@ const path = require('path')
 
 const CREEL = path.resolve(__dirname, '..')
 
+// The net-p2p addon's sidecar (#297): every Lobster run the creel command and the MCP make can find this Creel's, so a
+// game's net/swarm starts it with no path of its own. A built game has its own copy beside it instead (creel build).
+process.env.CREEL_SIDECAR = path.join(CREEL, 'sidecar')
+
 // Addons by their old names (#293): a creel.json that still names one gets the new one, and creel check says so.
 const RENAMED = { 'rts-kit': 'strategy', 'iso-world': 'iso', visibility: 'fog', 'fog-look': 'fog', synth: 'audio-synth', 'transport-swarm': 'net-p2p' }
 

@@ -18,7 +18,8 @@ class Swarm:
     seen = 0  // status lines read so far
 
 class SwarmSetup:
-    dir = "../creel/sidecar"  // where sidecar.js is (and its node_modules, after npm install)
+    dir = ""                  // where sidecar.js is (and its node_modules); "": $CREEL_SIDECAR (the creel command
+                              // sets it to its own Creel's), else sidecar/ beside the build (creel build ships it there)
     bare = ""                 // the bare binary; "": the sidecar's own copy, else bare on the PATH
     extra = ""                // more for the sidecar's command line (tests: "--bootstrap <a local test DHT>")
 
@@ -41,16 +42,17 @@ def chomp_nl(s:string) -> string: return if s.length and s[s.length - 1] == '\n'
 
 def swarm_start(what:string) -> Swarm:
     let s = Swarm {}
+    let dir = "D=\"{swarm_setup.dir}\"; [ -n \"$D\" ] || D=\"$\{CREEL_SIDECAR:-\}\"; [ -f \"$D/sidecar.js\" ] || D=sidecar; "
     let bare = if swarm_setup.bare != "": "B=\"{swarm_setup.bare}\"; " else:
-        "B=$(ls \"{swarm_setup.dir}\"/node_modules/bare-runtime-*/bin/bare 2>/dev/null | head -n 1); " +
+        "B=$(ls \"$D\"/node_modules/bare-runtime-*/bin/bare 2>/dev/null | head -n 1); " +
             "[ -n \"$B\" ] && [ ! -x \"$B\" ] && chmod +x \"$B\"; [ -n \"$B\" ] || B=$(command -v bare); "
     // (every fd past 2 is closed first: some are launch_subprocess's pipes back to us, and left open in the
     // sidecar the call never returns; in a game they can be any number, so bash, which takes fds past 9)
-    let line = "for f in /dev/fd/*; do n=$\{f##*/\}; [ \"$n\" -gt 2 ] && eval \"exec $n>&-\"; done 2>/dev/null; " + bare +
-        "[ -n \"$B\" ] || \{ echo \'error no bare runtime: run npm install in {swarm_setup.dir}\'; exit 1; \}; " +
-        "[ -f \"{swarm_setup.dir}/sidecar.js\" ] || \{ echo \'error no sidecar at {swarm_setup.dir}\'; exit 1; \}; " +
+    let line = "for f in /dev/fd/*; do n=$\{f##*/\}; [ \"$n\" -gt 2 ] && eval \"exec $n>&-\"; done 2>/dev/null; " + dir + bare +
+        "[ -n \"$B\" ] || \{ echo \"error no bare runtime: run npm install in $D\"; exit 1; \}; " +
+        "[ -f \"$D/sidecar.js\" ] || \{ echo \"error no sidecar at $D\"; exit 1; \}; " +
         "out=\"$\{TMPDIR:-/tmp\}/creel-swarm-$PPID-$$.txt\"; : > \"$out\"; " +
-        "\"$B\" \"{swarm_setup.dir}/sidecar.js\" {what} {swarm_setup.extra} --watch $PPID --out \"$out\" < /dev/null > /dev/null 2>&1 & " +
+        "\"$B\" \"$D/sidecar.js\" {what} {swarm_setup.extra} --watch $PPID --out \"$out\" < /dev/null > /dev/null 2>&1 & " +
         "echo \"ok $! $out\""
     let code, said = launch_subprocess([ "/bin/bash", "-c", "PATH=\"$PATH:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin\"; " + line ])
     let words = tokenize(said, " \n", " \n")
