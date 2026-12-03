@@ -24,7 +24,7 @@
 //                                     signed with a key from creel keygen, a .sig beside it
 //   creel keygen [name]               a signing key for packs: keys/<name>.key (keep it) and keys/<name>.pub (share it)
 //   creel verify <zip> [--key <pub>]  a pack's signature: the zip is what was signed, by that key if one is given
-//   creel build [program] [--target <os>] [--zip]
+//   creel build [program] [--target <os>] [--cpu <arch>] [--zip]
 //                                     a runnable build: the game compiled to a pak, beside Lobster and what it ships;
 //                                     for another OS (linux, macos, windows) with creel.json "lobster_for" naming its
 //                                     Lobster; android: Lobster's Android project with the game in it as a pak and C++
@@ -51,7 +51,7 @@ const os = require('os')
 const path = require('path')
 const { spawnSync, spawn } = require('child_process')
 
-const { CREEL, RENAMED, lobsterImports, withImports } = require('./imports.js')
+const { CREEL, RENAMED, addonNames, lobsterImports, withImports } = require('./imports.js')
 const REPO = 'https://github.com/Casaide/creel.git'
 const home = (p) => (p && p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p)
 const say = (s) => process.stdout.write(s + '\n')
@@ -568,7 +568,7 @@ const OS = { linux: 'linux', macos: 'darwin', mac: 'darwin', darwin: 'darwin', w
 const OS_NAME = { linux: 'linux', darwin: 'macos', win32: 'windows' }
 
 function cmdBuild (argv) {
-  const [args, opt] = flags(argv, ['target'])
+  const [args, opt] = flags(argv, ['target', 'cpu'])
   const p = loadProject()
   const prog = args[0] || p.main
   if (!prog) die('creel build <program> (or "main" in creel.json)')
@@ -599,8 +599,9 @@ function cmdBuild (argv) {
     if (!fs.existsSync(from)) { say(`ship: ${s} isn't there`); return 1 }
     fs.cpSync(from, path.join(out, path.relative(p.cwdAbs, from)), { recursive: true })
   }
-  const launcher = { win32: 'run.bat', darwin: 'run.command', linux: 'run.sh' }[target]
-  fs.writeFileSync(path.join(out, launcher), target === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} "$@"\n`)
+  if (addonNames(p.addons).includes('net-p2p') && shipSidecar(out, target, opt.cpu) !== 0) return 1
+  const launcher = { win32: 'run.bat', darwin: 'run.command', linux: 'run.sh' }[target]  // (the game's args after --, so Lobster takes none of them as its own)
+  fs.writeFileSync(path.join(out, launcher), target === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} -- %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} -- "$@"\n`)
   if (target !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
   say(`${p.name}: built ${prog} for ${OS_NAME[target]} in ${out}`)
   say(`  ${launcher} runs it; ${(p.ship || []).length} folders shipped beside it`)
@@ -609,6 +610,30 @@ function cmdBuild (argv) {
     fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
     say(`  ${out}.zip`)
   }
+  return 0
+}
+
+// The net-p2p addon's sidecar beside a build (#297), where net/swarm looks when $CREEL_SIDECAR isn't set: sidecar.js
+// and its packages for the target (the bare runtime and the native prebuilds for that OS and CPU, the others pruned).
+function shipSidecar (out, target, cpuOpt) {
+  const cpu = cpuOpt || (target === process.platform ? process.arch : 'x64')
+  const from = path.join(CREEL, 'sidecar')
+  const to = path.join(out, 'sidecar')
+  fs.mkdirSync(to, { recursive: true })
+  for (const f of ['sidecar.js', 'package.json', 'package-lock.json']) fs.copyFileSync(path.join(from, f), path.join(to, f))
+  const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
+  const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund', '--os=' + target, '--cpu=' + cpu], { cwd: to, encoding: 'utf8' })
+  if (r.status !== 0) { say('sidecar: npm ci failed'); say(tail((r.stdout || '') + (r.stderr || ''), 20)); return 1 }
+  const plat = target + '-' + cpu
+  for (const f of filesUnder(to)) {  // (other platforms' prebuilds: about 100 MB of the 150)
+    const m = f.split(/[\\/]/)
+    const k = m.indexOf('prebuilds')
+    if (k >= 0 && m[k + 1] && !m[k + 1].startsWith(plat)) fs.rmSync(path.join(to, ...m.slice(0, k + 2)), { recursive: true, force: true })
+  }
+  const bare = path.join(to, 'node_modules', 'bare-runtime-' + plat, 'bin', target === 'win32' ? 'bare.exe' : 'bare')
+  if (!fs.existsSync(bare)) { say(`sidecar: no bare runtime for ${plat} came with it`); return 1 }
+  if (target !== 'win32') fs.chmodSync(bare, 0o755)  // (npm can lose its exec bit)
+  say(`  sidecar/ for online play (net-p2p), bare for ${plat}`)
   return 0
 }
 
