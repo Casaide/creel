@@ -92,13 +92,13 @@ var u_inside = []::[int]  // per unit: units riding inside it (a siege tower, li
 var u_orders = []::[Cmd]  // per unit: shift-queued orders, oldest first (units.orders)
 
 // Core's unit columns: its id, owner and kind, where it is, where it's going and how fast. An addon or game adds its own
-// with unit_columns_add (the RTS kit's foe, task, carry ..., #272, #273); unit_columns() is core's, then theirs, in the
+// with unit_columns_add (the strategy addon's foe, task, carry ..., #272, #273); unit_columns() is core's, then theirs, in the
 // order they were added.
 def core_unit_columns() -> [[int]]:
     return [ u_id, u_x, u_y, u_tx, u_ty, u_moving, u_arrive, u_wx, u_wy, u_group, u_stuck, u_prog, u_fkey, u_pace, u_hp,
              u_owner, u_kind, u_speed, u_radius, u_mclass, u_block, u_bx, u_by, u_vx, u_vy ]
 
-// What sight and fog read (core's, for the visibility addon): its rules, and the unit and building types' fields it needs.
+// What sight and fog read (core's, for the fog addon): its rules, and the unit and building types' fields it needs.
 var r_high_sight_unit = 0  // rules.high_ground.sight_unit: tiles more sight a level up
 var has_heights = 0        // the map has hills
 var r_fog_every = 0
@@ -349,7 +349,7 @@ var gathered = []::[int]
 var next_id = 0
 
 // Whether unit i is inside a building now, out of the crowd and not drawn: one a pack's rule put inside (hc: inside_col()),
-// or one an addon says is (inside_set: the RTS kit's carriers at a pick-up or drop, #273).
+// or one an addon says is (inside_set: the strategy addon's carriers at a pick-up or drop, #273).
 def inside_fn(i:int) -> bool
 class Inside:
     owner:string
@@ -487,7 +487,7 @@ def pad_saved_columns():
     for(building_columns()) col:
         while col.length < b_id.length: col.push(0)
 
-// ---- buildings by id and the ground they cover (core: queries and attachment read them, not only the RTS kit)
+// ---- buildings by id and the ground they cover (core: queries and attachment read them, not only the strategy addon)
 
 def b_index_of(bid:int) -> int:
     let found, at = binary_search(b_id, bid)
@@ -522,7 +522,7 @@ def make_chunks():
         level_chunks[b] = max(level_chunks[b], level[c])
 var sight_cache_version = 0  // bumped when a cell starts or stops blocking sight (map.lobster refresh)
 
-// ---- where units stand by buildings and each other (#264: core geometry the RTS kit and movement share)
+// ---- where units stand by buildings and each other (#264: core geometry the strategy addon and movement share)
 
 def is_enemy(a:int, b:int) -> bool: return teams[a] != teams[b]
 
@@ -571,7 +571,7 @@ def cells_of(x0:int, y0:int, w:int, h:int, d:int) -> [int]:
             for(w) dx: out.push(y * W + x0 + dx)
     return out
 
-// ---- units by id, their lane, and a sort (core: the RTS kit's movement and core's tile map share them)
+// ---- units by id, their lane, and a sort (core: the strategy addon's movement and core's tile map share them)
 
 def lane(i:int) -> int: return lane_base[u_owner[i]] + u_mclass[i]
 

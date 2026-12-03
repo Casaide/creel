@@ -22,7 +22,7 @@ var probe_on = false
 var probe_units = []::ProbeUnit
 var probe_buildings = []::ProbeBuilding
 
-// A walking unit's facing with its marching block (the RTS kit's, #273: moved from view/facing).
+// A walking unit's facing with its marching block (the strategy addon's, #273: moved from view/facing).
 let WITH_BLOCK = 400  // milli-tiles from its place: nearer than this a unit in a block is only keeping up with it
 
 // Is unit i going along with its block, not at a foe or back to its place? (#252) Near its place but walking across or

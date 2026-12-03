@@ -7,10 +7,19 @@ const path = require('path')
 
 const CREEL = path.resolve(__dirname, '..')
 
+// Addons by their old names (#293): a creel.json that still names one gets the new one, and creel check says so.
+const RENAMED = { 'rts-kit': 'strategy', 'iso-world': 'iso', visibility: 'fog', 'fog-look': 'fog', synth: 'audio-synth', 'transport-swarm': 'net-p2p' }
+
+// The addons a game names (a list, or creel.json's { name: version }), by their names now, each once, in its order.
+function addonNames (addons) {
+  const names = Array.isArray(addons) ? addons : Object.keys(addons || {})
+  return [...new Set(names.map((n) => RENAMED[n] || n))]
+}
+
 // The --import arguments for this Creel and those addons (names, or creel.json's { name: version }). An addon that
 // still lives in src/ ("mapped") needs nothing more; one this Creel doesn't have is left to creel check to report.
 function lobsterImports (addons) {
-  const names = Array.isArray(addons) ? addons : Object.keys(addons || {})
+  const names = addonNames(addons)
   const dirs = [path.join(CREEL, 'src')]
   for (const n of names) {
     const f = path.join(CREEL, 'addons', n, 'addon.json')
@@ -24,4 +33,4 @@ function lobsterImports (addons) {
 // A command from creel.json with {lobster} as its own argument: Lobster, then the import path.
 const withImports = (args, lobster, imports) => args.flatMap((a) => (a === '{lobster}' ? [lobster].concat(imports) : [a.split('{lobster}').join(lobster)]))
 
-module.exports = { CREEL, lobsterImports, withImports }
+module.exports = { CREEL, RENAMED, addonNames, lobsterImports, withImports }

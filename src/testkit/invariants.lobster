@@ -68,7 +68,7 @@ def inv_on_map() -> string:
     return ""
 
 // What a unit carries: never below nothing, and always of a resource.
-// (Units carry only with an addon's "carry" and "carry_kind" columns: the RTS kit's, #272.)
+// (Units carry only with an addon's "carry" and "carry_kind" columns: the strategy addon's, #272.)
 def inv_carry() -> string:
     for(u_id) uid, i:
         let carry, has = column_value("unit", "carry", i)
@@ -133,7 +133,7 @@ def inv_check(name:string) -> string:
         case "stuck": return inv_stuck()
         case "pack": return inv_pack()
         default:
-            let k = find(invariants_added): _.name == name  // (an addon's, in its place: the RTS kit's "solid")
+            let k = find(invariants_added): _.name == name  // (an addon's, in its place: the strategy addon's "solid")
             if k >= 0:
                 let f = invariants_added[k].run
                 return f()

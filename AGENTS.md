@@ -24,7 +24,7 @@ instead (`creel vendor <ref>`), and then the installed `creel` hands that game's
 **The line.** Three layers ([docs/architecture.md](docs/architecture.md)). **Core** holds what keeps the sim
 deterministic, checkable and sealed, and what any standard engine ships (entities, colliders and queries, a tile map,
 pathfinding, cameras, drawing, input, UI, audio, networking, scripting hooks), never named after a game concept.
-**Addons** (`addons/`) are optional off-the-shelf systems built only on core's public API (fog of war, the RTS kit,
+**Addons** (`addons/`) are optional off-the-shelf systems built only on core's public API (fog of war, the strategy addon,
 the isometric look). A rule that names a good, a trade, a building, a number or a priority order belongs to a game or
 mod (data, or Lua through hooks), and if no hook can carry it, core gains a general hook instead. The three questions
 are in [CONTRIBUTING.md](CONTRIBUTING.md#what-belongs-in-creel).

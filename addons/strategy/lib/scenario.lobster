@@ -1,4 +1,4 @@
-// ------------------------------------------------------------------ the RTS kit's scenario file, hash and start (#264)
+// ------------------------------------------------------------------ the strategy addon's scenario file, hash and start (#264)
 // A match as the kit's scenario file has it (load: the map, the players, the types, ages and research, the units and
 // buildings, the commands), the start it works out from that (start_world), the whole state's hash (kit_state_hash,
 // which the kit puts in place of core's) and its dump for diffing (dump_state).

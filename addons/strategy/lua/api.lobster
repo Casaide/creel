@@ -669,5 +669,5 @@ def view_can_place(player:int, k:int, cx:int, cy:int, along:int = 0) -> bool:
     return ok
 
 // The kit's functions are the first a pack's Lua has (lua/hooks: lua_base_set), and its constants.
-lua_base_set("rts-kit", LA_NAMES) id, a: kit_lua_call(id, a)
-lua_consts_set("rts-kit"): lua_api_consts()
+lua_base_set("strategy", LA_NAMES) id, a: kit_lua_call(id, a)
+lua_consts_set("strategy"): lua_api_consts()

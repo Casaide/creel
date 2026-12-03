@@ -248,7 +248,7 @@ def lua_core_api():
         let team = lx_int(a, 0, "end_match")
         if not lfail: lx_ret(lv_bool(end_match(team)))
     lua_ext_add("winner", "core", false) a: lx_ret(lv_int(winner))
-    // the match (the RTS kit has its own of the same names: a game with the kit calls the kit's, which do the same)
+    // the match (the strategy addon has its own of the same names: a game with the kit calls the kit's, which do the same)
     lua_ext_add("tick", "core", false) a: lx_ret(lv_int(tick))
     lua_ext_add("player_count", "core", false) a: lx_ret(lv_int(num_players))
     lua_ext_add("team", "core", false) a:

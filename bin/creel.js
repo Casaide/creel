@@ -2,7 +2,7 @@
 // creel: one command for a game on Creel (#264). Plain Node 18 or newer, no packages.
 //
 //   creel new <dir> [--name <name>] [--template bare|rts]   a new game: creel.json, a headless sim, the MCP wired up, a first
-//                                     test; bare is core alone (any game), rts adds the RTS kit, fog and the isometric look
+//                                     test; bare is core alone (any game), rts adds the strategy addon, fog and the isometric look
 //   creel test [suite ...]            run the game's test suites (creel.json "tests"), all by default
 //   creel check                       compile the game's programs (creel.json "check") and run its tests
 //   creel run [args ...]              run the game (creel.json "main") with stack traces; a crash's output is kept in
@@ -51,7 +51,7 @@ const os = require('os')
 const path = require('path')
 const { spawnSync, spawn } = require('child_process')
 
-const { CREEL, lobsterImports, withImports } = require('./imports.js')
+const { CREEL, RENAMED, lobsterImports, withImports } = require('./imports.js')
 const REPO = 'https://github.com/Casaide/creel.git'
 const home = (p) => (p && p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p)
 const say = (s) => process.stdout.write(s + '\n')
@@ -78,6 +78,8 @@ function loadProject (need = true) {
   p.cwdAbs = path.resolve(p.root, p.cwd || '.')
   p.tests = p.tests || {}
   p.addons = p.addons || {}
+  p.renamed = Object.keys(p.addons).filter((n) => RENAMED[n])  // (old names it still says: #293)
+  for (const n of p.renamed) { const v = p.addons[n]; delete p.addons[n]; p.addons[RENAMED[n]] = p.addons[RENAMED[n]] || v }
   p.imports = lobsterImports(p.addons)
   return p
 }
@@ -126,7 +128,7 @@ function cmdNew (args) {
   if (!/^[a-z0-9][a-z0-9-]*$/.test(name || '')) die('a game\'s name is lower-case letters, digits and -')
   const template = f.template || 'bare'
   const from = { bare: 'bare', rts: 'plain' }[template]
-  if (!from) die(`no template "${template}": bare (core alone, any game) or rts (with the RTS kit, fog and the isometric look)`)
+  if (!from) die(`no template "${template}": bare (core alone, any game) or rts (with the strategy addon, fog and the isometric look)`)
   const root = path.resolve(dir)
   // (a folder with only git's files in it is fine: git init first, then creel new .)
   const allowed = new Set(['.git', '.gitignore'])
@@ -184,7 +186,7 @@ function cmdNew (args) {
     '',
     'print "test_game: {passes} passed, {fails} failed"',
     ''].join('\n'))
-  const uses = bare ? [] : ['rts-kit', 'visibility', 'fog-look']
+  const uses = bare ? [] : ['strategy', 'fog']
   const project = {
     name,
     lobster: '~/Dev/lobster/bin/lobster',
@@ -202,7 +204,7 @@ function cmdNew (args) {
   fs.writeFileSync(path.join(root, 'creel.json'), JSON.stringify(project, null, 2) + '\n')
   fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { [name]: { command: 'creel', args: ['mcp'] } } }, null, 2) + '\n')
   fs.copyFileSync(path.join(CREEL, 'examples', 'plain', 'rules-contract.md'), path.join(root, 'rules-contract.md'))
-  fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](https://github.com/Casaide/creel)${bare ? '' : ' with the RTS kit'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
+  fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](https://github.com/Casaide/creel)${bare ? '' : ' with the strategy addon'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
   say(`made ${name} in ${root}`)
   say(`  creel.json, .mcp.json, src/sim_modules.lobster, src/mcp_server.lobster, src/test_game.lobster, src/hooks/`)
   say(`  next: cd ${dir} && creel test   (on the Creel installed at ${CREEL}; creel vendor keeps a copy in the game instead)`)
@@ -236,6 +238,7 @@ function cmdCheck () {
   }
   const known = addons()
   for (const a of Object.keys(p.addons)) if (!known[a]) { say(`addon ${a}: not in this Creel`); bad++ }
+  for (const a of p.renamed) say(`addon ${a} is called ${RENAMED[a]} now: creel.json can say so`)
   return cmdTest([]) || (bad ? 1 : 0)
 }
 

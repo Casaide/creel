@@ -1,11 +1,10 @@
 // Every Creel module, in the order a game imports them (the window, drawing, sound and network included).
 // Compiled by ../../../check.sh: a module that names something only a game has fails here.
 import from "../../../src"
-import from "../../../addons/transport-swarm"
-import from "../../../addons/iso-world"
-import from "../../../addons/rts-kit"
-import from "../../../addons/visibility"
-import from "../../../addons/fog-look"
+import from "../../../addons/net-p2p"
+import from "../../../addons/iso"
+import from "../../../addons/strategy"
+import from "../../../addons/fog"
 import std
 import vec
 import color
@@ -111,7 +110,7 @@ import game.order_marks
 import game.hud_kit
 import game.cursor_images
 import loop
-import rts_kit  // (the addons install themselves: after every module their systems reach)
+import strategy  // (the addons install themselves: after every module their systems reach)
 import visibility
 
 // (Never true: it makes Lobster type-check the loop and everything it calls, drawing included.)

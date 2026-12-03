@@ -1,17 +1,17 @@
 {
-  "name": "transport-swarm",
+  "name": "net-p2p",
   "version": "0.1.0",
   "summary": "Matches over a peer-to-peer swarm: the sidecar and the lockstep transport that talks to it.",
   "requires": [
     "core"
   ],
   "modules": [
-    "addons/transport-swarm/net/swarm.lobster"
+    "addons/net-p2p/net/swarm.lobster"
   ],
   "systems": [],
   "status": "moved",
   "files": [
     "sidecar/"
   ],
-  "import_from": "addons/transport-swarm"
+  "import_from": "addons/net-p2p"
 }

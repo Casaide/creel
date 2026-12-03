@@ -99,7 +99,7 @@ ids in columns. Every function checks its arguments: a bad one is an error in th
 - **Deliveries (#191):** `delivery_count()` and `delivery_get(j, field)` read the deliveries under way (field 0 the
   carrier's id, 1 from, 2 to (building ids), 3 the good, 4 how many, 5 its phase: 0 fetching, 1 bringing). Each one
   starts with a `sent` event. What's still asked for is `b_want(b, r)`, what's on its way `b_coming(b, r)`, and what a
-  building offers `offered(b, r)`. What goes first is the rules' (economy `deliveries`: `addons/rts-kit/lib/carry.lobster`, "the
+  building offers `offered(b, r)`. What goes first is the rules' (economy `deliveries`: `addons/strategy/lib/carry.lobster`, "the
   delivery market") and `delivery_level`'s.
 - **Sight, secrets, healing and holding still (#239):** `reveal(p, x, y, r, ticks)` lends player p's team sight of `r`
   tiles (0 to 32) round `x, y` (sim units) for `ticks`, stamped with its fog as a unit's sight is. `hide_cell(c)` makes

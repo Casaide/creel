@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ Lua's hook points, and the API's dispatch (#264)
 // What runs a pack's Lua for the sim and the view: loading the packs as a match starts (lua_declare), the budgets, the
 // hooks every game has (on_tick, on_unit_tick, on_hit, on_hurt, on_death, on_order, task_name), and a pack's tests'
-// state. The functions a pack calls come first from an addon's base (the RTS kit's u_task, b_hold ...: lua_base_set)
+// state. The functions a pack calls come first from an addon's base (the strategy addon's u_task, b_hold ...: lua_base_set)
 // and then from lua_ext_add's (lua/core_api), in that order of ids.
 
 import lua.lua
@@ -48,7 +48,7 @@ class LuaConsts:
 var lua_bases = []::LuaBase  // not state: what the program's addons gave
 var lua_consts_from = []::LuaConsts  // not state
 
-// The first functions a pack's Lua has, by id from 0, and what runs them (an addon's: the RTS kit's).
+// The first functions a pack's Lua has, by id from 0, and what runs them (an addon's: the strategy addon's).
 def lua_base_set(owner:string, names:[string], call:lua_call_fn): lua_bases = [ LuaBase { owner, names, call } ]
 
 // The constants a pack's Lua sees (l_consts, l_const_vals), set as a match starts.
@@ -95,7 +95,7 @@ def with_process(xs:[string], first:string) -> [string]:
 // As a match starts (the game's hook_declare): every pack's Lua runs, the game's first, and is then read-only. A pack
 // the match's state says stopped stays stopped (a loaded save).
 // Lua's functions by id: the base's (an addon's whole API), then the extensions'. An extension whose name the base has
-// already (core's tick beside the RTS kit's) is there by id but not by name: the base's keeps it, so a game's packs
+// already (core's tick beside the strategy addon's) is there by id but not by name: the base's keeps it, so a game's packs
 // call what they always called.
 def lua_api_names() -> [string]:
     let base = lua_base_names()
