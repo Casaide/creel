@@ -3,6 +3,7 @@
 //   lobster test_primitives.lobster
 import sim_modules
 import build.globals
+import core.grid
 
 var fails = 0
 var passes = 0
@@ -258,5 +259,43 @@ check(body_spawn(0, 30, 0, 0, 0, 0, 0, -1, 0, 0, 0) == sc_next + 1, "a new body 
 world_new(10, 10, 3)
 check(scene_index == 0 and tick == 0, "a new match starts at scene 0")
 check((find(sim_globals(creel_sim_files())) g: g.name == "scene_index") >= 0, "the count is saved with the sim")
+
+// ---- grids (#291): a 10 by 10 grid, a wall down x = 5 from y = 0 to y = 8, a gap at the foot
+let gd = grid_new(10, 10, 10)
+for(9) y: gd.cost[grid_cell(gd, 5, y)] = 0
+let gw = grid_path(gd, grid_cell(gd, 2, 2), grid_cell(gd, 8, 2), [], 0)
+check(gw.length > 0 and gw[gw.length - 1] == grid_cell(gd, 8, 2), "a path to the far side: {gw.length} cells")
+check((find(gw) c: grid_y(gd, c) == 9 and grid_x(gd, c) == 5) >= 0, "round the wall\'s foot")
+check((find(gw) c: gd.cost[c] == 0) < 0, "never through the wall")
+let gw2 = grid_path(gd, grid_cell(gd, 2, 2), grid_cell(gd, 8, 2), [], 0)
+check(gw2.length == gw.length and (find(gw.length) i: gw[i] != gw2[i]) < 0, "the same path every time")
+gd.cost[grid_cell(gd, 5, 9)] = 0
+check(grid_path(gd, grid_cell(gd, 2, 2), grid_cell(gd, 8, 2), [], 0).length == 0, "no way through, no path")
+check(grid_path(gd, grid_cell(gd, 2, 2), grid_cell(gd, 5, 3), [], 0).length == 0, "a blocked goal, no path")
+// a corner isn't cut: a 3 by 3 grid, its top middle shut
+let go = grid_new(3, 3, 10)
+go.cost[grid_cell(go, 1, 0)] = 0
+check(grid_path(go, grid_cell(go, 0, 1), grid_cell(go, 1, 0), [], 0).length == 0 and grid_path(go, grid_cell(go, 0, 0), grid_cell(go, 2, 0), [], 0).length == 4, "round a blocked cell, never across its corner")
+// an extra cost steers: an open field, the straight row costly, the path keeps off it
+let gf = grid_new(9, 5, 10)
+let gx = map(45) c: if grid_y(gf, c) == 2 and grid_x(gf, c) > 0 and grid_x(gf, c) < 8: 100 else: 0
+let gs = grid_path(gf, grid_cell(gf, 0, 2), grid_cell(gf, 8, 2), [], 0)
+let gk = grid_path(gf, grid_cell(gf, 0, 2), grid_cell(gf, 8, 2), gx, 0)
+check(gs.length == 8 and (find(gk) c: gx[c] > 0) < 0, "an extra cost keeps the path off the row: {gk}")
+check(grid_dist(gf, 0, grid_cell(gf, 3, 4)) == 4000 + 3 * 414, "octile distance: {grid_dist(gf, 0, grid_cell(gf, 3, 4))}")
+check(grid_line(gf, grid_cell(gf, 0, 0), grid_cell(gf, 4, 2)).length == 5, "a line of cells")
+// sight over a ridge: flat ground, a ridge 3 high at x = 4
+let gr = grid_new(9, 1, 10)
+gr.ground[4] = 3
+gr.top[4] = 3
+check(not grid_sight(gr, 0, 1, 8, 1), "a ridge hides what\'s behind it")
+check(grid_sight(gr, 3, 1, 8, 1) == false and grid_sight(gr, 0, 1, 4, 1), "the ridge itself is seen")
+gr.ground[0] = 9
+gr.top[0] = 9
+check(grid_sight(gr, 0, 1, 8, 1), "from high ground, over it")
+gr.ground[0] = 0
+gr.top[0] = 0
+gr.top[6] = 2
+check(not grid_sight(gr, 5, 1, 8, 1) and grid_sight(gr, 5, 1, 6, 1), "what stands on a cell blocks too; next door is seen")
 
 print "test_primitives: {passes} passed, {fails} failed"

@@ -54,6 +54,9 @@ What every game builds on, in core:
 - **Colliders and queries** (`src/core/physics.lobster`): circles and boxes on entities, raycasts (first hit and all
   hits), shape casts and overlap queries, collision events with the contact point and normal.
 - **Entity scripting** from Lua: spawn, destroy, move, read and set columns, issue commands.
+- **Grids** (`src/core/grid.lobster`): any number of tile grids beside the world's map, a step cost, ground height and
+  top a cell; A* paths (8 neighbours, no corner cut, an extra cost a cell to lean a path), lines of cells, and line of
+  sight over heights.
 - **Maths** (`src/core/maths.lobster`): integer vector length, angle, dot, bearing, closest approach, so scripts never
   hand-roll trig.
 - **Random streams**: per script, seeded from the sim seed, the script and the tick.
