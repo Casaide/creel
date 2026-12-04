@@ -17,9 +17,11 @@ var next_seq = []::int  // per player
 
 // How long an order waits before it runs: lockstep's input delay (#301). Not state: the program sets it. With
 // `order_turns` above 0 an order runs at the start of turn + order_turns (2, so a peer's orders for the turn are in);
-// a match with nobody to wait for may set 0, and its orders run on the next tick.
+// a match with nobody to wait for may set 0, and its orders run on the next tick: `tick` from the frame code, `tick + 1`
+// for one the sim gives itself as it steps (#307: `tick` is then the tick running, its commands already taken).
 var order_turns = 2  // not state
-def order_run_tick() -> int: return if order_turns > 0: (tick / TICKS_PER_TURN + order_turns) * TICKS_PER_TURN else: tick
+var stepping = false  // not state: inside step_cmds
+def order_run_tick() -> int: return if order_turns > 0: (tick / TICKS_PER_TURN + order_turns) * TICKS_PER_TURN elif stepping: tick + 1 else: tick
 
 // Rollback's history (#304, below): none of it state.
 def snap_take_fn() -> string
@@ -183,10 +185,12 @@ def step():
 def step_cmds(now:[Cmd]):
     events.remove_range(0, events.length)  // (World.step: the last tick's events go)
     rb_stepping = rb_on
+    stepping = true
     for(now) c: command_run(c)
     if not schedule_set: sim_schedule()
     schedule_run()
     rb_stepping = false
+    stepping = false
     tick++
     if rb_on and rb_hash_every > 0 and tick % rb_hash_every == 0: rb_hashes.set(tick, state_hash())
 
