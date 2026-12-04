@@ -14,15 +14,21 @@ var next_cmd = 0
 var pending = []::Cmd   // orders the bots issued, waiting for their turn (bots mode)
 var next_seq = []::int  // per player
 
-// Issue an order this turn: it runs at the start of turn + 2, after the turn's earlier orders,
-// by (player, seq) (Commands.issue and take).
+// How long an order waits before it runs: lockstep's input delay (#301). Not state: the program sets it. With
+// `order_turns` above 0 an order runs at the start of turn + order_turns (2, so a peer's orders for the turn are in);
+// a match with nobody to wait for may set 0, and its orders run on the next tick.
+var order_turns = 2
+def order_run_tick() -> int: return if order_turns > 0: (tick / TICKS_PER_TURN + order_turns) * TICKS_PER_TURN else: tick
+
+// Issue an order now: it runs at order_run_tick(), after the earlier orders that run then, by (player, seq)
+// (Commands.issue and take).
 def issue_cmd(p:int, code:int, ids:[int], a:int, b:int, c:int, d:int, queue:int = 0):
-    let cmd = Cmd { (tick / TICKS_PER_TURN + 2) * TICKS_PER_TURN, code, p, a, b, c, d, ids, next_seq[p] }
+    let cmd = Cmd { order_run_tick(), code, p, a, b, c, d, ids, next_seq[p] }
     cmd.queue = queue
     pending.push(cmd)
     next_seq[p]++
 
-// The pending orders that run now, in (player, seq) order (all were issued in one turn).
+// The pending orders that run now, in (player, seq) order.
 def take_pending() -> [Cmd]:
     let keys = []::int
     for(pending) c, k:
@@ -124,11 +130,11 @@ def grow_scratch():
 // flow-field solves, moves, separation.
 def step():
     events.remove_range(0, events.length)  // (World.step: the last tick's events go)
-    if tick % TICKS_PER_TURN == 0:
-        while next_cmd < cmds.length and cmds[next_cmd].run_tick == tick:
-            command_run(cmds[next_cmd])
-            next_cmd++
-        for(take_pending()) c: command_run(c)
+    // (on any tick: an order runs on its tick, a turn's start unless the match set order_turns to 0)
+    while next_cmd < cmds.length and cmds[next_cmd].run_tick == tick:
+        command_run(cmds[next_cmd])
+        next_cmd++
+    if pending.length: for(take_pending()) c: command_run(c)
     if not schedule_set: sim_schedule()
     schedule_run()
     tick++
