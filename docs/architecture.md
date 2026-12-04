@@ -65,6 +65,13 @@ What every game builds on, in core:
   this tick, for continuous control (a stick, a held trigger) beside orders, which are for intent. Frame code calls
   `input_set(p, axes, buttons)`; only a change travels, as an input record on the order stream (so lockstep, replays
   and the MCP's `creel_order` with command `"input"` carry it), applying at `order_run_tick()`. Saved and hashed.
+- **Rollback** (`src/lib/world.lobster`, `src/net/lockstep.lobster`): for input that mustn't wait on a peer. A game
+  says how to snapshot its whole sim (`rollback_set(owner, take, put)`) and a match turns it on (`ls_rollback`). Then
+  a player's own input runs on the next tick and goes out at once; the others' is taken to be what they held last
+  until theirs comes, and one that comes for a tick already run sends the sim back to that tick's snapshot and forward
+  again to now (`rb_rewind`), inside the frame. A snapshot is taken before every tick, for the last `ROLLBACK_MAX`
+  ticks. Orders keep lockstep's delay and are never late; what the sim gives itself as it steps (an AI's orders) it
+  gives again on the way forward. Hashes go out only for ticks every player's input is in for. None of it is state.
 - **Scenes** (`scene_new` in `src/lib/world.lobster`): a fresh map inside the running match, keeping the bodies a game
   names (their ids, columns, seats and attachments) and the run itself (the tick, orders, ids, players). `scene_index`
   counts the changes and an `EV_SCENE` event says so; what a scene is and what carries over are the game's.
