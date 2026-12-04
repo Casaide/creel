@@ -36,6 +36,9 @@ var at_child = []::int    // attachments: at_child[k] rides at_parent[k], at (at
 var at_parent = []::int
 var at_dx = []::int
 var at_dy = []::int
+// Input state (core/input, #303): per player, INPUT_AXES axes and a button mask, as the sim sees them this tick
+var in_axes = []::int
+var in_buttons = []::int
 var sim_seed = 0  // the match's seed (gen/start's setup_world): scripts' random streams start from it
 
 // Columns by name (core/columns): the ones core, an addon or a game registers beyond the engine's own. Not state: the

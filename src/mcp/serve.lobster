@@ -305,8 +305,16 @@ def mcp_order(q:JV) -> string, JV:
     if cv:
         if cv.kind == J_STR: code = find(command_names()): _ == cv.s
         else: code = as_int(cv)
+    if cv and cv.kind == J_STR and cv.s == "input":  // (#303: what player p holds: "ids" its axes, "a" its buttons)
+        let axes = map(glist(q, "ids")) v: as_int(v)
+        input_resend()  // (an agent's input always goes out, as it says)
+        input_set(p, axes, gint(q, "a", 0))
+        let io = jobj()
+        io.set("runs_at", jint(order_run_tick()))
+        io.set("command", jint(CMD_INPUT))
+        return "", io
     if code < 0 or (code >= command_names().length and code < HOOK_ORDER_BASE):
-        return "no command {if cv: stringify(cv) else: "(none)"}; the names are in creel_names", jnull()
+        return "no command {if cv: stringify(cv) else: "(none)"}; the names are in creel_names (or \"input\")", jnull()
     let ids = map(glist(q, "ids")) v: as_int(v)
     issue_cmd(p, code, ids, gint(q, "a", 0), gint(q, "b", 0), gint(q, "c", 0), gint(q, "d", 0), gint(q, "queue", 0))
     let o = jobj()

@@ -4,6 +4,7 @@
 
 import core.schedule
 import core.control
+import core.input
 import core.columns
 
 // ------------------------------------------------------------------ the tick
@@ -27,6 +28,11 @@ def issue_cmd(p:int, code:int, ids:[int], a:int, b:int, c:int, d:int, queue:int 
     cmd.queue = queue
     pending.push(cmd)
     next_seq[p]++
+
+// What player p holds now (#303, core/input), from this machine's frame code: sent as an input record, on the order
+// stream, only when it changed; it applies at order_run_tick() like an order.
+def input_set(p:int, axes:[int], buttons:int):
+    if input_changed(p, axes, buttons): issue_cmd(p, CMD_INPUT, axes, buttons, 0, 0, 0)
 
 // The pending orders that run now, in (player, seq) order.
 def take_pending() -> [Cmd]:
@@ -76,6 +82,9 @@ def command_names() -> [string]: return if command_runners.length: command_runne
 def state_hash_set(owner:string, run:hash_fn): hashers = [ Hasher { owner, run } ]
 
 def command_run(c:Cmd):
+    if c.code == CMD_INPUT:  // (#303: an input record, core's own)
+        input_apply(c.player, c.ids, c.a)
+        return
     if command_runners.length:
         let f = command_runners[0].run
         f(c)
@@ -115,7 +124,7 @@ def core_state_hash() -> int:
         for(f()) col:
             for(col) v: h = mix(h, v)
     h = bodies_hash(h)
-    return control_hash(h)
+    return input_hash(control_hash(h))
 
 // The scratch arrays grow with the units (training adds them).
 def grow_scratch():
@@ -187,8 +196,9 @@ def world_new(w:int, h:int, players:int):
     for(unit_columns()) col: col.remove_range(0, col.length)
     for(building_columns()) col: col.remove_range(0, col.length)
     for(body_columns()) col: col.remove_range(0, col.length)
-    for([ ctrl_by, ctrl_owner, ctrl_ent, ctrl_player, at_child, at_parent, at_dx, at_dy, shots, field_keys, field_queue ]) col:
+    for([ ctrl_by, ctrl_owner, ctrl_ent, ctrl_player, at_child, at_parent, at_dx, at_dy, shots, field_keys, field_queue, in_axes, in_buttons ]) col:
         col.remove_range(0, col.length)
+    input_resend()
     u_orders = []
     u_mount = []
     u_inside = []
@@ -267,6 +277,7 @@ def scene_new(w:int, h:int, keep:[int]):
     let ride_rows = map([ at_child, at_parent, at_dx, at_dy ]) col: map(rides) k: col[k]
     let grant_by = copy(ctrl_by)
     let grant_owner = copy(ctrl_owner)
+    let held = [ copy(in_axes), copy(in_buttons) ]  // (#303: what the players hold carries into the new scene)
     let run = [ tick, next_id, next_cmd, bodies_made, winner, scene_index ]
     let run_cmds = cmds
     let run_pending = pending
@@ -287,6 +298,8 @@ def scene_new(w:int, h:int, keep:[int]):
     for(grant_by) p, k:
         ctrl_by.push(p)
         ctrl_owner.push(grant_owner[k])
+    for([ in_axes, in_buttons ]) col, c:
+        for(held[c]) v: col.push(v)
     tick = run[0]
     next_id = run[1]
     next_cmd = run[2]
