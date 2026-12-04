@@ -348,4 +348,71 @@ check(order_run_tick() == 5, "with no delay, the next tick: {order_run_tick()}")
 order_turns = 2
 tick = tick_was
 
+// ---- rollback (#304): a peer's input that comes late is put right, and the run ends as if it had come in time
+class RbSnap:
+    at:int
+    xs:[int]
+    axes:[int]
+    buttons:[int]
+    waiting:[Cmd]
+    seqs:[int]
+rollback_set("test", fn(): flexbuffers_value_to_binary(RbSnap { tick, copy(bd_x), copy(in_axes), copy(in_buttons), copy(pending), copy(next_seq) }, 100)) snap:
+    let v, _err = flexbuffers_binary_to_value(typeof RbSnap, snap)
+    let r = v
+    if r:
+        tick = r.at
+        bd_x = r.xs
+        in_axes = r.axes
+        in_buttons = r.buttons
+        pending = r.waiting
+        next_seq = r.seqs
+def rb_world():
+    world_new(10, 10, 3)
+    schedule_clear()
+    schedule_set = true
+    schedule_add("toy", "test"):  // (each player's body moves by what they hold, more on some ticks than others)
+        for(3) q: bd_x[q] += input_axis(q, 0) * (tick % 7 + 1) + input_buttons(q)
+        // (and the sim gives itself an order now and then, as an AI does, from what the players have done: a rewind
+        // gives it again, and it runs once)
+        if tick % 9 == 4: issue_cmd(2, CMD_INPUT, [ (bd_x[0] + bd_x[1]) % 11 - 5 ], 0, 0, 0, 0)
+    for(3) q: body_spawn(q, 1, 0, 0, 0, 0, 0, -1, 0, 0, 0)
+// player 0's input (ours) and player 1's (the peer's), by the tick each runs on
+let rb_ours = [ [ 3, 5, 1 ], [ 17, -2, 0 ], [ 30, 9, 2 ] ]
+let rb_theirs = [ [ 6, 4, 1 ], [ 12, -7, 0 ], [ 28, 3, 3 ], [ 41, 0, 0 ] ]  // (28: when one of the sim's own orders runs)
+def rb_cmd(p:int, at:int, x:int, bt:int, seq:int) -> Cmd: return Cmd { at, CMD_INPUT, p, bt, 0, 0, 0, [ x ], seq }
+rb_world()
+for(rb_ours) o, k: pending.push(rb_cmd(0, o[0], o[1], o[2], k))
+for(rb_theirs) o, k: pending.push(rb_cmd(1, o[0], o[1], o[2], k))
+while tick < 60: step()
+let rb_want = copy(bd_x)
+let rb_want_h = core_state_hash()
+check(rb_want[0] != 0 and rb_want[1] != 0, "the reference run moves both: {rb_want}")
+// again with rollback: ours on time, theirs only once we're past them
+rb_world()
+rollback_on(true)
+check(rb_on, "rollback is on with a snapshotter")
+for(rb_ours) o, k: pending.push(rb_cmd(0, o[0], o[1], o[2], k))
+while tick < 20: step()
+for(2) k: check(rb_input(rb_cmd(1, rb_theirs[k][0], rb_theirs[k][1], rb_theirs[k][2], k)), "a late input is kept: tick {rb_theirs[k][0]}")
+rb_rewind()
+check(tick == 20 and rb_rewinds == 1 and rb_resteps == 14, "back to tick 6 and forward again to 20: {rb_resteps}")
+pending.push(rb_cmd(1, rb_theirs[3][0], rb_theirs[3][1], rb_theirs[3][2], 3))  // (one that comes in time)
+while tick < 50: step()
+check(rb_input(rb_cmd(1, rb_theirs[2][0], rb_theirs[2][1], rb_theirs[2][2], 2)), "another, later")
+rb_rewind()
+while tick < 60: step()
+check(bd_x[0] == rb_want[0] and bd_x[1] == rb_want[1] and bd_x[2] == rb_want[2], "the same as if it had all come in time: {bd_x} vs {rb_want}")
+check(core_state_hash() == rb_want_h, "the same hash")
+check(rb_want[2] != 0, "the sim\'s own orders ran: {rb_want[2]}")
+check(not rb_input(rb_cmd(1, tick - ROLLBACK_MAX - 1, 1, 0, 9)), "too late to put right: older than the history")
+check(rb_tick.length == ROLLBACK_MAX and rb_tick[0] == tick - ROLLBACK_MAX, "history is kept for ROLLBACK_MAX ticks")
+rollback_on(false)
+check(not rb_on and rb_tick.length == 0, "and off")
+check((find(sim_globals(creel_sim_files())) g: g.name == "rb_tick" or g.name == "rb_snap" or g.name == "rb_on") < 0, "none of it is state")
+
+// a new world's roomy grids are its own (#304 found the last world's lanes kept, one more each time)
+world_new(10, 10, 2)
+world_new(10, 10, 2)
+check(roomy.length == walks.length and tight.length == walks.length, "a new world has one roomy grid a lane: {roomy.length}")
+
 print "test_primitives: {passes} passed, {fails} failed"

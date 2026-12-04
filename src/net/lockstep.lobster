@@ -16,6 +16,10 @@ class TurnMsg:
     cmds:[Cmd]
     hashes:[int]  // tick, hash, tick, hash...
 
+class InputMsg:  // (#304: input records, sent as they're made, with rollback on)
+    player:int
+    cmds:[Cmd]
+
 class Link:
     sock:resource<tcpsocket>? = nil
     listener:resource<tcplistener>? = nil
@@ -41,6 +45,7 @@ class Lockstep:
     ready = []::int  // the host: the links whose player has loaded
     loads = []::int  // per seat: how far that player has loaded, per mille, as last heard (ls_load)
     load_sent = -10  // our own, as last sent
+    rollback = false  // #304: our own input runs at once, the others' is guessed and put right (ls_rollback)
 
 def net_host(port:int) -> Link:
     let l, err = tcp.listen("0.0.0.0", port)
@@ -148,9 +153,9 @@ def ls_receive(ls:Lockstep) -> [[string]]:
     let links = ls_links(ls)
     for(links) src, li:
         for(net_poll(src)) f:
-            if f[0] == "T" and ls.relay:  // (the host passes each player's turn on to the others)
+            if (f[0] == "T" or f[0] == "I") and ls.relay:  // (the host passes each player's turn and input on)
                 for(links) to, lj:
-                    if lj != li: net_send(to, 'T', f[1])
+                    if lj != li: net_send(to, if f[0] == "I": 'I' else: 'T', f[1])
             if f[0] == "T":
                 let v, err = flexbuffers_binary_to_value(typeof TurnMsg, f[1])
                 let m = v
@@ -159,15 +164,62 @@ def ls_receive(ls:Lockstep) -> [[string]]:
                     if m.turn != ls.done[m.player] + 1: ls.desync = "turn {ls.done[m.player] + 1} from player {m.player + 1} missing (got {m.turn})"
                     for(m.cmds) c:
                         pending.push(c)
+                        rb_outside(c)
                         next_seq[c.player] = max(next_seq[c.player], c.seq + 1)
                     ls.done[m.player] = m.turn
                     var k = 0
                     while k + 1 < m.hashes.length:
                         ls.theirs.set(m.hashes[k], m.hashes[k + 1])
                         k += 2
+            elif f[0] == "I":
+                let v, err = flexbuffers_binary_to_value(typeof InputMsg, f[1])
+                let m = v
+                if err or not m: ls.desync = "input that will not read: {err}"
+                else:
+                    for(m.cmds) c:
+                        next_seq[c.player] = max(next_seq[c.player], c.seq + 1)
+                        if c.run_tick >= tick:
+                            pending.push(c)
+                            rb_outside(c)
+                        elif not rb_input(c): ls.desync = "input from player {c.player + 1} for tick {c.run_tick} came too late to put right"
             else: rest.push(f)
+    if ls.rollback:
+        rb_rewind()  // (#304: a guess that was wrong put right, back to the tick and forward again)
+        ls_confirm(ls)
     check_hashes(ls)
     return rest
+
+// Rollback on (#304), once the game has said how to snapshot its state (rollback_set): our own input runs on the next
+// tick and goes out at once ('I'); the others' is guessed as held until it comes, and put right when it does. Hashes
+// go out only for ticks every player's input is in for.
+def ls_rollback(ls:Lockstep, on:bool):
+    rollback_on(on)
+    ls.rollback = rb_on
+    rb_hash_every = if rb_on: HASH_EVERY else: 0
+    rb_hashes = dictionary<int, int>(64)
+
+// The ticks whose hashes every player's input is in for: before the start of each one's turn after its last done.
+def ls_confirmed(ls:Lockstep) -> int:
+    var t = tick
+    for(ls.players) p: if p != ls.me: t = min(t, ls.done[p] * TICKS_PER_TURN)
+    return t
+
+def ls_confirm(ls:Lockstep):
+    let to = ls_confirmed(ls)
+    let ready = filter(rb_hashes.get_keys()) t: t <= to
+    sort_ints(ready)
+    for(ready) t:
+        let h = rb_hashes.get(t, 0)
+        ls.hashes_out.push(t)
+        ls.hashes_out.push(h)
+        ls.mine.set(t, h)
+        rb_hashes.del(t)
+
+def ls_send_input(ls:Lockstep):
+    if not rb_out.length: return
+    let bin = flexbuffers_value_to_binary(InputMsg { ls.me, rb_out }, 1000)
+    rb_out = []
+    for(ls_links(ls)) l: net_send(l, 'I', bin)
 
 // The start (#151): each joiner says once it has loaded ('R'); the host, once every joiner has, tells them all to go ('G')
 // and goes. A machine that loads first so waits at the start instead of running its slack and freezing mid-move, and no
@@ -225,7 +277,7 @@ def waiting_on(ls:Lockstep, turn:int) -> [int]: return filter(ls.players) p: ls.
 // The turn just ended: its local commands (they run two turns on), the mark, new hashes.
 def end_turn(ls:Lockstep, turn:int):
     let run = (turn + 2) * TICKS_PER_TURN
-    let mine = filter(pending) c: c.player == ls.me and c.run_tick == run and c.seq >= ls.first_seq
+    let mine = filter(pending) c: c.player == ls.me and c.run_tick == run and c.seq >= ls.first_seq and not (ls.rollback and c.code == CMD_INPUT)
     let msg = TurnMsg { ls.me, turn, mine, ls.hashes_out }
     ls.hashes_out = []
     let bin = flexbuffers_value_to_binary(msg, 1000)
@@ -234,7 +286,10 @@ def end_turn(ls:Lockstep, turn:int):
 
 // After every step: a hash now and then, a finished turn out.
 def ls_after_step(ls:Lockstep):
-    if tick % HASH_EVERY == 0:
+    if ls.rollback:  // (#304: our input out as it's made; hashes once they're confirmed, ls_confirm)
+        ls_send_input(ls)
+        ls_confirm(ls)
+    elif tick % HASH_EVERY == 0:
         let h = state_hash()
         ls.hashes_out.push(tick)
         ls.hashes_out.push(h)

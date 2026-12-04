@@ -21,6 +21,29 @@ var next_seq = []::int  // per player
 var order_turns = 2  // not state
 def order_run_tick() -> int: return if order_turns > 0: (tick / TICKS_PER_TURN + order_turns) * TICKS_PER_TURN else: tick
 
+// Rollback's history (#304, below): none of it state.
+def snap_take_fn() -> string
+def snap_put_fn(snap:string) -> void
+
+class Snapshotter:
+    owner:string
+    take:snap_take_fn
+    put:snap_put_fn
+
+let ROLLBACK_MAX = 40  // ticks of history kept: two seconds
+var snapshotters = []::Snapshotter  // not state
+var rb_on = false  // not state: rollback on (lockstep turns it on for a match that asks)
+var rb_tick = []::int  // not state: the ticks with a snapshot, oldest first
+var rb_snap = []::string  // not state
+var rb_ext = []::Cmd  // not state: the commands from outside the sim (orders and input, ours and the others'), by run tick
+var rb_stepping = false  // not state
+var rb_late = -1  // not state: the earliest tick a late input came for, -1 for none
+var rb_out = []::Cmd  // not state: our own input records, for lockstep to send at once
+var rb_rewinds = 0  // not state: rollbacks done, and ticks run again (for tests and stats)
+var rb_resteps = 0  // not state
+var rb_hash_every = 0  // not state: with rollback on, the hash at every tick a multiple of it, kept till it's confirmed
+var rb_hashes = dictionary<int, int>(64)  // not state
+
 // Issue an order now: it runs at order_run_tick(), after the earlier orders that run then, by (player, seq)
 // (Commands.issue and take).
 def issue_cmd(p:int, code:int, ids:[int], a:int, b:int, c:int, d:int, queue:int = 0):
@@ -28,11 +51,20 @@ def issue_cmd(p:int, code:int, ids:[int], a:int, b:int, c:int, d:int, queue:int 
     cmd.queue = queue
     pending.push(cmd)
     next_seq[p]++
+    if not rb_stepping: rb_outside(cmd)  // (#304: one the sim gives itself as it steps, an AI's, it gives again on a rewind)
 
 // What player p holds now (#303, core/input), from this machine's frame code: sent as an input record, on the order
 // stream, only when it changed; it applies at order_run_tick() like an order.
 def input_set(p:int, axes:[int], buttons:int):
-    if input_changed(p, axes, buttons): issue_cmd(p, CMD_INPUT, axes, buttons, 0, 0, 0)
+    if not input_changed(p, axes, buttons): return
+    issue_cmd(p, CMD_INPUT, axes, buttons, 0, 0, 0)
+    if rb_on:  // (#304: with rollback, our own input runs on the next tick here, and goes out to the others at once)
+        let c = pending[pending.length - 1]
+        c.run_tick = tick
+        rb_out.push(c)
+
+// When input issued now runs here: the next tick with rollback on (#304), else as an order does.
+def input_run_tick() -> int: return if rb_on: tick else: order_run_tick()
 
 // The pending orders that run now, in (player, seq) order.
 def take_pending() -> [Cmd]:
@@ -138,15 +170,94 @@ def grow_scratch():
 // World.step, for the systems ported: commands, training, jobs, combat, fog, map changes,
 // flow-field solves, moves, separation.
 def step():
-    events.remove_range(0, events.length)  // (World.step: the last tick's events go)
     // (on any tick: an order runs on its tick, a turn's start unless the match set order_turns to 0)
+    if rb_on: rb_keep()  // (#304: before this tick's commands are taken, so a rewind to it runs them again)
+    let now = []::Cmd
     while next_cmd < cmds.length and cmds[next_cmd].run_tick == tick:
-        command_run(cmds[next_cmd])
+        now.push(cmds[next_cmd])
         next_cmd++
-    if pending.length: for(take_pending()) c: command_run(c)
+    if pending.length: for(take_pending()) c: now.push(c)
+    step_cmds(now)
+
+// A tick, with the commands that run on it.
+def step_cmds(now:[Cmd]):
+    events.remove_range(0, events.length)  // (World.step: the last tick's events go)
+    rb_stepping = rb_on
+    for(now) c: command_run(c)
     if not schedule_set: sim_schedule()
     schedule_run()
+    rb_stepping = false
     tick++
+    if rb_on and rb_hash_every > 0 and tick % rb_hash_every == 0: rb_hashes.set(tick, state_hash())
+
+// ------------------------------------------------------------------ rollback (#304)
+// So a player's own input never waits on a peer: it runs here on the next tick, and the others' input is taken to be
+// what they held last (input state stays held) until theirs comes. One that comes for a tick already run means the guess
+// was wrong: the sim goes back to that tick's snapshot and runs forward again to now, with it (rb_rewind), inside the
+// frame. Orders keep lockstep's delay and are never late. The game says how to snapshot its whole state (rollback_set);
+// a snapshot is taken before every tick for the last ROLLBACK_MAX ticks. Events of the ticks run again are dropped
+// (the game heard them once already); only the last tick's are left. None of this is state.
+def rollback_set(owner:string, take:snap_take_fn, put:snap_put_fn): snapshotters = [ Snapshotter { owner, take, put } ]
+
+// Rollback on or off (the history goes either way).
+def rollback_on(on:bool):
+    rb_on = on and snapshotters.length > 0
+    rb_tick = []
+    rb_snap = []
+    rb_ext = []
+    rb_late = -1
+    rb_out = []
+
+def rb_keep():
+    let f = snapshotters[0].take
+    rb_tick.push(tick)
+    rb_snap.push(f())
+    while rb_tick.length > ROLLBACK_MAX:
+        rb_tick.remove(0)
+        rb_snap.remove(0)
+    if rb_ext.length: rb_ext = filter(rb_ext) c: c.run_tick >= rb_tick[0]
+
+// A command from outside the sim, onto pending (issue_cmd's, or one that came from another machine, lockstep's): kept
+// while rollback is on, so a rewind past the time it came still has it.
+def rb_outside(c:Cmd):
+    if rb_on: rb_ext.push(c)
+
+def rb_has(cs:[Cmd], c:Cmd) -> bool: return exists(cs) x: rb_same(x, c)
+
+def rb_same(a:Cmd, b:Cmd) -> bool:
+    return a.player == b.player and a.seq == b.seq and a.code == b.code and a.run_tick == b.run_tick and a.a == b.a
+
+// An input record that came for a tick already run: kept for the rewind. False if it's older than the history.
+def rb_input(c:Cmd) -> bool:
+    if not rb_tick.length or c.run_tick < rb_tick[0]: return false
+    rb_ext.push(c)
+    rb_late = if rb_late < 0: c.run_tick else: min(rb_late, c.run_tick)
+    return true
+
+// Back to the earliest tick a late input came for, and forward again to now with it.
+def rb_rewind():
+    if rb_late < 0: return
+    let to = tick
+    let k = find(rb_tick): _ == rb_late
+    rb_late = -1
+    if k < 0: return
+    // Back to it, with what came from outside the sim for then or later (orders and input, ours and the others', the
+    // late one too), run already or still to run: the snapshot's pending has those that came before it, and the sim
+    // gives its own again as it steps.
+    let back = rb_tick[k]
+    let f = snapshotters[0].put
+    f(rb_snap[k])
+    tick = back
+    for(rb_ext) c:
+        if c.run_tick >= back:
+            if not rb_has(pending, c): pending.push(c)
+            next_seq[c.player] = max(next_seq[c.player], c.seq + 1)
+    rb_tick.truncate(k)
+    rb_snap.truncate(k)
+    while tick < to:
+        step()
+        rb_resteps++
+    rb_rewinds++
 
 // Core's systems (#264), in World.step's order: Lua's hooks, the spatial index, the tile map, movement, bodies. Then the
 // addons the program imported install theirs, in import order (the strategy addon's around these, the fog addon's after the
@@ -318,6 +429,8 @@ def scene_new(w:int, h:int, keep:[int]):
 // Roomy and tight grids per lane (SimMap.roomy_grid), worked out at the start; refresh keeps them.
 def make_room():
     room_cw = (W + ROOM_CHUNK - 1) / ROOM_CHUNK
+    roomy = []  // (a new world's: not the last one's lanes, then these after them)
+    tight = []
     for(walks.length) k: add_room(k)
 
 // Lane k's roomy and tight grids, from its walk grid as it stands (a lane made later: a gate's).
