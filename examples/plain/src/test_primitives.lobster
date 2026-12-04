@@ -410,6 +410,17 @@ rollback_on(false)
 check(not rb_on and rb_tick.length == 0, "and off")
 check((find(sim_globals(creel_sim_files())) g: g.name == "rb_tick" or g.name == "rb_snap" or g.name == "rb_on") < 0, "none of it is state")
 
+// ---- an order the sim gives itself as it steps, alone (#307): it runs on the next tick, not never
+world_new(10, 10, 3)
+schedule_clear()
+schedule_set = true
+schedule_add("ai", "test"):
+    if tick == 3: issue_cmd(2, CMD_INPUT, [ 9 ], 1, 0, 0, 0)
+order_turns = 0
+while tick < 5: step()
+check(input_axis(2, 0) == 9 and input_buttons(2) == 1 and pending.length == 0, "with no delay, an AI\'s order runs on the next tick: {input_axis(2, 0)}, {pending.length} waiting")
+order_turns = 2
+
 // a new world's roomy grids are its own (#304 found the last world's lanes kept, one more each time)
 world_new(10, 10, 2)
 world_new(10, 10, 2)
