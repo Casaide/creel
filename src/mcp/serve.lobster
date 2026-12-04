@@ -296,7 +296,7 @@ def mcp_names() -> JV:
     o.set("events", jstrs(EV_NAMES))
     return o
 
-// A player's order, run at the start of turn + 2 like every order.
+// A player's order, run when every order runs (order_run_tick).
 def mcp_order(q:JV) -> string, JV:
     let p = gint(q, "player", 0)
     if p < 0 or p >= next_seq.length: return "no player {p}", jnull()
@@ -310,7 +310,7 @@ def mcp_order(q:JV) -> string, JV:
     let ids = map(glist(q, "ids")) v: as_int(v)
     issue_cmd(p, code, ids, gint(q, "a", 0), gint(q, "b", 0), gint(q, "c", 0), gint(q, "d", 0), gint(q, "queue", 0))
     let o = jobj()
-    o.set("runs_at", jint((tick / TICKS_PER_TURN + 2) * TICKS_PER_TURN))
+    o.set("runs_at", jint(order_run_tick()))
     o.set("command", jint(code))
     return "", o
 

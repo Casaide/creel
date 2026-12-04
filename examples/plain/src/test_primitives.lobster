@@ -298,4 +298,13 @@ gr.top[0] = 0
 gr.top[6] = 2
 check(not grid_sight(gr, 5, 1, 8, 1) and grid_sight(gr, 5, 1, 6, 1), "what stands on a cell blocks too; next door is seen")
 
+// ---- the order delay (#301): an order runs at the start of turn + order_turns, or with 0 on the next tick
+let tick_was = tick
+tick = 5
+check(order_run_tick() == 12, "two turns on by default: {order_run_tick()}")
+order_turns = 0
+check(order_run_tick() == 5, "with no delay, the next tick: {order_run_tick()}")
+order_turns = 2
+tick = tick_was
+
 print "test_primitives: {passes} passed, {fails} failed"
