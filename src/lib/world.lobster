@@ -17,7 +17,7 @@ var next_seq = []::int  // per player
 // How long an order waits before it runs: lockstep's input delay (#301). Not state: the program sets it. With
 // `order_turns` above 0 an order runs at the start of turn + order_turns (2, so a peer's orders for the turn are in);
 // a match with nobody to wait for may set 0, and its orders run on the next tick.
-var order_turns = 2
+var order_turns = 2  // not state
 def order_run_tick() -> int: return if order_turns > 0: (tick / TICKS_PER_TURN + order_turns) * TICKS_PER_TURN else: tick
 
 // Issue an order now: it runs at order_run_tick(), after the earlier orders that run then, by (player, seq)
