@@ -260,6 +260,47 @@ world_new(10, 10, 3)
 check(scene_index == 0 and tick == 0, "a new match starts at scene 0")
 check((find(sim_globals(creel_sim_files())) g: g.name == "scene_index") >= 0, "the count is saved with the sim")
 
+// ---- input state (#303): what a player holds, a tick, sent only when it changes
+// (world.step's command part alone: this test world has no economy set up for the strategy systems)
+def in_step():
+    for(take_pending()) c: command_run(c)
+    tick++
+let in_h0 = core_state_hash()
+check(input_axis(1, 0) == 0 and input_buttons(1) == 0, "nothing held at first")
+order_turns = 0
+let in_pend0 = pending.length
+input_set(1, [ 500, -250 ], 5)
+check(pending.length == in_pend0 + 1 and pending[pending.length - 1].code == CMD_INPUT, "a change goes out as an input record")
+input_set(1, [ 500, -250, 0 ], 5)
+check(pending.length == in_pend0 + 1, "the same again sends nothing")
+check(input_axis(1, 0) == 0, "and it waits for its tick")
+in_step()
+check(input_axis(1, 0) == 500 and input_axis(1, 1) == -250 and input_axis(1, 3) == 0 and input_held(1, 4) and input_held(1, 1) and not input_held(1, 2),
+      "it applies on the next tick, alone: {input_axis(1, 0)}, {input_buttons(1)}")
+check(input_axis(0, 0) == 0 and input_axis(1, INPUT_AXES) == 0 and input_axis(9, 0) == 0, "other players\' and other axes stay 0")
+check(core_state_hash() != in_h0, "what\'s held is in the hash")
+in_step()
+check(input_axis(1, 0) == 500, "and stays held tick after tick, with nothing sent")
+order_turns = 2
+let in_t = tick
+input_set(1, [ 0, 0 ], 0)
+check(pending[pending.length - 1].run_tick == (in_t / TICKS_PER_TURN + 2) * TICKS_PER_TURN, "with a peer, two turns on like an order")
+while tick < (in_t / TICKS_PER_TURN + 2) * TICKS_PER_TURN: in_step()
+check(input_axis(1, 0) == 500, "not before")
+in_step()
+check(input_axis(1, 0) == 0 and input_buttons(1) == 0, "then let go")
+order_turns = 0
+input_set(2, [ 7 ], 1)
+in_step()
+order_turns = 2
+let in_keep = body_spawn(0, 30, 0, 0, 0, 0, 0, -1, 0, 0, 0)
+scene_new(10, 10, [ in_keep ])
+check(input_axis(2, 0) == 7 and input_buttons(2) == 1, "what\'s held carries into a new scene")
+check((find(sim_globals(creel_sim_files())) g: g.name == "in_axes") >= 0 and (find(sim_globals(creel_sim_files())) g: g.name == "in_sent") < 0,
+      "held input is saved with the sim; what this machine last sent isn\'t")
+world_new(10, 10, 3)
+check(input_axis(2, 0) == 0 and in_axes.length == 0, "a new match holds nothing")
+
 // ---- grids (#291): a 10 by 10 grid, a wall down x = 5 from y = 0 to y = 8, a gap at the foot
 let gd = grid_new(10, 10, 10)
 for(9) y: gd.cost[grid_cell(gd, 5, y)] = 0

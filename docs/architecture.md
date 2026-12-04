@@ -61,6 +61,10 @@ What every game builds on, in core:
   hand-roll trig.
 - **Random streams**: per script, seeded from the sim seed, the script and the tick.
 - **Seats**: which player's input may command which entities, as sim state changed by commands and rules.
+- **Input state** (`src/core/input.lobster`): per player, `INPUT_AXES` axes and a button mask as the sim sees them
+  this tick, for continuous control (a stick, a held trigger) beside orders, which are for intent. Frame code calls
+  `input_set(p, axes, buttons)`; only a change travels, as an input record on the order stream (so lockstep, replays
+  and the MCP's `creel_order` with command `"input"` carry it), applying at `order_run_tick()`. Saved and hashed.
 - **Scenes** (`scene_new` in `src/lib/world.lobster`): a fresh map inside the running match, keeping the bodies a game
   names (their ids, columns, seats and attachments) and the run itself (the tick, orders, ids, players). `scene_index`
   counts the changes and an `EV_SCENE` event says so; what a scene is and what carries over are the game's.

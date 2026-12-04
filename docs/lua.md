@@ -165,6 +165,8 @@ sim units, angles in tenths of a degree (0 to 3599, from +x towards +y), sines a
   `controller(id)`, `may_command(p, id)`. A command runs as the owner of the units it moves.
 - **Attachment:** `attach(child, parent, dx, dy)` carries one entity with another at that offset, after movement;
   `detach(child)`, `attached_to(child)` (0 for none).
+- **Input** (`src/core/input.lobster`): `input_axis(p, n)` and `input_buttons(p)`, what player `p` holds this tick
+  (a game picks what each axis and button means).
 - **The match:** `end_match(team)` (that team wins; every other player is out), `winner()` (-1 while it goes on).
 
 New API functions are added in `src/lua/api.lobster` (`LA_NAMES` and the switch in `lua_api`), or registered by name

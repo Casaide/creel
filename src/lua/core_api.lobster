@@ -248,6 +248,14 @@ def lua_core_api():
         let team = lx_int(a, 0, "end_match")
         if not lfail: lx_ret(lv_bool(end_match(team)))
     lua_ext_add("winner", "core", false) a: lx_ret(lv_int(winner))
+    // input state (#303): what a player holds this tick
+    lua_ext_add("input_axis", "core", false) a:
+        let p = lx_int(a, 0, "input_axis")
+        let n = lx_int(a, 1, "input_axis")
+        if not lfail: lx_ret(lv_int(input_axis(p, n)))
+    lua_ext_add("input_buttons", "core", false) a:
+        let p = lx_int(a, 0, "input_buttons")
+        if not lfail: lx_ret(lv_int(input_buttons(p)))
     // the match (the strategy addon has its own of the same names: a game with the kit calls the kit's, which do the same)
     lua_ext_add("tick", "core", false) a: lx_ret(lv_int(tick))
     lua_ext_add("player_count", "core", false) a: lx_ret(lv_int(num_players))
