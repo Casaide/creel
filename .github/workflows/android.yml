@@ -11,13 +11,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: What building Lobster needs (creel new builds Creel's own at LOBSTER_VERSION)
         run: |
           sudo apt-get update && sudo apt-get install -y mesa-common-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxext-dev \
             libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
             wayland-protocols libdrm-dev libgbm-dev libasound2-dev libpulse-dev libudev-dev
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'  # (Lobster's Android project builds with Gradle 9, which needs 17 or later)
@@ -31,7 +31,7 @@ jobs:
           echo "NDK $ANDROID_NDK_VERSION at $ANDROID_NDK_ROOT"
           node "$GITHUB_WORKSPACE/bin/creel.js" build --target android
           ls -la dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: skiff-apk
           path: ${{ runner.temp }}/skiff/dist/skiff.apk
