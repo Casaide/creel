@@ -303,7 +303,7 @@ headers too). On Windows, Lobster is built from its Visual Studio project and na
 Nobody manages Lobster by hand: every command uses Creel's own and keeps it at `LOBSTER_VERSION`. The one way to use a
 Lobster of your own (a clone you're working on) is `LOBSTER` in the environment; keeping that one at the right commit is
 then yours, and doctor and every command say plainly when it's older than, or not, the one Creel needs. `unset LOBSTER`
-goes back to Creel's own. `~/Dev/lobster`, the `PATH` and a `creel.json` `"lobster"` are not looked at.
+goes back to Creel's own. Another Lobster on the machine or the `PATH`, and a `creel.json` `"lobster"`, are not looked at.
 
 ## The environment
 
