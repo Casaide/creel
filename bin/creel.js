@@ -11,7 +11,8 @@
 // src and the game's addons, so a game's sources need no import from "../creel/..." lines.
 //
 // npm can't install Lobster, so the first command that needs it builds Creel's own: the fork at LOBSTER_VERSION, into
-// ~/.creel/lobster (lobster.js). `creel doctor` says what's found where and `creel doctor --fix` sets up what's missing.
+// ~/.creel/lobster (lobster.js), and keeps it at LOBSTER_VERSION from then on. Nobody manages Lobster by hand: LOBSTER
+// in the environment is the one way to use another. `creel doctor` says what's found where; `--fix` sets it up.
 //
 // The game's creel.json (found from the current folder up):
 //   { "name": "my-game", "cwd": "src",
@@ -20,7 +21,7 @@
 //     "addons": { "synth": "0.1.0" },
 //     "ship": ["data", "assets"], "lobster_for": { "windows": "~/lobster-win/lobster.exe" }, "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
 //     "mcp": { "server": "mcp_server.lobster", "start_help": "...", "capture": [...] } }
-// "lobster" names a Lobster of the game's own; LOBSTER in the environment overrides it. "creel": "vendor/creel" with
+// An old "lobster" key is ignored (doctor --fix takes it out). "creel": "vendor/creel" with
 // "creel_vendored": { "from", "ref", "commit" } is a vendored Creel (creel vendor writes both).
 'use strict'
 const fs = require('fs')
@@ -132,7 +133,15 @@ async function setUp (reason) {
 
 // The Lobster a command runs, set up first if there's none (or Creel's own is older than LOBSTER_VERSION). found: as
 // L.findLobster gave it. Returns its path.
+// (LOBSTER naming a Lobster of your own that's behind or off the one Creel needs: said once, plainly, on stderr)
+function warnYours (found) {
+  const v = L.versionOf(found.path)
+  if (v.status !== 'older' && v.status !== 'other') return
+  process.stderr.write(ue.row('warn', `LOBSTER is your own Lobster, and ${v.status === 'older' ? 'it\'s older than' : 'it isn\'t'} the one Creel needs`, '') +
+    ue.next('unset LOBSTER', 'and Creel uses its own, kept at the right version for you') + '\n')
+}
 async function needLobster (found) {
+  if (found.found && !found.own) warnYours(found)
   if (found.found && !(found.own && L.lobsterCommit(found.path) !== L.want())) return found.path
   if (found.found) return process.env.CREEL_NO_SETUP ? found.path : setUp(`Creel moved to Lobster ${L.want().slice(0, 8)}: building it (once)`)
   if (found.from === 'LOBSTER') die(`LOBSTER is ${ue.path(found.path)}, which isn't there`, ['unset LOBSTER', 'to use Creel\'s own Lobster'], ['creel doctor', 'what\'s found where'])
@@ -329,13 +338,13 @@ async function cmdLint ({ flags }) {
   let fmt = L.findFmt(p.lobster)
   if (!fs.existsSync(fmt) && p.found.own) { await setUp('lobsterfmt isn\'t built yet: building it with Lobster'); fmt = L.findFmt(p.lobster) }
   if (!fs.existsSync(fmt)) {
-    die(`no lobsterfmt beside ${u.path(p.lobster)}`, [`cmake --build <lobster>/dev/build --target lobsterfmt`, 'builds it beside your Lobster'],
-      ['LOBSTERFMT=<path>', 'or name one'], ['unset LOBSTER', 'or let Creel use its own, which has it'])
+    die(`your Lobster (LOBSTER is ${u.path(p.lobster)}) has no lobsterfmt beside it, and creel lint needs one`,
+      ['unset LOBSTER', 'and Creel uses its own, which has it'], ['LOBSTERFMT=<path>', 'or name a lobsterfmt'])
   }
   const imports = p.imports.flatMap((a) => (a === '--import' ? ['-import'] : [a]))
   const r = run([fmt, flags.fix ? '-w' : '-l', ...imports, ...programs], p.cwdAbs)
   if (/unknown flag -import/.test(r.out)) {
-    die('this lobsterfmt is older than Creel needs (it has no -import)', p.found.own ? ['creel doctor --fix', 'builds the Lobster Creel is tested with'] : [`git -C ${u.path(path.resolve(path.dirname(p.lobster), '..'))} checkout ${L.want().slice(0, 8)}`, 'then rebuild lobsterfmt'])
+    die('this lobsterfmt is older than the one Creel needs', p.found.own ? ['creel doctor --fix', 'builds the one Creel needs'] : ['unset LOBSTER', 'and Creel uses its own, kept at the right version for you'])
   }
   // (a warning names its file as found: from the game's folder, or from an import folder, or Lobster's modules: only a
   // file that's there from the game's folder, inside the game and not in a Creel, is the game's)
@@ -482,26 +491,69 @@ async function cmdCall ({ flags }, rest) {
 // The newest Creel the game uses (#266, #289): a vendored copy fetched again from its ref; the installed one pulled when
 // it's a git clone (npm link), or the npm command to run when it isn't; an old submodule's remote branch. Says what it
 // moved from and to.
-function cmdUpdate () {
-  const p = loadProject()
-  if (p.creel_vendored) return vendor(p, p.creel_vendored.ref || 'main', p.creel_vendored.from || REPO, p.creel || 'vendor/creel')
-  const dir = gameCreel(p) || CREEL
-  const head = () => (spawnSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim()
-  const before = head()
-  if (!before && dir === CREEL) {
-    say(u.row('info', `Creel is installed at ${u.path(CREEL)} by npm, not as a git clone`))
-    say(u.next('npm install -g github:Casaide/creel', 'takes the newest'))
-    return 0
-  }
-  if (!before) die(`${u.path(dir)} isn't a git checkout of Creel`)
-  const rel = path.relative(p.root, dir)
-  const sub = !rel.startsWith('..') && spawnSync('git', ['-C', p.root, 'config', '-f', '.gitmodules', '--get-regexp', 'path'], { encoding: 'utf8' }).stdout.split('\n').some((l) => l.split(' ')[1] === rel.split(path.sep).join('/'))
-  const r = sub
-    ? spawnSync('git', ['-C', p.root, 'submodule', 'update', '--init', '--remote', rel], { stdio: 'inherit' })
-    : spawnSync('git', ['-C', dir, 'pull', '--ff-only'], { stdio: 'inherit' })
-  if (r.status !== 0) return r.status || 1
-  const after = head()
-  say(before === after ? u.row('ok', `creel: already at ${after}`) : u.row('ok', `creel: ${before} to ${after}`, sub ? 'commit the submodule to keep it' : ''))
+// Whether dir is a git clone of its own (its top level), not a folder that happens to sit inside some other repo: an
+// npm install under ~/.nvm is inside nvm's clone, and git -C there would pull nvm.
+function ownClone (dir) {
+  const r = spawnSync('git', ['-C', dir, 'rev-parse', '--show-toplevel'], { encoding: 'utf8' })
+  if (r.status !== 0) return false
+  try { return fs.realpathSync(r.stdout.trim()) === fs.realpathSync(dir) } catch (e) { return false }
+}
+
+// A command run quietly, its output kept for when it fails.
+function runQuiet (cmd, args, cwd) {
+  return new Promise((resolve) => {
+    let out = ''
+    let child
+    try { child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'], shell: process.platform === 'win32' }) } catch (e) { return resolve({ code: 127, out: e.message }) }
+    child.stdout.on('data', (b) => { out += b })
+    child.stderr.on('data', (b) => { out += b })
+    child.on('error', (e) => { out += e.message; resolve({ code: 127, out }) })
+    child.on('close', (code) => resolve({ code: code === null ? 1 : code, out }))
+  })
+}
+
+// The newest Creel: a vendored copy fetched again; a clone of Creel (or its submodule) pulled; an npm install installed
+// again by npm. Git only ever runs in Creel's own clone.
+async function cmdUpdate () {
+  const p = loadProject(false)
+  if (p && p.creel_vendored) return vendor(p, p.creel_vendored.ref || 'main', p.creel_vendored.from || REPO, p.creel || 'vendor/creel')
+  const dir = (p && gameCreel(p)) || CREEL
+  const short = (c) => (c ? c.slice(0, 8) : 'unknown')
+  const lobsterWas = L.want()
+  const live = progress(u)
+  let before, after
+  say(u.title('update', 'the newest Creel'))
+  if (ownClone(dir)) {
+    const head = () => (spawnSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim()
+    before = head()
+    const rel = p ? path.relative(p.root, dir) : '..'
+    const sub = !rel.startsWith('..') && (spawnSync('git', ['-C', p.root, 'config', '-f', '.gitmodules', '--get-regexp', 'path'], { encoding: 'utf8' }).stdout || '').split('\n').some((l) => l.split(' ')[1] === rel.split(path.sep).join('/'))
+    live.update(sub ? `updating the Creel submodule at ${rel}` : `pulling ${u.path(dir)}`)
+    const r = sub ? await runQuiet('git', ['-C', p.root, 'submodule', 'update', '--init', '--remote', rel]) : await runQuiet('git', ['-C', dir, 'pull', '--ff-only', '--quiet'])
+    live.stop()
+    if (r.code) {
+      say(u.quote(tail(r.out, 8)))
+      die(`couldn't update the Creel clone at ${u.path(dir)}${/diverg|fast-forward/i.test(r.out) ? ': it has commits of its own that main doesn\'t' : ''}`,
+        ['nothing was changed', ''], [`cd ${u.path(dir)}`, 'and merge or rebase it yourself'])
+    }
+    after = head()
+    if (sub && before !== after) say(u.row('ok', 'submodule moved', 'commit it in the game to keep it', 17))
+  } else if (dir === CREEL) {
+    // (npm's global folder: <prefix>/lib/node_modules/creel, or <prefix>/node_modules/creel on Windows)
+    const mods = path.dirname(CREEL)
+    const prefix = path.basename(mods) !== 'node_modules' ? null : path.basename(path.dirname(mods)) === 'lib' ? path.resolve(mods, '..', '..') : path.dirname(mods)
+    before = installedCommit()
+    live.update('installing the newest Creel with npm')
+    const r = await runQuiet('npm', ['install', '-g', '--no-fund', '--no-audit', 'github:Casaide/creel'].concat(prefix ? ['--prefix', prefix] : []))
+    live.stop()
+    if (r.code) {
+      say(u.quote(tail(r.out, 8)))
+      die('npm couldn\'t install the newest Creel', ['npm install -g github:Casaide/creel', 'try it yourself to see why'])
+    }
+    after = installedCommit()
+  } else die(`${u.path(dir)} is neither a clone of Creel nor npm's copy, so there's nothing to update it from`, ['creel vendor', 'keeps a copy of Creel in the game, which update fetches'])
+  say(before === after ? u.row('ok', `already the newest (${short(after)})`, u.path(dir)) : u.row('ok', `updated ${short(before)} → ${short(after)}`, `in ${live.elapsed()}`))
+  if (L.want() !== lobsterWas) say(u.row('info', `Creel now needs Lobster ${L.want().slice(0, 8)}`, 'the next command builds it (once)'))
   return 0
 }
 
@@ -914,44 +966,65 @@ function doctorReport () {
   const found = p ? p.found : L.findLobster()
   const ver = found.found ? L.versionOf(found.path) : null
   const fmt = found.found ? L.findFmt(found.path) : null
-  const fix = []  // what --fix does
-  const problems = []
-  const lobsterOk = found.found && (!found.own || (ver && ver.status === 'same'))
+  const fix = []  // what --fix does: 'lobster', 'creel.json', 'vendor'
+  const problems = []  // { what, next?, soft? }: one with no next is what --fix sorts out
+  const mine = !found.own  // (LOBSTER naming a Lobster of your own)
+  const unset = ['unset LOBSTER', 'and Creel uses its own, kept at the right version for you']
+  const want = L.want().slice(0, 8)
   if (!found.found) {
-    if (found.from === 'LOBSTER') problems.push({ what: `LOBSTER is ${found.path}, which isn't there`, next: [['unset LOBSTER', 'and creel doctor --fix builds Creel\'s own']] })
-    else { problems.push({ what: 'no Lobster' }); fix.push('lobster') }
-  } else if (found.own && ver.status !== 'same') { problems.push({ what: `Creel's own Lobster is at ${String(ver.commit).slice(0, 8)}, Creel wants ${ver.want.slice(0, 8)}` }); fix.push('lobster') }
+    if (mine) problems.push({ what: `LOBSTER is ${u.path(found.path)}, which isn't there`, next: [unset] })
+    else { problems.push({ what: 'Creel\'s own Lobster isn\'t built yet' }); fix.push('lobster') }
+  } else if (!mine && ver.status !== 'same') {
+    problems.push({ what: `Creel's own Lobster is behind: Creel now needs ${want}` }); fix.push('lobster')
+  } else if (mine && ver.status === 'older') problems.push({ what: `your Lobster (LOBSTER) is older than the one Creel needs (${want})`, next: [unset] })
+  else if (mine && ver.status !== 'same' && ver.status !== 'newer') {
+    problems.push({ what: `your Lobster (LOBSTER) ${ver.status === 'other' ? 'isn\'t' : 'may not be'} the one Creel needs (${want})`, next: [unset], soft: true })
+  }
+  const lobsterOk = found.found && !problems.some((x) => !x.soft)
   if (found.found && !fs.existsSync(fmt)) {
-    if (found.own) { if (!fix.includes('lobster')) fix.push('lobster') } else problems.push({ what: 'no lobsterfmt beside Lobster (creel lint needs it)', next: [['cmake --build <lobster>/dev/build --target lobsterfmt', '']] })
+    if (!mine) { if (!fix.includes('lobster')) fix.push('lobster') } else problems.push({ what: 'your Lobster (LOBSTER) has no lobsterfmt beside it, and creel lint needs one', next: [unset] })
   }
   const tools = L.tools()
   const needTools = fix.includes('lobster') ? tools.filter((t) => !t.found) : []
-  if (fix.includes('lobster') && !L.canBuild()) problems.push({ what: 'Lobster can\'t be built here by Creel (Windows)', next: [['dev/lobster/lobster.sln', 'build it with Visual Studio, then set LOBSTER']] })
-  for (const t of needTools) problems.push({ what: `${t.name} not found (building Lobster needs it)`, next: [[t.how, '']] })
+  if (fix.includes('lobster') && !L.canBuild()) problems.push({ what: 'Creel can\'t build Lobster on Windows by itself', next: [['dev/lobster/lobster.sln', 'build Release with Visual Studio, then set LOBSTER to it']] })
+  for (const t of needTools) problems.push({ what: `${t.name} isn't installed (building Lobster needs it)`, next: [[t.how, '']] })
   let game = null
   if (p) {
     const own = gameCreel(p)
     const known = addons()
-    game = { name: p.name, file: p.file, creel: own ? { path: own, there: fs.existsSync(path.join(own, 'bin', 'creel.js')), vendored: p.creel_vendored || null } : null, tests: Object.keys(p.tests), addons: Object.keys(p.addons), missingAddons: Object.keys(p.addons).filter((a) => !known[a]), renamed: p.renamed }
+    game = { name: p.name, file: p.file, creel: own ? { path: own, there: fs.existsSync(path.join(own, 'bin', 'creel.js')), vendored: p.creel_vendored || null } : null, tests: Object.keys(p.tests), addons: Object.keys(p.addons), missingAddons: Object.keys(p.addons).filter((a) => !known[a]), renamed: p.renamed, oldLobster: found.ignored }
     if (game.creel && !game.creel.there) {
-      if (p.creel_vendored) { problems.push({ what: `the vendored Creel at ${p.creel} isn't there` }); fix.push('vendor') } else problems.push({ what: `creel.json's creel is ${own}, which isn't there`, next: [['creel vendor', 'fetches one'], ['take "creel" out of creel.json', 'to use the installed one']] })
+      if (p.creel_vendored) { problems.push({ what: `the vendored Creel at ${p.creel} isn't there` }); fix.push('vendor') } else problems.push({ what: `creel.json's "creel" is ${own}, which isn't there`, next: [['creel vendor', 'fetches one'], ['take "creel" out of creel.json', 'to use the installed one']] })
     }
     for (const a of game.missingAddons) problems.push({ what: `addon ${a} isn't in this Creel`, next: [['creel addons', 'lists them']] })
+    if (found.ignored) { problems.push({ what: `creel.json still has "lobster" (${u.path(found.ignored)}), which Creel no longer uses` }); fix.push('creel.json') }
   }
-  for (const x of found.passed) problems.push({ what: `creel.json's "lobster" is ${x.path}, which isn't there (using ${found.found ? found.path : 'none'})`, next: [['take "lobster" out of creel.json', 'to use the one found'], ], soft: true })
   let update = null
   try { update = JSON.parse(fs.readFileSync(UPDATE(), 'utf8')) } catch (e) {}
   return { p: raw, creel: { path: CREEL, version: VERSION, commit: installedCommit(), git: fs.existsSync(path.join(CREEL, '.git')), update }, node: process.version, lobster: { ...found, version: ver, lobsterfmt: fmt && fs.existsSync(fmt) ? fmt : null, ok: lobsterOk }, tools, game, problems, fix }
 }
 
+// What --fix does, in a line.
+function fixSays (fix) {
+  const say = { lobster: `builds Lobster ${L.want().slice(0, 8)} into ${u.path(L.ownDir())} (a few minutes, once)`, 'creel.json': 'takes the old "lobster" out of creel.json', vendor: 'fetches the vendored Creel' }
+  return fix.map((f) => say[f]).join('; ')
+}
+
 async function cmdDoctor ({ flags }) {
   let d = doctorReport()
   if (flags.fix && d.fix.length) {
-    if (!flags.json) say(u.title('doctor --fix', plural(d.fix.length, 'thing') + ' to set up'))
+    if (!flags.json) say(u.title('doctor --fix', fixSays(d.fix)))
     for (const f of d.fix) {
       if (f === 'lobster') await setUp(`building Lobster ${L.want().slice(0, 8)} into ${ue.path(L.ownDir())}`)
       if (f === 'vendor') { const p = d.p; vendor(p, p.creel_vendored.ref || 'main', p.creel_vendored.from || REPO, p.creel || 'vendor/creel') }
+      if (f === 'creel.json') {
+        const cj = JSON.parse(fs.readFileSync(d.p.file, 'utf8'))
+        delete cj.lobster
+        fs.writeFileSync(d.p.file, JSON.stringify(cj, null, 2) + '\n')
+        if (!flags.json) say(u.row('ok', 'creel.json', 'took out the old "lobster": Creel uses its own', 12))
+      }
     }
+    if (!flags.json) say('')
     d = doctorReport()
   }
   const hard = d.problems.filter((x) => !x.soft)
@@ -966,46 +1039,53 @@ async function cmdDoctor ({ flags }) {
   say(u.head('Creel'))
   row('ok', `creel ${d.creel.version}`, `${u.path(d.creel.path)} (${d.creel.git ? 'a git clone' : 'npm'}${d.creel.commit ? ' at ' + d.creel.commit.slice(0, 8) : ''})`)
   row('ok', 'node', d.node)
-  if (d.creel.update && d.creel.update.behind && d.creel.update.local === d.creel.commit) row('warn', 'update', `main is at ${String(d.creel.update.latest).slice(0, 8)}: creel update`)
+  if (d.creel.update && d.creel.update.behind && d.creel.update.local === d.creel.commit) row('warn', 'update', `a newer Creel is out (${String(d.creel.update.latest).slice(0, 8)}): creel update gets it`)
   say(u.head('Lobster'))
   const lb = d.lobster
-  const FROM = { LOBSTER: '$LOBSTER', 'creel.json': 'creel.json\'s "lobster"', creel: 'Creel\'s own', '~/Dev/lobster': '~/Dev/lobster', PATH: 'on the PATH' }
-  if (lb.found) row('ok', 'lobster', `${u.path(lb.path)} (${FROM[lb.from]})`)
-  else row('bad', 'lobster', lb.from === 'LOBSTER' ? `$LOBSTER is ${u.path(lb.path)}, which isn't there` : 'not set up yet: npm can\'t install it, so Creel builds its own')
+  const want = L.want().slice(0, 8)
+  if (lb.found) row('ok', 'lobster', `${u.path(lb.path)} (${lb.own ? 'Creel\'s own' : 'yours, from LOBSTER'})`)
+  else row('bad', 'lobster', lb.own ? 'not built yet: npm can\'t install Lobster, so Creel builds its own' : `LOBSTER is ${u.path(lb.path)}, which isn't there`)
   if (lb.version) {
     const v = lb.version
-    const at = v.commit ? v.commit.slice(0, 8) : 'unknown'
-    if (v.status === 'same') row('ok', 'version', `${at}, the one Creel is tested with`)
-    else if (v.status === 'newer') row('ok', 'version', `${at}, newer than ${v.want.slice(0, 8)} Creel is tested with`)
-    else if (v.status === 'other') row(lb.own ? 'bad' : 'warn', 'version', `${at}; Creel is tested with ${v.want.slice(0, 8)}${lb.own ? '' : ` (git -C ${u.path(path.resolve(path.dirname(lb.path), '..'))} checkout ${v.want.slice(0, 8)}, then rebuild)`}`)
-    else row('warn', 'version', `unknown (not a git clone); Creel is tested with ${v.want.slice(0, 8)}`)
+    const at = v.commit ? v.commit.slice(0, 8) : null
+    if (v.status === 'same') row('ok', 'version', `${at}, the one Creel needs`)
+    else if (lb.own) row('bad', 'version', `${at || 'unknown'}, but Creel now needs ${want}`)
+    else if (v.status === 'newer') row('ok', 'version', `${at}, newer than the one Creel needs (${want})`)
+    else if (v.status === 'older') row('warn', 'version', `${at}, older than the one Creel needs (${want})`)
+    else if (v.status === 'other') row('warn', 'version', `${at}, not the one Creel needs (${want})`)
+    else row('warn', 'version', `can't tell (it isn't a git clone); Creel needs ${want}`)
   }
-  if (lb.found) row(lb.lobsterfmt ? 'ok' : (lb.own ? 'bad' : 'warn'), 'lobsterfmt', lb.lobsterfmt ? `beside it, for creel lint` : 'not beside it (creel lint needs it)')
+  if (lb.found) row(lb.lobsterfmt ? 'ok' : (lb.own ? 'bad' : 'warn'), 'lobsterfmt', lb.lobsterfmt ? 'beside it, for creel lint' : 'not beside it (creel lint needs it)')
   if (d.fix.includes('lobster')) {
-    for (const t of d.tools) row(t.found ? 'ok' : 'bad', t.name, t.found ? 'found' : `not found: ${t.how}`)
+    for (const t of d.tools) row(t.found ? 'ok' : 'bad', t.name, t.found ? 'installed' : 'not installed (building Lobster needs it)')
   }
   say(u.head('Game'))
-  if (!d.game) { row('skip', 'none here', 'creel new <dir> makes one'); } else {
+  if (!d.game) { row('skip', 'none here', 'creel new <dir> makes one') } else {
     const g = d.game
     row('ok', g.name, u.path(g.file))
     if (!g.creel) row('ok', 'creel', `uses the installed Creel (${u.path(CREEL)})`)
-    else if (!g.creel.there) row('bad', 'creel', `creel.json's creel is ${u.path(g.creel.path)}, which isn't there: creel vendor fetches it`)
+    else if (!g.creel.there) row('bad', 'creel', `creel.json's "creel" is ${u.path(g.creel.path)}, which isn't there`)
     else row('ok', 'creel', `uses its own Creel at ${path.relative(path.dirname(g.file), g.creel.path) || g.creel.path}${g.creel.vendored ? ` (vendored: ${g.creel.vendored.ref} at ${String(g.creel.vendored.commit).slice(0, 12)})` : ''}`)
+    if (g.oldLobster) row('warn', 'lobster', `creel.json names ${u.path(g.oldLobster)}, which Creel no longer uses`)
     row('info', 'tests', g.tests.join(', ') || 'none')
     row('info', 'addons', g.addons.join(', ') || 'none')
     for (const a of g.missingAddons) row('bad', a, 'not in this Creel')
     for (const a of g.renamed) row('warn', a, `called ${RENAMED[a]} now`)
   }
-  for (const x of d.problems.filter((x) => x.soft)) say(u.row('warn', x.what))
   say('')
+  const soft = d.problems.filter((x) => x.soft)
   if (!hard.length && !d.fix.length) {
     say(u.good(u.bold('✔ ready')) + (d.game ? '' : u.dim('   creel new <dir> starts a game')))
+    for (const x of soft) { say(u.row('warn', x.what)); for (const [c, why] of x.next || []) say(u.next(c, why)) }
     return 0
   }
-  const n = hard.length + (d.fix.length && !hard.some((x) => /no Lobster|own Lobster/.test(x.what)) ? 1 : 0)
-  say(u.bad(u.bold(`✘ ${plural(n, 'thing')} to sort out`)))
-  for (const x of hard) for (const [c, why] of x.next || []) say(u.next(c, why))
-  if (d.fix.length && L.canBuild()) say(u.next('creel doctor --fix', d.fix.includes('lobster') ? `builds Lobster ${L.want().slice(0, 8)} into ${u.path(L.ownDir())} (a few minutes, once)` : 'sets it up'))
+  say(u.bad(u.bold(`✘ ${plural(hard.length, 'thing')} to sort out`)))
+  for (const x of hard) say(u.row('bad', x.what))
+  for (const x of soft) say(u.row('warn', x.what))
+  say('')
+  const steps = [...new Map([...hard, ...soft].flatMap((x) => x.next || []).map((n) => [n[0], n])).values()]
+  for (const [c, why] of steps) say(u.next(c, why))
+  if (d.fix.length && L.canBuild()) say(u.next('creel doctor --fix', fixSays(d.fix)))
   return 1
 }
 
@@ -1056,7 +1136,7 @@ function cli () {
     command('doctor', summary('Say what\'s found where and what\'s missing; --fix sets it up'),
       description('Creel, Lobster (and its version against LOBSTER_VERSION), lobsterfmt, what building Lobster needs, and the\ngame here. --fix builds Creel\'s own Lobster into ~/.creel/lobster (CREEL_HOME moves it) and fetches a\nvendored Creel that\'s missing.'),
       flag('--fix', 'Set up what\'s missing'), json(), go(cmdDoctor)),
-    command('update', summary('Take the newest Creel: a vendored copy fetched again, or the installed clone pulled'), go(cmdUpdate)),
+    command('update', summary('Take the newest Creel: npm installs it again, or a vendored copy or clone is fetched'), go(cmdUpdate)),
     command('vendor', summary('Keep Creel at a branch, tag or commit inside the game (vendor/creel)'),
       arg('[ref]', 'A branch, tag or commit (default main, or the one it has)'), flag('--from <repo>', 'Where from (default Casaide/creel)'),
       flag('--to <dir>', 'Where in the game (default vendor/creel)'), flag('--remove', 'Go back to the installed Creel'), go(cmdVendor)),

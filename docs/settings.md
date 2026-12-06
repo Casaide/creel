@@ -161,19 +161,18 @@ client waits on it): it says to run `creel doctor --fix`. Building needs git, CM
 and OpenGL headers too); doctor names any that are missing and the command that installs each. On Windows, Lobster is
 built from its Visual Studio project and named with `LOBSTER`.
 
-Which Lobster a command uses, the first that's there:
-
-1. `LOBSTER` in the environment (even when it isn't there: doctor says so)
-2. `"lobster"` in the game's `creel.json`
-3. Creel's own, in `~/.creel/lobster/bin/lobster`
-4. `~/Dev/lobster/bin/lobster`
-5. `lobster` on the `PATH`
+Nobody manages Lobster by hand. Every command uses Creel's own, in `~/.creel/lobster/bin/lobster`, and keeps it at
+`LOBSTER_VERSION`. The one way to use a Lobster of your own (a clone you work on, say) is `LOBSTER` in the environment;
+keeping that one at the right commit is then yours, and `creel doctor` and every command say plainly when it's older than,
+or not, the one Creel needs (`unset LOBSTER` goes back to Creel's own). `~/Dev/lobster` and a `lobster` on the `PATH`
+are no longer looked at, and a `"lobster"` in `creel.json` (older games have one) is ignored: `creel doctor` says so and
+`creel doctor --fix` takes it out.
 
 | Setting | Where | What it does |
 |---|---|---|
-| `"lobster"` | `creel.json` | A Lobster of the game's own. Optional: `creel new` no longer writes it. One that isn't there is passed over, and `creel doctor` says so. |
+| `"lobster"` | `creel.json` | No longer used: ignored, and `creel doctor --fix` takes it out. Use `LOBSTER` for a Lobster of your own. |
 | `"lint"` | `creel.json` | The programs `creel lint` reads, every file they import from the game's folder included. Default: `"check"`, else `"main"`. |
-| `LOBSTER` | environment | The Lobster to use, over everything else. |
+| `LOBSTER` | environment | A Lobster of your own, used instead of Creel's. Keeping it at `LOBSTER_VERSION` is then yours. |
 | `LOBSTERFMT` | environment | The `lobsterfmt` for `creel lint`. Default: the one beside Lobster. |
 | `CREEL_HOME` | environment | Where Creel keeps its own Lobster (`lobster/`), the build logs (`logs/`) and the update check (`update.json`). Default `~/.creel`. |
 | `CREEL_NO_SETUP` | environment | Any value: never build Lobster; a command that needs it stops and says so. For CI that brings its own. |
@@ -185,3 +184,8 @@ Which Lobster a command uses, the first that's there:
 compile with no warnings; `--fix` writes the layout. It needs `lobsterfmt -import` (in the fork since this change), so
 Creel's modules, found on the import path, are read and never formatted. `creel check`, `test`, `lint`, `doctor` and
 `addons` take `--json` for agents and CI; `creel --version` names Creel and the Lobster it's tested with.
+
+`creel update` takes the newest Creel. Installed by npm, it runs `npm install -g github:Casaide/creel` into the same
+place; a clone of Creel (or a game's Creel submodule) is pulled; a vendored copy is fetched again. Git only ever runs in
+a clone that is Creel's own, never in a folder Creel merely sits inside (nvm keeps npm's global folder in its own clone).
+When the new Creel needs another Lobster, the next command builds it.

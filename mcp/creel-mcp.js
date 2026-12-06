@@ -36,7 +36,7 @@ function loadConfig (file) {
   cfg.addons_declared = declared
   const root = path.dirname(path.resolve(file))
   cfg.root = root
-  cfg.lobster = require('../bin/lobster.js').findLobster(cfg.lobster).path  // ($LOBSTER, creel.json's, Creel's own, ~/Dev/lobster, the PATH)
+  cfg.lobster = require('../bin/lobster.js').findLobster().path  // (Creel's own, or $LOBSTER)
   cfg.imports = lobsterImports(cfg.addons)  // (Creel's folders on Lobster's import path: #289)
   cfg.cwd = path.resolve(root, cfg.cwd || '.')
   cfg.scratch = path.resolve(root, home(process.env.CREEL_SCRATCH || cfg.scratch || path.join(os.tmpdir(), 'creel-mcp', String(cfg.name || path.basename(root)).replace(/[^A-Za-z0-9_-]/g, '_'))))  // (each game its own: notes, saves)

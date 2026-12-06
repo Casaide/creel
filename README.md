@@ -89,7 +89,7 @@ creel lobster sheet.lobster   # any other program of the game's, with Creel on t
 creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
 creel replay run.json     # drive the headless sim from a script (--html page.html: the run as a page that plays it)
 creel call start '{"args":{}}' step '{"ticks":600}' bodies   # the MCP's tools from the command line, on one sim
-creel update              # the newest Creel: the installed clone pulled, or a vendored copy fetched again from its ref
+creel update              # the newest Creel: npm installs it again (a clone is pulled, a vendored copy fetched)
 creel vendor v0.2.0       # keep Creel at a branch, tag or commit inside the game (vendor/creel); --remove: back to installed
 creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
 creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a content hash
