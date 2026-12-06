@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Lobster at LOBSTER_VERSION
         run: |
           git clone --filter=blob:none https://github.com/Drache93/lobster.git "$HOME/Dev/lobster"
