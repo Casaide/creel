@@ -1,0 +1,285 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="909" height="612" viewBox="0 0 909 612" role="img" aria-label="A terminal session, addons and packs: creel addons &amp;&amp; creel add fog; creel keygen; creel pack mods/tiny --sign keys/packs.key; creel verify dist/packs/tiny-0.1.0.zip --key keys/packs.pub">
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace;font-size:14px;fill:#dfe3e2;white-space:pre;font-variant-ligatures:none}
+.cap{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;font-weight:600;fill:#8fbfdf;white-space:normal}
+.ctr{font-size:12px;fill:#a3b1bb}
+.call{fill:#8fbfdf;font-weight:bold}
+@keyframes k0{0%{opacity:1}29.142%{opacity:0}}.l0{animation:k0 38.81s step-end infinite}
+@keyframes k1{0%{opacity:1}29.142%{opacity:0}}.l1{animation:k1 38.81s step-end infinite}
+@keyframes k2{0%{opacity:1}29.142%{opacity:0}}.l2{animation:k2 38.81s step-end infinite}
+@keyframes k3{0%{opacity:0}1.546%{opacity:1}1.726%{opacity:0}}.l3{animation:k3 38.81s step-end infinite}
+@keyframes k4{0%{opacity:0}1.726%{opacity:1}1.907%{opacity:0}}.l4{animation:k4 38.81s step-end infinite}
+@keyframes k5{0%{opacity:0}1.907%{opacity:1}2.087%{opacity:0}}.l5{animation:k5 38.81s step-end infinite}
+@keyframes k6{0%{opacity:0}2.087%{opacity:1}2.267%{opacity:0}}.l6{animation:k6 38.81s step-end infinite}
+@keyframes k7{0%{opacity:0}2.267%{opacity:1}2.448%{opacity:0}}.l7{animation:k7 38.81s step-end infinite}
+@keyframes k8{0%{opacity:0}2.448%{opacity:1}2.628%{opacity:0}}.l8{animation:k8 38.81s step-end infinite}
+@keyframes k9{0%{opacity:0}2.628%{opacity:1}2.809%{opacity:0}}.l9{animation:k9 38.81s step-end infinite}
+@keyframes k10{0%{opacity:0}2.809%{opacity:1}2.989%{opacity:0}}.l10{animation:k10 38.81s step-end infinite}
+@keyframes k11{0%{opacity:0}2.989%{opacity:1}3.169%{opacity:0}}.l11{animation:k11 38.81s step-end infinite}
+@keyframes k12{0%{opacity:0}3.169%{opacity:1}3.350%{opacity:0}}.l12{animation:k12 38.81s step-end infinite}
+@keyframes k13{0%{opacity:0}3.350%{opacity:1}3.530%{opacity:0}}.l13{animation:k13 38.81s step-end infinite}
+@keyframes k14{0%{opacity:0}3.530%{opacity:1}3.710%{opacity:0}}.l14{animation:k14 38.81s step-end infinite}
+@keyframes k15{0%{opacity:0}3.710%{opacity:1}3.891%{opacity:0}}.l15{animation:k15 38.81s step-end infinite}
+@keyframes k16{0%{opacity:0}3.891%{opacity:1}4.071%{opacity:0}}.l16{animation:k16 38.81s step-end infinite}
+@keyframes k17{0%{opacity:0}4.071%{opacity:1}4.252%{opacity:0}}.l17{animation:k17 38.81s step-end infinite}
+@keyframes k18{0%{opacity:0}4.252%{opacity:1}4.432%{opacity:0}}.l18{animation:k18 38.81s step-end infinite}
+@keyframes k19{0%{opacity:0}4.432%{opacity:1}4.612%{opacity:0}}.l19{animation:k19 38.81s step-end infinite}
+@keyframes k20{0%{opacity:0}4.612%{opacity:1}4.793%{opacity:0}}.l20{animation:k20 38.81s step-end infinite}
+@keyframes k21{0%{opacity:0}4.793%{opacity:1}4.973%{opacity:0}}.l21{animation:k21 38.81s step-end infinite}
+@keyframes k22{0%{opacity:0}4.973%{opacity:1}5.153%{opacity:0}}.l22{animation:k22 38.81s step-end infinite}
+@keyframes k23{0%{opacity:0}5.153%{opacity:1}5.334%{opacity:0}}.l23{animation:k23 38.81s step-end infinite}
+@keyframes k24{0%{opacity:0}5.334%{opacity:1}5.514%{opacity:0}}.l24{animation:k24 38.81s step-end infinite}
+@keyframes k25{0%{opacity:0}5.514%{opacity:1}5.695%{opacity:0}}.l25{animation:k25 38.81s step-end infinite}
+@keyframes k26{0%{opacity:0}5.695%{opacity:1}5.875%{opacity:0}}.l26{animation:k26 38.81s step-end infinite}
+@keyframes k27{0%{opacity:0}5.875%{opacity:1}6.055%{opacity:0}}.l27{animation:k27 38.81s step-end infinite}
+@keyframes k28{0%{opacity:0}6.055%{opacity:1}6.236%{opacity:0}}.l28{animation:k28 38.81s step-end infinite}
+@keyframes k29{0%{opacity:0}6.236%{opacity:1}6.416%{opacity:0}}.l29{animation:k29 38.81s step-end infinite}
+@keyframes k30{0%{opacity:0}6.416%{opacity:1}6.596%{opacity:0}}.l30{animation:k30 38.81s step-end infinite}
+@keyframes k31{0%{opacity:0}6.596%{opacity:1}29.142%{opacity:0}}.l31{animation:k31 38.81s step-end infinite}
+@keyframes k32{0%{opacity:0}8.838%{opacity:1}29.142%{opacity:0}}.l32{animation:k32 38.81s step-end infinite}
+@keyframes k33{0%{opacity:0}9.147%{opacity:1}29.142%{opacity:0}}.l33{animation:k33 38.81s step-end infinite}
+@keyframes k34{0%{opacity:0}9.456%{opacity:1}29.142%{opacity:0}}.l34{animation:k34 38.81s step-end infinite}
+@keyframes k35{0%{opacity:0}9.766%{opacity:1}29.142%{opacity:0}}.l35{animation:k35 38.81s step-end infinite}
+@keyframes k36{0%{opacity:0}10.075%{opacity:1}29.142%{opacity:0}}.l36{animation:k36 38.81s step-end infinite}
+@keyframes k37{0%{opacity:0}10.384%{opacity:1}29.142%{opacity:0}}.l37{animation:k37 38.81s step-end infinite}
+@keyframes k38{0%{opacity:0}10.693%{opacity:1}29.142%{opacity:0}}.l38{animation:k38 38.81s step-end infinite}
+@keyframes k39{0%{opacity:0}11.003%{opacity:1}29.142%{opacity:0}}.l39{animation:k39 38.81s step-end infinite}
+@keyframes k40{0%{opacity:0}11.312%{opacity:1}29.142%{opacity:0}}.l40{animation:k40 38.81s step-end infinite}
+@keyframes k41{0%{opacity:0}11.621%{opacity:1}29.142%{opacity:0}}.l41{animation:k41 38.81s step-end infinite}
+@keyframes k42{0%{opacity:0}11.930%{opacity:1}29.142%{opacity:0}}.l42{animation:k42 38.81s step-end infinite}
+@keyframes k43{0%{opacity:0}12.239%{opacity:1}29.142%{opacity:0}}.l43{animation:k43 38.81s step-end infinite}
+@keyframes k44{0%{opacity:0}12.549%{opacity:1}29.142%{opacity:0}}.l44{animation:k44 38.81s step-end infinite}
+@keyframes k45{0%{opacity:0}12.858%{opacity:1}29.142%{opacity:0}}.l45{animation:k45 38.81s step-end infinite}
+@keyframes k46{0%{opacity:0}13.167%{opacity:1}29.142%{opacity:0}}.l46{animation:k46 38.81s step-end infinite}
+@keyframes k47{0%{opacity:0}13.476%{opacity:1}29.142%{opacity:0}}.l47{animation:k47 38.81s step-end infinite}
+@keyframes k48{0%{opacity:0}13.785%{opacity:1}29.142%{opacity:0}}.l48{animation:k48 38.81s step-end infinite}
+@keyframes k49{0%{opacity:0}14.095%{opacity:1}29.142%{opacity:0}}.l49{animation:k49 38.81s step-end infinite}
+@keyframes k50{0%{opacity:0}14.404%{opacity:1}29.142%{opacity:0}}.l50{animation:k50 38.81s step-end infinite}
+@keyframes k51{0%{opacity:0}14.713%{opacity:1}29.142%{opacity:0}}.l51{animation:k51 38.81s step-end infinite}
+@keyframes k52{0%{opacity:0}15.022%{opacity:1}29.142%{opacity:0}}.l52{animation:k52 38.81s step-end infinite}
+@keyframes k53{0%{opacity:0}15.331%{opacity:1}29.142%{opacity:0}}.l53{animation:k53 38.81s step-end infinite}
+@keyframes k54{0%{opacity:0}15.641%{opacity:1}29.142%{opacity:0}}.l54{animation:k54 38.81s step-end infinite}
+@keyframes k55{0%{opacity:0}15.950%{opacity:1}29.142%{opacity:0}}.l55{animation:k55 38.81s step-end infinite}
+@keyframes k56{0%{opacity:0}29.142%{opacity:1}49.035%{opacity:0}}.l56{animation:k56 38.81s step-end infinite}
+@keyframes k57{0%{opacity:0}29.142%{opacity:1}49.035%{opacity:0}}.l57{animation:k57 38.81s step-end infinite}
+@keyframes k58{0%{opacity:0}29.142%{opacity:1}49.035%{opacity:0}}.l58{animation:k58 38.81s step-end infinite}
+@keyframes k59{0%{opacity:0}30.689%{opacity:1}30.869%{opacity:0}}.l59{animation:k59 38.81s step-end infinite}
+@keyframes k60{0%{opacity:0}30.869%{opacity:1}31.049%{opacity:0}}.l60{animation:k60 38.81s step-end infinite}
+@keyframes k61{0%{opacity:0}31.049%{opacity:1}31.230%{opacity:0}}.l61{animation:k61 38.81s step-end infinite}
+@keyframes k62{0%{opacity:0}31.230%{opacity:1}31.410%{opacity:0}}.l62{animation:k62 38.81s step-end infinite}
+@keyframes k63{0%{opacity:0}31.410%{opacity:1}31.590%{opacity:0}}.l63{animation:k63 38.81s step-end infinite}
+@keyframes k64{0%{opacity:0}31.590%{opacity:1}31.771%{opacity:0}}.l64{animation:k64 38.81s step-end infinite}
+@keyframes k65{0%{opacity:0}31.771%{opacity:1}31.951%{opacity:0}}.l65{animation:k65 38.81s step-end infinite}
+@keyframes k66{0%{opacity:0}31.951%{opacity:1}32.131%{opacity:0}}.l66{animation:k66 38.81s step-end infinite}
+@keyframes k67{0%{opacity:0}32.131%{opacity:1}32.312%{opacity:0}}.l67{animation:k67 38.81s step-end infinite}
+@keyframes k68{0%{opacity:0}32.312%{opacity:1}32.492%{opacity:0}}.l68{animation:k68 38.81s step-end infinite}
+@keyframes k69{0%{opacity:0}32.492%{opacity:1}32.673%{opacity:0}}.l69{animation:k69 38.81s step-end infinite}
+@keyframes k70{0%{opacity:0}32.673%{opacity:1}49.035%{opacity:0}}.l70{animation:k70 38.81s step-end infinite}
+@keyframes k71{0%{opacity:0}34.914%{opacity:1}49.035%{opacity:0}}.l71{animation:k71 38.81s step-end infinite}
+@keyframes k72{0%{opacity:0}35.223%{opacity:1}49.035%{opacity:0}}.l72{animation:k72 38.81s step-end infinite}
+@keyframes k73{0%{opacity:0}35.533%{opacity:1}49.035%{opacity:0}}.l73{animation:k73 38.81s step-end infinite}
+@keyframes k74{0%{opacity:0}35.842%{opacity:1}49.035%{opacity:0}}.l74{animation:k74 38.81s step-end infinite}
+@keyframes k75{0%{opacity:0}49.035%{opacity:1}74.029%{opacity:0}}.l75{animation:k75 38.81s step-end infinite}
+@keyframes k76{0%{opacity:0}49.035%{opacity:1}74.029%{opacity:0}}.l76{animation:k76 38.81s step-end infinite}
+@keyframes k77{0%{opacity:0}49.035%{opacity:1}74.029%{opacity:0}}.l77{animation:k77 38.81s step-end infinite}
+@keyframes k78{0%{opacity:0}50.581%{opacity:1}50.941%{opacity:0}}.l78{animation:k78 38.81s step-end infinite}
+@keyframes k79{0%{opacity:0}50.941%{opacity:1}51.302%{opacity:0}}.l79{animation:k79 38.81s step-end infinite}
+@keyframes k80{0%{opacity:0}51.302%{opacity:1}51.663%{opacity:0}}.l80{animation:k80 38.81s step-end infinite}
+@keyframes k81{0%{opacity:0}51.663%{opacity:1}52.024%{opacity:0}}.l81{animation:k81 38.81s step-end infinite}
+@keyframes k82{0%{opacity:0}52.024%{opacity:1}52.384%{opacity:0}}.l82{animation:k82 38.81s step-end infinite}
+@keyframes k83{0%{opacity:0}52.384%{opacity:1}52.745%{opacity:0}}.l83{animation:k83 38.81s step-end infinite}
+@keyframes k84{0%{opacity:0}52.745%{opacity:1}53.106%{opacity:0}}.l84{animation:k84 38.81s step-end infinite}
+@keyframes k85{0%{opacity:0}53.106%{opacity:1}53.467%{opacity:0}}.l85{animation:k85 38.81s step-end infinite}
+@keyframes k86{0%{opacity:0}53.467%{opacity:1}53.827%{opacity:0}}.l86{animation:k86 38.81s step-end infinite}
+@keyframes k87{0%{opacity:0}53.827%{opacity:1}54.188%{opacity:0}}.l87{animation:k87 38.81s step-end infinite}
+@keyframes k88{0%{opacity:0}54.188%{opacity:1}54.549%{opacity:0}}.l88{animation:k88 38.81s step-end infinite}
+@keyframes k89{0%{opacity:0}54.549%{opacity:1}54.909%{opacity:0}}.l89{animation:k89 38.81s step-end infinite}
+@keyframes k90{0%{opacity:0}54.909%{opacity:1}55.270%{opacity:0}}.l90{animation:k90 38.81s step-end infinite}
+@keyframes k91{0%{opacity:0}55.270%{opacity:1}55.631%{opacity:0}}.l91{animation:k91 38.81s step-end infinite}
+@keyframes k92{0%{opacity:0}55.631%{opacity:1}55.992%{opacity:0}}.l92{animation:k92 38.81s step-end infinite}
+@keyframes k93{0%{opacity:0}55.992%{opacity:1}56.352%{opacity:0}}.l93{animation:k93 38.81s step-end infinite}
+@keyframes k94{0%{opacity:0}56.352%{opacity:1}56.713%{opacity:0}}.l94{animation:k94 38.81s step-end infinite}
+@keyframes k95{0%{opacity:0}56.713%{opacity:1}57.074%{opacity:0}}.l95{animation:k95 38.81s step-end infinite}
+@keyframes k96{0%{opacity:0}57.074%{opacity:1}57.435%{opacity:0}}.l96{animation:k96 38.81s step-end infinite}
+@keyframes k97{0%{opacity:0}57.435%{opacity:1}57.795%{opacity:0}}.l97{animation:k97 38.81s step-end infinite}
+@keyframes k98{0%{opacity:0}57.795%{opacity:1}74.029%{opacity:0}}.l98{animation:k98 38.81s step-end infinite}
+@keyframes k99{0%{opacity:0}60.217%{opacity:1}74.029%{opacity:0}}.l99{animation:k99 38.81s step-end infinite}
+@keyframes k100{0%{opacity:0}60.527%{opacity:1}74.029%{opacity:0}}.l100{animation:k100 38.81s step-end infinite}
+@keyframes k101{0%{opacity:0}60.836%{opacity:1}74.029%{opacity:0}}.l101{animation:k101 38.81s step-end infinite}
+@keyframes k102{0%{opacity:0}74.029%{opacity:1}100.000%{opacity:0}}.l102{animation:k102 38.81s step-end infinite}
+@keyframes k103{0%{opacity:0}74.029%{opacity:1}100.000%{opacity:0}}.l103{animation:k103 38.81s step-end infinite}
+@keyframes k104{0%{opacity:0}74.029%{opacity:1}100.000%{opacity:0}}.l104{animation:k104 38.81s step-end infinite}
+@keyframes k105{0%{opacity:0}75.575%{opacity:1}75.880%{opacity:0}}.l105{animation:k105 38.81s step-end infinite}
+@keyframes k106{0%{opacity:0}75.880%{opacity:1}76.186%{opacity:0}}.l106{animation:k106 38.81s step-end infinite}
+@keyframes k107{0%{opacity:0}76.186%{opacity:1}76.492%{opacity:0}}.l107{animation:k107 38.81s step-end infinite}
+@keyframes k108{0%{opacity:0}76.492%{opacity:1}76.797%{opacity:0}}.l108{animation:k108 38.81s step-end infinite}
+@keyframes k109{0%{opacity:0}76.797%{opacity:1}77.103%{opacity:0}}.l109{animation:k109 38.81s step-end infinite}
+@keyframes k110{0%{opacity:0}77.103%{opacity:1}77.409%{opacity:0}}.l110{animation:k110 38.81s step-end infinite}
+@keyframes k111{0%{opacity:0}77.409%{opacity:1}77.715%{opacity:0}}.l111{animation:k111 38.81s step-end infinite}
+@keyframes k112{0%{opacity:0}77.715%{opacity:1}78.020%{opacity:0}}.l112{animation:k112 38.81s step-end infinite}
+@keyframes k113{0%{opacity:0}78.020%{opacity:1}78.326%{opacity:0}}.l113{animation:k113 38.81s step-end infinite}
+@keyframes k114{0%{opacity:0}78.326%{opacity:1}78.632%{opacity:0}}.l114{animation:k114 38.81s step-end infinite}
+@keyframes k115{0%{opacity:0}78.632%{opacity:1}78.937%{opacity:0}}.l115{animation:k115 38.81s step-end infinite}
+@keyframes k116{0%{opacity:0}78.937%{opacity:1}79.243%{opacity:0}}.l116{animation:k116 38.81s step-end infinite}
+@keyframes k117{0%{opacity:0}79.243%{opacity:1}79.549%{opacity:0}}.l117{animation:k117 38.81s step-end infinite}
+@keyframes k118{0%{opacity:0}79.549%{opacity:1}79.855%{opacity:0}}.l118{animation:k118 38.81s step-end infinite}
+@keyframes k119{0%{opacity:0}79.855%{opacity:1}80.160%{opacity:0}}.l119{animation:k119 38.81s step-end infinite}
+@keyframes k120{0%{opacity:0}80.160%{opacity:1}80.466%{opacity:0}}.l120{animation:k120 38.81s step-end infinite}
+@keyframes k121{0%{opacity:0}80.466%{opacity:1}80.772%{opacity:0}}.l121{animation:k121 38.81s step-end infinite}
+@keyframes k122{0%{opacity:0}80.772%{opacity:1}81.077%{opacity:0}}.l122{animation:k122 38.81s step-end infinite}
+@keyframes k123{0%{opacity:0}81.077%{opacity:1}81.383%{opacity:0}}.l123{animation:k123 38.81s step-end infinite}
+@keyframes k124{0%{opacity:0}81.383%{opacity:1}81.689%{opacity:0}}.l124{animation:k124 38.81s step-end infinite}
+@keyframes k125{0%{opacity:0}81.689%{opacity:1}81.995%{opacity:0}}.l125{animation:k125 38.81s step-end infinite}
+@keyframes k126{0%{opacity:0}81.995%{opacity:1}82.300%{opacity:0}}.l126{animation:k126 38.81s step-end infinite}
+@keyframes k127{0%{opacity:0}82.300%{opacity:1}82.606%{opacity:0}}.l127{animation:k127 38.81s step-end infinite}
+@keyframes k128{0%{opacity:0}82.606%{opacity:1}82.912%{opacity:0}}.l128{animation:k128 38.81s step-end infinite}
+@keyframes k129{0%{opacity:0}82.912%{opacity:1}83.217%{opacity:0}}.l129{animation:k129 38.81s step-end infinite}
+@keyframes k130{0%{opacity:0}83.217%{opacity:1}83.523%{opacity:0}}.l130{animation:k130 38.81s step-end infinite}
+@keyframes k131{0%{opacity:0}83.523%{opacity:1}83.829%{opacity:0}}.l131{animation:k131 38.81s step-end infinite}
+@keyframes k132{0%{opacity:0}83.829%{opacity:1}84.135%{opacity:0}}.l132{animation:k132 38.81s step-end infinite}
+@keyframes k133{0%{opacity:0}84.135%{opacity:1}84.440%{opacity:0}}.l133{animation:k133 38.81s step-end infinite}
+@keyframes k134{0%{opacity:0}84.440%{opacity:1}100.000%{opacity:0}}.l134{animation:k134 38.81s step-end infinite}
+@keyframes k135{0%{opacity:0}86.807%{opacity:1}100.000%{opacity:0}}.l135{animation:k135 38.81s step-end infinite}
+</style>
+<rect width="909" height="612" rx="10" fill="#0e1b25"/>
+<rect width="909" height="30" rx="10" fill="#13232f"/><rect y="20" width="909" height="10" fill="#13232f"/>
+<rect y="30" width="909" height="60" fill="#0a151d"/><rect x="16" y="40" width="3" height="40" fill="#8fbfdf"/><rect y="89" width="909" height="1" fill="#253846"/>
+<circle cx="20" cy="15" r="5" fill="#253846"/><circle cx="36" cy="15" r="5" fill="#253846"/><circle cx="52" cy="15" r="5" fill="#253846"/><g transform="translate(80 6) scale(0.31)" fill="none" stroke="#8fbfdf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M32 6L58 19V39L32 52L6 39V19ZM6 19L32 32L58 19M32 32V52"/><path d="M12.5 22.25v20M19 25.5v20M25.5 28.75v20M38.5 28.75v20M45 25.5v20M51.5 22.25v20M6 30L32 43L58 30"/></g>
+<text x="454.5" y="20" text-anchor="middle" fill="#a3b1bb" style="font-size:12px">creel · addons and packs</text>
+<g class="l0" opacity="0"><text class="cap" x="26" y="55">Addons are off-the-shelf systems on core's public API: fog of war, the strategy addon, the</text><text class="cap" x="26" y="76">isometric look, an offline synth, online play. creel add takes one, and what it requires.</text></g>
+<g class="l1" opacity="0"><text class="ctr" x="893" y="20" text-anchor="end">1 / 4</text></g>
+<g class="l2" opacity="0"><text x="16" y="120"><tspan fill="#a3b1bb" opacity="0.7"># the addons, and taking one</tspan></text></g>
+<g class="l3" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l4" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l5" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cre<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l6" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l7" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l8" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l9" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel a<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l10" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel ad<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l11" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel add<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l12" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addo<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l13" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addon<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l14" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l15" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l16" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l17" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp;<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l18" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l19" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l20" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l21" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; cre<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l22" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l23" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l24" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l25" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel a<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l26" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel ad<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l27" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel add<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l28" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel add <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l29" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel add f<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l30" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel add fo<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l31" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel addons &amp;&amp; creel add fog</text></g>
+<g class="l32" opacity="0"><text x="16" y="158"><tspan fill="#8fbfdf" font-weight="bold">creel addons</tspan><tspan>  5 addons</tspan><tspan opacity="0.6"> · </tspan><tspan>skiff uses none</tspan></text></g>
+<g class="l33" opacity="0"><text x="16" y="177"><tspan>  </tspan><tspan opacity="0.6">·</tspan><tspan> </tspan><tspan font-weight="bold">audio-synth</tspan><tspan>  </tspan><tspan opacity="0.6">0.1.0</tspan><tspan>  Sound made from numbers: oscillators, envelopes, instruments and a score,</tspan></text></g>
+<g class="l34" opacity="0"><text x="16" y="196"><tspan>  </tspan><tspan>rendered to sample buffers.</tspan></text></g>
+<g class="l35" opacity="0"><text x="16" y="215"><tspan opacity="0.6">                 requires core; addons/audio-synth on the import path once added</tspan></text></g>
+<g class="l36" opacity="0"><text x="16" y="234"><tspan>  </tspan><tspan opacity="0.6">·</tspan><tspan> </tspan><tspan font-weight="bold">fog        </tspan><tspan>  </tspan><tspan opacity="0.6">0.1.0</tspan><tspan>  Fog of war: what each team sees and has seen, per cell, from its units' and</tspan></text></g>
+<g class="l37" opacity="0"><text x="16" y="253"><tspan>  </tspan><tspan>buildings' sight, restamped on a cycle, with line of sight over levels and blockers (import</tspan></text></g>
+<g class="l38" opacity="0"><text x="16" y="272"><tspan>  </tspan><tspan>visibility: headless, no drawing); and, if a game wants it, how the fog looks: shades for ground,</tspan></text></g>
+<g class="l39" opacity="0"><text x="16" y="291"><tspan>  </tspan><tspan>props and the fog mesh from what a player sees (import game.fog_look).</tspan></text></g>
+<g class="l40" opacity="0"><text x="16" y="310"><tspan opacity="0.6">                 requires core; addons/fog on the import path once added</tspan></text></g>
+<g class="l41" opacity="0"><text x="16" y="329"><tspan>  </tspan><tspan opacity="0.6">·</tspan><tspan> </tspan><tspan font-weight="bold">iso        </tspan><tspan>  </tspan><tspan opacity="0.6">0.1.0</tspan><tspan>  The isometric RTS look and controls: ground, relief and levels, doodads, voxel</tspan></text></g>
+<g class="l42" opacity="0"><text x="16" y="348"><tspan>  </tspan><tspan>units, the world drawn from them, picking and order marks, and the steps of a match's frame.</tspan></text></g>
+<g class="l43" opacity="0"><text x="16" y="367"><tspan opacity="0.6">                 requires core, fog, strategy; addons/iso on the import path once added</tspan></text></g>
+<g class="l44" opacity="0"><text x="16" y="386"><tspan>  </tspan><tspan opacity="0.6">·</tspan><tspan> </tspan><tspan font-weight="bold">net-p2p    </tspan><tspan>  </tspan><tspan opacity="0.6">0.1.0</tspan><tspan>  Matches over a peer-to-peer swarm: the sidecar and the lockstep transport that</tspan></text></g>
+<g class="l45" opacity="0"><text x="16" y="405"><tspan>  </tspan><tspan>talks to it.</tspan></text></g>
+<g class="l46" opacity="0"><text x="16" y="424"><tspan opacity="0.6">                 requires core; addons/net-p2p on the import path once added</tspan></text></g>
+<g class="l47" opacity="0"><text x="16" y="443"><tspan>  </tspan><tspan opacity="0.6">·</tspan><tspan> </tspan><tspan font-weight="bold">strategy   </tspan><tspan>  </tspan><tspan opacity="0.6">0.1.0</tspan><tspan>  Real-time strategy: its scenario file and match start, orders and commands,</tspan></text></g>
+<g class="l48" opacity="0"><text x="16" y="462"><tspan>  </tspan><tspan>combat, gathering and carrying, recipes, research, garrisons, healing, heroes and abilities, siege,</tspan></text></g>
+<g class="l49" opacity="0"><text x="16" y="481"><tspan>  </tspan><tspan>walls and bridges, trails, trade, animals, the match's win rules, the bot, the lobby, and the test kit</tspan></text></g>
+<g class="l50" opacity="0"><text x="16" y="500"><tspan>  </tspan><tspan>for bot matches.</tspan></text></g>
+<g class="l51" opacity="0"><text x="16" y="519"><tspan opacity="0.6">                 requires core, fog; addons/strategy on the import path once added</tspan></text></g>
+<g class="l52" opacity="0"><text x="16" y="538"></text></g>
+<g class="l53" opacity="0"><text x="16" y="557"><tspan>  </tspan><tspan fill="#8fbfdf">→</tspan><tspan> </tspan><tspan fill="#8fbfdf">creel add &lt;addon&gt;</tspan><tspan>  </tspan><tspan opacity="0.6">takes one, and what it requires</tspan></text></g>
+<g class="l54" opacity="0"><text x="16" y="576"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> fog in creel.json </tspan><tspan opacity="0.6">their folders are on Lobster's import path in every creel command</tspan></text></g>
+<g class="l55" opacity="0"><text x="16" y="595"><tspan>  </tspan><tspan fill="#8fbfdf">•</tspan><tspan> fog </tspan><tspan opacity="0.6">import visibility after lib.world: that installs it</tspan></text></g>
+<g class="l56" opacity="0"><text class="cap" x="26" y="65.5">A mod is a folder of data with a pack.json. creel keygen makes a key to sign packs with.</text></g>
+<g class="l57" opacity="0"><text class="ctr" x="893" y="20" text-anchor="end">2 / 4</text></g>
+<g class="l58" opacity="0"><text x="16" y="120"><tspan fill="#a3b1bb" opacity="0.7"># a key to sign with</tspan></text></g>
+<g class="l59" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l60" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l61" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cre<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l62" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l63" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l64" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l65" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel k<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l66" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel ke<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l67" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel key<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l68" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel keyg<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l69" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel keyge<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l70" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel keygen</text></g>
+<g class="l71" opacity="0"><text x="16" y="158"><tspan fill="#8fbfdf" font-weight="bold">creel keygen</tspan><tspan>  a signing key: d98dceccd83985cf</tspan></text></g>
+<g class="l72" opacity="0"><text x="16" y="177"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> keys/packs.key  </tspan><tspan opacity="0.6">signs packs: private, kept out of git by keys/.gitignore</tspan></text></g>
+<g class="l73" opacity="0"><text x="16" y="196"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> keys/packs.pub  </tspan><tspan opacity="0.6">checks them: give it to whoever verifies</tspan></text></g>
+<g class="l74" opacity="0"><text x="16" y="215"><tspan>  </tspan><tspan fill="#8fbfdf">→</tspan><tspan> </tspan><tspan fill="#8fbfdf">creel pack &lt;dir&gt; --sign keys/packs.key</tspan><tspan>  </tspan><tspan opacity="0.6">signs a pack</tspan></text></g>
+<g class="l75" opacity="0"><text class="cap" x="26" y="65.5">creel pack checks a mod and zips it with a content hash; --sign signs it.</text></g>
+<g class="l76" opacity="0"><text class="ctr" x="893" y="20" text-anchor="end">3 / 4</text></g>
+<g class="l77" opacity="0"><text x="16" y="120"><tspan fill="#a3b1bb" opacity="0.7"># a signed pack</tspan></text></g>
+<g class="l78" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l79" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l80" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l81" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pa<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l82" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l83" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack m<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l84" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mod<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l85" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l86" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/ti<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l87" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l88" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny -<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l89" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --s<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l90" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sig<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l91" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l92" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign ke<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l93" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign keys<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l94" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign keys/p<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l95" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign keys/pac<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l96" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign keys/packs<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l97" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign keys/packs.k<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l98" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel pack mods/tiny --sign keys/packs.key</text></g>
+<g class="l99" opacity="0"><text x="16" y="158"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> tiny@0.1.0: 2 files, content f23e2bf26a476133</tspan></text></g>
+<g class="l100" opacity="0"><text x="16" y="177"><tspan opacity="0.6">    ~/games/skiff/dist/packs/tiny-0.1.0.zip</tspan></text></g>
+<g class="l101" opacity="0"><text x="16" y="196"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> signed by d98dceccd83985cf </tspan><tspan opacity="0.6">~/games/skiff/dist/packs/tiny-0.1.0.zip.sig</tspan></text></g>
+<g class="l102" opacity="0"><text class="cap" x="26" y="65.5">creel verify checks who signed a pack and that it's unchanged.</text></g>
+<g class="l103" opacity="0"><text class="ctr" x="893" y="20" text-anchor="end">4 / 4</text></g>
+<g class="l104" opacity="0"><text x="16" y="120"><tspan fill="#a3b1bb" opacity="0.7"># check it</tspan></text></g>
+<g class="l105" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l106" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l107" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l108" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel ve<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l109" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel veri<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l110" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l111" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify d<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l112" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dis<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l113" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l114" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/pa<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l115" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/pack<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l116" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l117" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/ti<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l118" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l119" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l120" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l121" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l122" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.z<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l123" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l124" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip -<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l125" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --k<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l126" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l127" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key k<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l128" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key key<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l129" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key keys/<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l130" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key keys/pa<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l131" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key keys/pack<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l132" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key keys/packs.<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l133" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key keys/packs.pu<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l134" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games/skiff </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel verify dist/packs/tiny-0.1.0.zip --key keys/packs.pub</text></g>
+<g class="l135" opacity="0"><text x="16" y="158"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> tiny@0.1.0: signed by d98dceccd83985cf (that key), unchanged</tspan></text></g>
+</svg>

@@ -746,7 +746,9 @@ function cmdKeygen ({ args }) {
   const pub = publicKey.export({ type: 'spki', format: 'pem' })
   fs.writeFileSync(path.join(dir, name + '.pub'), pub)
   if (!fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), '*.key\n')
-  say(u.row('ok', `key ${fingerprint(pub)}`, `${u.path(keyFile)} signs (keep it out of git; keys/.gitignore does), ${name}.pub checks`))
+  say(u.title('keygen', `a signing key: ${fingerprint(pub)}`))
+  say(u.row('ok', `keys/${name}.key`, 'signs packs: private, kept out of git by keys/.gitignore', 14))
+  say(u.row('ok', `keys/${name}.pub`, 'checks them: give it to whoever verifies', 14))
   say(u.next(`creel pack <dir> --sign keys/${name}.key`, 'signs a pack'))
   return 0
 }
@@ -1115,13 +1117,13 @@ function cli () {
   const passed = []  // (what came after --: handed on as it is)
   const commands = [
     command('new', summary('Make a new game: creel.json, a headless sim, the MCP wired up, a first test'),
-      description('A game on core alone by default (any game), or --template rts with the strategy addon, fog and the\nisometric look. Lobster is set up too if it isn\'t yet. With no folder, it asks.'),
+      description('A game on core alone by default (any game), or --template rts with the strategy addon,\nfog and the isometric look. Lobster is set up too if it isn\'t yet. With no folder, it\nasks.'),
       arg('[dir]', 'The game\'s folder (empty, or only git\'s files)'), flag('--name <name>', 'Its name (default: the folder\'s): lower-case letters, digits and -'),
       flag('--template|-t <template>', 'bare (default) or rts'), go(cmdNew)),
     command('check', summary('Compile the game\'s programs and run its tests'), description('The programs are creel.json "check"; the tests, "tests".'), json(), go(cmdCheck)),
     command('test', summary('Run the game\'s test suites (all of them by default)'), rest('[...suite]', 'Only these suites'), json(), go((c, r) => cmdTest(c, r))),
     command('lint', summary('Check the layout (lobsterfmt) and that the game\'s files compile with no warnings'),
-      description('Lobster\'s style guide, as lobsterfmt lays it out, for every file of the game\'s programs (creel.json\n"lint", or "check"), and no compiler warnings in the game\'s own files. Creel\'s files are Creel\'s.'),
+      description('Lobster\'s style guide, as lobsterfmt lays it out, for every file of the game\'s\nprograms (creel.json "lint", or "check"), and no compiler warnings in the game\'s own\nfiles. Creel\'s files are Creel\'s.'),
       flag('--fix', 'Write the layout (warnings are still the game\'s to fix)'), json(), go(cmdLint)),
     command('run', summary('Run the game (creel.json "main") with stack traces; a crash keeps a log'),
       description('Arguments go to the game. A crash\'s output is kept in .creel/crash-<time>.log.'), sloppy({ flags: true, args: true }), rest('[...args]', 'The game\'s own arguments'), go((c, r) => cmdRun(r.concat(passed)))),
@@ -1134,7 +1136,7 @@ function cli () {
       description('Each tool is a name (creel_ may be left off), then its args as JSON if it has any:\n  creel call start \'{"args":{}}\' step \'{"ticks":600}\' bodies --out shots\ncreel call list names the tools.'),
       sloppy({ args: true }), rest('[...tools]', 'Tools, each with its args'), flag('--out <dir>', 'Where pictures go (default: here)'), go((c, r) => cmdCall(c, r))),
     command('doctor', summary('Say what\'s found where and what\'s missing; --fix sets it up'),
-      description('Creel, Lobster (and its version against LOBSTER_VERSION), lobsterfmt, what building Lobster needs, and the\ngame here. --fix builds Creel\'s own Lobster into ~/.creel/lobster (CREEL_HOME moves it) and fetches a\nvendored Creel that\'s missing.'),
+      description('Creel, Lobster (Creel\'s own, or yours from LOBSTER, and whether it\'s the one Creel\nneeds), lobsterfmt, what building Lobster needs, and the game here, then what\'s wrong\nin plain words. --fix builds Creel\'s own Lobster into ~/.creel/lobster (CREEL_HOME\nmoves it), takes an old "lobster" out of creel.json and fetches a vendored Creel\nthat\'s missing.'),
       flag('--fix', 'Set up what\'s missing'), json(), go(cmdDoctor)),
     command('update', summary('Take the newest Creel: npm installs it again, or a vendored copy or clone is fetched'), go(cmdUpdate)),
     command('vendor', summary('Keep Creel at a branch, tag or commit inside the game (vendor/creel)'),
@@ -1147,7 +1149,7 @@ function cli () {
     command('keygen', summary('Make a key for signing packs: keys/<name>.key and .pub'), arg('[name]', 'Its name (default packs)'), go(cmdKeygen)),
     command('verify', summary('Check a pack\'s signature'), arg('<zip>', 'The pack'), flag('--key <pub>', 'Only this signer'), go(cmdVerify)),
     command('build', summary('A runnable build: the game as a pak beside Lobster and what it ships'),
-      description('For another OS with creel.json "lobster_for" naming its Lobster. android: Lobster\'s Android project with the\ngame in it (creel.json "android": { "id", "label", "sdk", "ndk" }), and the APK where ANDROID_HOME is set.'),
+      description('For another OS with creel.json "lobster_for" naming its Lobster. android: Lobster\'s\nAndroid project with the game in it (creel.json "android": { "id", "label", "sdk",\n"ndk" }), and the APK where ANDROID_HOME is set.'),
       arg('[program]', 'Default: creel.json "main"'), flag('--target <os>', 'linux, macos, windows or android (default: this one)'),
       flag('--cpu <arch>', 'For the net-p2p sidecar (default: this one)'), flag('--zip', 'A zip of it too'), go(cmdBuild))
   ]
