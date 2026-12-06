@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "b4a": "^1.6.0",
-    "bare-fs": "^4.0.0",
+    "bare-fs": "^4.8.8",
     "bare-os": "^3.0.0",
     "bare-process": "^4.5.1",
     "bare-runtime": "^1.38.0",
