@@ -209,7 +209,7 @@ async function main () {
   // (and from Lobster: view/model_board.lobster writes a board this checker takes)
   const mb_lbFile = path.join(root, 'examples/plain/src/_test_board.models.json')  // (Lobster writes files beside its program)
   try { fs.unlinkSync(mb_lbFile) } catch (e) {}
-  const mb_lb = require('child_process').spawnSync(process.env.LOBSTER || path.join(os.homedir(), 'Dev/lobster/bin/lobster'), ['test_model_board.lobster', '--', '_test_board.models.json'], { cwd: path.join(root, 'examples/plain/src'), encoding: 'utf8' })
+  const mb_lb = require('child_process').spawnSync(require('../../bin/lobster.js').findLobster().path, ['test_model_board.lobster', '--', '_test_board.models.json'], { cwd: path.join(root, 'examples/plain/src'), encoding: 'utf8' })
   check(/test_model_board: \d+ passed, 0 failed/.test(mb_lb.stdout), 'Lobster builds a board (' + (mb_lb.stdout + mb_lb.stderr).split('\n').filter(l => !/warning/.test(l)).slice(-3).join(' ') + ')')
   let mb_lbBoard = null
   try { mb_lbBoard = JSON.parse(fs.readFileSync(mb_lbFile, 'utf8')) } catch (e) {}

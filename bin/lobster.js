@@ -4,7 +4,7 @@
 //
 // Which Lobster a command uses: Creel's own, always, unless LOBSTER in the environment names another (that's the one
 // way to use a Lobster of your own, and then keeping it at the right commit is yours). A creel.json "lobster" (older
-// games had one, often ~/Dev/lobster) is ignored: `creel doctor` says so and `creel doctor --fix` takes it out.
+// games had one) is ignored: `creel doctor` says so and `creel doctor --fix` takes it out.
 'use strict'
 const fs = require('fs')
 const os = require('os')

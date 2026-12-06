@@ -1,6 +1,5 @@
 {
   "name": "bare",
-  "lobster": "~/Dev/lobster/bin/lobster",
   "cwd": "src",
   "server": "mcp_server.lobster",
   "addons": {},

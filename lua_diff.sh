@@ -1,8 +1,8 @@
 #!/bin/sh
 # Creel's Lua against the real thing: every program test_lua prints the result of, and 2,000 integer expressions at
 # random, run in lua5.4 too. They must print the same, but for the differences we mean (below).
-#   ./lua_diff.sh     LOBSTER=<path to the lobster binary> (default ~/Dev/lobster/bin/lobster); needs lua5.4
-LOBSTER="${LOBSTER:-$HOME/Dev/lobster/bin/lobster}"
+#   ./lua_diff.sh     LOBSTER=<path to the lobster binary> (default Creel's own, ~/.creel/lobster); needs lua5.4
+LOBSTER="${LOBSTER:-${CREEL_HOME:-$HOME/.creel}/lobster/bin/lobster}"
 LUA="${LUA:-lua5.4}"
 command -v "$LUA" >/dev/null || { echo "lua_diff: no $LUA here"; exit 1; }
 dir="$(mktemp -d)"
