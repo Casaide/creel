@@ -143,9 +143,9 @@ fs.writeFileSync(path.join(origin, 'a'), '2')
 git(['commit', '-qam', 'two'], origin)
 const now = git(['rev-parse', '--short=8', 'HEAD'], origin).stdout.trim()
 r = spawnSync(process.execPath, [creel, 'update'], { cwd: follow, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'protocol.file.allow', GIT_CONFIG_VALUE_0: 'always' } })
-check(r.status === 0 && r.stdout.includes(`updated ${was}`) && r.stdout.includes(now) && /commit it in the game/.test(r.stdout), 'update takes a submodule to its main (' + r.stdout + r.stderr + ')')
+check(r.status === 0 && r.stdout.includes(`updated Creel ${was}`) && r.stdout.includes(now) && /commit it in the game/.test(r.stdout), 'update takes a submodule to its main (' + r.stdout + r.stderr + ')')
 r = spawnSync(process.execPath, [creel, 'update'], { cwd: follow, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_COUNT: '1', GIT_CONFIG_KEY_0: 'protocol.file.allow', GIT_CONFIG_VALUE_0: 'always' } })
-check(r.status === 0 && /already the newest/.test(r.stdout), 'and says when there\'s nothing new')
+check(r.status === 0 && /up to date: Creel [\d.]+ at \w{8}/.test(r.stdout), 'and says when there\'s nothing new')
 
 // #318: Creel installed by npm somewhere inside another git repo (nvm keeps npm's global folder inside its own clone):
 // update reinstalls with npm and never runs git there
@@ -158,11 +158,16 @@ const nvmHead = git(['rev-parse', 'HEAD'], nvm).stdout.trim()
 const fakeBin = path.join(tmp, 'fake-npm')
 fs.mkdirSync(fakeBin)
 fs.writeFileSync(path.join(fakeBin, 'npm'), `#!/bin/sh\necho "$@" > ${path.join(tmp, 'npm-args')}\n`, { mode: 0o755 })
-fs.writeFileSync(path.join(fakeBin, 'git'), `#!/bin/sh\ncase "$*" in *pull*|*fetch*|*submodule*) echo "$@" >> ${path.join(tmp, 'git-writes')}; exit 1;; esac\nexec ${git(['--exec-path'], tmp).stdout.trim()}/git "$@"\n`, { mode: 0o755 })
+const mainSha = 'abcdef0123456789abcdef0123456789abcdef01'
+fs.writeFileSync(path.join(fakeBin, 'git'), `#!/bin/sh\ncase "$*" in *ls-remote*) echo "${mainSha}	refs/heads/main"; exit 0;; *pull*|*fetch*|*submodule*) echo "$@" >> ${path.join(tmp, 'git-writes')}; exit 1;; esac\nexec ${git(['--exec-path'], tmp).stdout.trim()}/git "$@"\n`, { mode: 0o755 })
 r = spawnSync(process.execPath, [path.join(npmCreel, 'bin', 'creel.js'), 'update'], { cwd: tmp, encoding: 'utf8', env: { ...process.env, PATH: fakeBin + path.delimiter + process.env.PATH, CREEL_NO_UPDATE_CHECK: '1' } })
 const npmArgs = fs.existsSync(path.join(tmp, 'npm-args')) ? fs.readFileSync(path.join(tmp, 'npm-args'), 'utf8') : ''
-check(r.status === 0 && /install -g .*github:Casaide\/creel --prefix .*v1/.test(npmArgs) && !fs.existsSync(path.join(tmp, 'git-writes')) && git(['rev-parse', 'HEAD'], nvm).stdout.trim() === nvmHead,
+check(r.status === 0 && new RegExp(`install -g .*github:Casaide/creel#${mainSha} --prefix .*v1`).test(npmArgs) && !fs.existsSync(path.join(tmp, 'git-writes')) && git(['rev-parse', 'HEAD'], nvm).stdout.trim() === nvmHead,
   'update of an npm install inside another git repo runs npm, never git there (' + r.stdout + r.stderr + npmArgs + ')')
+check(/installed the newest Creel: main at abcdef01/.test(r.stdout), 'and says what it installed, with no "unknown" (' + r.stdout + ')')
+fs.rmSync(path.join(tmp, 'npm-args'))
+r = spawnSync(process.execPath, [path.join(npmCreel, 'bin', 'creel.js'), 'update'], { cwd: tmp, encoding: 'utf8', env: { ...process.env, PATH: fakeBin + path.delimiter + process.env.PATH, CREEL_NO_UPDATE_CHECK: '1' } })
+check(r.status === 0 && /up to date: Creel [\d.]+, main at abcdef01/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'npm-args')), 'and once it has, it knows its commit: up to date, no reinstall (' + r.stdout + ')')
 
 // #289: a vendored Creel, by choice: at a ref, as plain files, named in creel.json; the installed creel hands it the game
 const upstream = path.join(tmp, 'upstream')
