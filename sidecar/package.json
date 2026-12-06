@@ -11,7 +11,7 @@
     "bare-fs": "^4.0.0",
     "bare-os": "^3.0.0",
     "bare-process": "^4.5.1",
-    "bare-runtime": "^1.38.0",
+    "bare-runtime": "^1.40.0",
     "bare-tcp": "^2.6.1",
     "hypercore-crypto": "^3.7.0",
     "hyperdht": "^6.0.0",
