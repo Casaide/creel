@@ -2,12 +2,9 @@
 // ~/.creel/lobster (CREEL_HOME moves it) the first time a command needs it, with lobsterfmt beside it for creel lint.
 // npm can't install Lobster (it's C++, built with CMake), so this is what makes `npm install -g` enough.
 //
-// Which Lobster a command uses, the first that's there:
-//   1. $LOBSTER (always, even when it isn't there: it's what was asked for)
-//   2. creel.json "lobster"
-//   3. Creel's own (~/.creel/lobster/bin/lobster)
-//   4. ~/Dev/lobster/bin/lobster (where Creel's docs used to say to build it)
-//   5. lobster on the PATH
+// Which Lobster a command uses: Creel's own, always, unless LOBSTER in the environment names another (that's the one
+// way to use a Lobster of your own, and then keeping it at the right commit is yours). A creel.json "lobster" (older
+// games had one, often ~/Dev/lobster) is ignored: `creel doctor` says so and `creel doctor --fix` takes it out.
 'use strict'
 const fs = require('fs')
 const os = require('os')
@@ -34,25 +31,15 @@ function onPath (name) {
   return null
 }
 
-// { path, from, found, own, passed: [{ path, from }] }: from is 'LOBSTER', 'creel.json', 'creel', '~/Dev/lobster' or 'PATH'.
-// passed: places named but empty (a creel.json "lobster" that isn't there is passed over, and doctor says so).
+// { path, from, found, own, ignored }: from is 'LOBSTER' or 'creel'. ignored: a creel.json "lobster" (named) that's
+// no longer used, or null.
 function findLobster (named) {
-  const passed = []
+  const ignored = named ? path.resolve(home(named)) : null
   if (process.env.LOBSTER) {
     const p = path.resolve(home(process.env.LOBSTER))
-    return { path: p, from: 'LOBSTER', found: fs.existsSync(p), own: p === ownBin(), passed }
+    return { path: p, from: 'LOBSTER', found: fs.existsSync(p), own: p === ownBin(), ignored }
   }
-  const tries = []
-  if (named) tries.push([path.resolve(home(named)), 'creel.json'])
-  tries.push([ownBin(), 'creel'])
-  tries.push([path.join(os.homedir(), 'Dev', 'lobster', 'bin', 'lobster' + EXE), '~/Dev/lobster'])
-  for (const [p, from] of tries) {
-    if (fs.existsSync(p)) return { path: p, from, found: true, own: p === ownBin(), passed }
-    if (from === 'creel.json') passed.push({ path: p, from })
-  }
-  const p = onPath('lobster')
-  if (p) return { path: p, from: 'PATH', found: true, own: false, passed }
-  return { path: ownBin(), from: 'creel', found: false, own: true, passed }
+  return { path: ownBin(), from: 'creel', found: fs.existsSync(ownBin()), own: true, ignored }
 }
 
 // The commit a Lobster was built from: Creel's own records it; a clone (bin/ beside dev/) has it in git.
@@ -65,7 +52,8 @@ function lobsterCommit (bin) {
   return r.status === 0 ? r.stdout.trim() : null
 }
 
-// How a Lobster's commit stands to LOBSTER_VERSION: 'same', 'newer' (it has it), 'other' (it doesn't), or 'unknown'.
+// How a Lobster's commit stands to LOBSTER_VERSION: 'same', 'newer' (it has it), 'older' (it's behind it), 'other'
+// (neither: another branch, or a clone that hasn't fetched it), or 'unknown' (not a git clone).
 function versionOf (bin) {
   const commit = lobsterCommit(bin)
   const w = want()
@@ -73,7 +61,9 @@ function versionOf (bin) {
   if (commit === w) return { commit, want: w, status: 'same' }
   const root = path.resolve(path.dirname(bin), '..')
   const r = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', w, commit], { encoding: 'utf8' })
-  return { commit, want: w, status: r.status === 0 ? 'newer' : 'other' }
+  if (r.status === 0) return { commit, want: w, status: 'newer' }
+  const o = spawnSync('git', ['-C', root, 'merge-base', '--is-ancestor', commit, w], { encoding: 'utf8' })
+  return { commit, want: w, status: o.status === 0 ? 'older' : 'other' }
 }
 
 // lobsterfmt, beside a Lobster (or $LOBSTERFMT).

@@ -3,7 +3,7 @@
 # (and agree with lua5.4, if it's installed: lua_diff.sh).
 #   ./check.sh        LOBSTER=<path to the lobster binary> (default: the one the creel command finds, which
 #                     creel doctor --fix builds). The creel command's tests need its packages: npm install.
-LOBSTER="${LOBSTER:-$(node -e "process.stdout.write(require(process.argv[1]).findLobster().path)" "$(cd "$(dirname "$0")" && pwd)/bin/lobster.js" 2>/dev/null || echo "$HOME/Dev/lobster/bin/lobster")}"
+LOBSTER="${LOBSTER:-$(node -e "process.stdout.write(require(process.argv[1]).findLobster().path)" "$(cd "$(dirname "$0")" && pwd)/bin/lobster.js" 2>/dev/null || echo "$HOME/.creel/lobster/bin/lobster")}"
 cd "$(dirname "$0")/examples/plain/src" || exit 1
 bad=0
 for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster demo_shapes.lobster; do
