@@ -35,7 +35,7 @@ jobs:
           echo "NDK $ANDROID_NDK_VERSION at $ANDROID_NDK_ROOT"
           node "$GITHUB_WORKSPACE/bin/creel.js" build --target android
           ls -la dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: skiff-apk
           path: ${{ runner.temp }}/skiff/dist/skiff.apk
