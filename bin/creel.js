@@ -522,7 +522,7 @@ async function cmdUpdate () {
   const lobsterWas = L.want()
   const live = progress(u)
   let before, after
-  say(u.title('update', 'the newest Creel'))
+  say(u.title('update', 'checking for a newer Creel'))
   if (ownClone(dir)) {
     const head = () => (spawnSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim()
     before = head()
@@ -543,16 +543,26 @@ async function cmdUpdate () {
     const mods = path.dirname(CREEL)
     const prefix = path.basename(mods) !== 'node_modules' ? null : path.basename(path.dirname(mods)) === 'lib' ? path.resolve(mods, '..', '..') : path.dirname(mods)
     before = installedCommit()
-    live.update('installing the newest Creel with npm')
-    const r = await runQuiet('npm', ['install', '-g', '--no-fund', '--no-audit', 'github:Casaide/creel'].concat(prefix ? ['--prefix', prefix] : []))
+    live.update('asking GitHub for the newest Creel')
+    const latest = latestMain()
+    if (!latest) { live.stop(); die('couldn\'t reach GitHub to see the newest Creel', ['creel update', 'again once you\'re online']) }
+    if (before === latest) {
+      live.stop()
+      say(u.row('ok', `up to date: Creel ${VERSION}, main at ${short(latest)}`))
+      return 0
+    }
+    live.update(`installing Creel at ${short(latest)} with npm`)
+    const r = await runQuiet('npm', ['install', '-g', '--no-fund', '--no-audit', `github:Casaide/creel#${latest}`].concat(prefix ? ['--prefix', prefix] : []))
     live.stop()
     if (r.code) {
       say(u.quote(tail(r.out, 8)))
       die('npm couldn\'t install the newest Creel', ['npm install -g github:Casaide/creel', 'try it yourself to see why'])
     }
-    after = installedCommit()
+    try { fs.writeFileSync(path.join(CREEL, '.creel-commit'), latest + '\n') } catch (e) {}
+    after = latest
   } else die(`${u.path(dir)} is neither a clone of Creel nor npm's copy, so there's nothing to update it from`, ['creel vendor', 'keeps a copy of Creel in the game, which update fetches'])
-  say(before === after ? u.row('ok', `already the newest (${short(after)})`, u.path(dir)) : u.row('ok', `updated ${short(before)} → ${short(after)}`, `in ${live.elapsed()}`))
+  if (before === after) say(u.row('ok', `up to date: Creel ${VERSION} at ${short(after)}`))
+  else say(u.row('ok', before ? `updated Creel ${short(before)} → ${short(after)}` : `installed the newest Creel: main at ${short(after)}`, `in ${live.elapsed()}`))
   if (L.want() !== lobsterWas) say(u.row('info', `Creel now needs Lobster ${L.want().slice(0, 8)}`, 'the next command builds it (once)'))
   return 0
 }
@@ -925,6 +935,7 @@ function installedCommit () {
     const r = spawnSync('git', ['-C', CREEL, 'rev-parse', 'HEAD'], { encoding: 'utf8' })
     return r.status === 0 ? r.stdout.trim() : null
   }
+  try { return fs.readFileSync(path.join(CREEL, '.creel-commit'), 'utf8').trim() || null } catch (e) {}  // (creel update wrote it: npm keeps no record of the commit)
   try {
     const lock = JSON.parse(fs.readFileSync(path.join(CREEL, '..', '.package-lock.json'), 'utf8'))
     const m = /#([0-9a-f]{40})$/.exec(((lock.packages || {})['node_modules/creel'] || {}).resolved || '')
@@ -935,10 +946,13 @@ function installedCommit () {
 // Whether main has moved past the installed Creel, kept in ~/.creel/update.json for a day; refreshed in the background
 // (creel __update-check) so no command waits on the network.
 const UPDATE = () => path.join(L.creelHome(), 'update.json')
+function latestMain () {
+  const r = spawnSync('git', ['ls-remote', REPO, 'refs/heads/main'], { encoding: 'utf8', timeout: 15000 })
+  return r.status === 0 ? (r.stdout.split(/\s/)[0] || null) : null
+}
 function updateCheck () {
   const local = installedCommit()
-  const r = spawnSync('git', ['ls-remote', REPO, 'refs/heads/main'], { encoding: 'utf8', timeout: 15000 })
-  const latest = r.status === 0 ? (r.stdout.split(/\s/)[0] || null) : null
+  const latest = latestMain()
   let behind = null
   if (local && latest) {
     behind = local !== latest
