@@ -165,10 +165,9 @@ const npmArgs = fs.existsSync(path.join(tmp, 'npm-args')) ? fs.readFileSync(path
 check(r.status === 0 && new RegExp(`install -g .*github:Casaide/creel#${mainSha} --prefix .*v1`).test(npmArgs) && !fs.existsSync(path.join(tmp, 'git-writes')) && git(['rev-parse', 'HEAD'], nvm).stdout.trim() === nvmHead,
   'update of an npm install inside another git repo runs npm, never git there (' + r.stdout + r.stderr + npmArgs + ')')
 check(/installed the newest Creel: main at abcdef01/.test(r.stdout), 'and says what it installed, with no "unknown" (' + r.stdout + ')')
-fs.writeFileSync(path.join(npmCreel, '.creel-commit'), mainSha + '\n')
 fs.rmSync(path.join(tmp, 'npm-args'))
 r = spawnSync(process.execPath, [path.join(npmCreel, 'bin', 'creel.js'), 'update'], { cwd: tmp, encoding: 'utf8', env: { ...process.env, PATH: fakeBin + path.delimiter + process.env.PATH, CREEL_NO_UPDATE_CHECK: '1' } })
-check(r.status === 0 && /up to date: Creel [\d.]+, main at abcdef01/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'npm-args')), 'and when it has main already (npm\'s prepare stamps the commit), says so without reinstalling (' + r.stdout + ')')
+check(r.status === 0 && /up to date: Creel [\d.]+, main at abcdef01/.test(r.stdout) && !fs.existsSync(path.join(tmp, 'npm-args')), 'and once it has, it knows its commit: up to date, no reinstall (' + r.stdout + ')')
 
 // #289: a vendored Creel, by choice: at a ref, as plain files, named in creel.json; the installed creel hands it the game
 const upstream = path.join(tmp, 'upstream')

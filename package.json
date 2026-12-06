@@ -9,9 +9,6 @@
     "creel-mcp": "mcp/creel-mcp.js",
     "creel-run": "mcp/creel-run.js"
   },
-  "scripts": {
-    "prepare": "node bin/stamp.js"
-  },
   "engines": {
     "node": ">=18"
   },

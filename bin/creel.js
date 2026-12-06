@@ -558,7 +558,8 @@ async function cmdUpdate () {
       say(u.quote(tail(r.out, 8)))
       die('npm couldn\'t install the newest Creel', ['npm install -g github:Casaide/creel', 'try it yourself to see why'])
     }
-    after = installedCommit() || latest
+    try { fs.writeFileSync(path.join(CREEL, '.creel-commit'), latest + '\n') } catch (e) {}
+    after = latest
   } else die(`${u.path(dir)} is neither a clone of Creel nor npm's copy, so there's nothing to update it from`, ['creel vendor', 'keeps a copy of Creel in the game, which update fetches'])
   if (before === after) say(u.row('ok', `up to date: Creel ${VERSION} at ${short(after)}`))
   else say(u.row('ok', before ? `updated Creel ${short(before)} → ${short(after)}` : `installed the newest Creel: main at ${short(after)}`, `in ${live.elapsed()}`))
@@ -932,7 +933,7 @@ function installedCommit () {
     const r = spawnSync('git', ['-C', CREEL, 'rev-parse', 'HEAD'], { encoding: 'utf8' })
     return r.status === 0 ? r.stdout.trim() : null
   }
-  try { return fs.readFileSync(path.join(CREEL, '.creel-commit'), 'utf8').trim() || null } catch (e) {}  // (npm's prepare wrote it)
+  try { return fs.readFileSync(path.join(CREEL, '.creel-commit'), 'utf8').trim() || null } catch (e) {}  // (creel update wrote it: npm keeps no record of the commit)
   try {
     const lock = JSON.parse(fs.readFileSync(path.join(CREEL, '..', '.package-lock.json'), 'utf8'))
     const m = /#([0-9a-f]{40})$/.exec(((lock.packages || {})['node_modules/creel'] || {}).resolved || '')

@@ -186,7 +186,7 @@ Creel's modules, found on the import path, are read and never formatted. `creel 
 `addons` take `--json` for agents and CI; `creel --version` names Creel and the Lobster it's tested with.
 
 `creel update` takes the newest Creel. Installed by npm, it asks GitHub for `main` and, unless that's the commit
-installed (npm's `prepare` step records it in `.creel-commit`), runs `npm install -g github:Casaide/creel#<commit>` into
+installed (npm keeps no record of it, so `update` writes it to `.creel-commit`; a first install from npm has none, and its first update installs `main` once to record it), runs `npm install -g github:Casaide/creel#<commit>` into
 the same place; a clone of Creel (or a game's Creel submodule) is pulled; a vendored copy is fetched again. Git only ever runs in
 a clone that is Creel's own, never in a folder Creel merely sits inside (nvm keeps npm's global folder in its own clone).
 When the new Creel needs another Lobster, the next command builds it.

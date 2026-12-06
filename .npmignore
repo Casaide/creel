@@ -1,4 +1,0 @@
-# What npm leaves out of an install (with an .npmignore, npm ignores .gitignore: .creel-commit must be packed)
-memory_leaks.txt
-.DS_Store
-node_modules/
