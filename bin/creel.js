@@ -1,50 +1,27 @@
 #!/usr/bin/env node
-// creel: one command for a game on Creel (#264). Plain Node 18 or newer, no packages.
+// creel: one command for a game on Creel (#264). Node 18 or newer; paparam parses its command line.
 //
-//   creel new <dir> [--name <name>] [--template bare|rts]   a new game: creel.json, a headless sim, the MCP wired up, a first
-//                                     test; bare is core alone (any game), rts adds the strategy addon, fog and the isometric look
-//   creel test [suite ...]            run the game's test suites (creel.json "tests"), all by default
-//   creel check                       compile the game's programs (creel.json "check") and run its tests
-//   creel run [args ...]              run the game (creel.json "main") with stack traces; a crash's output is kept in
-//                                     .creel/crash-<time>.log ("stack_traces": false: compiled without them)
-//   creel lobster [args ...]          Lobster in the game's folder with Creel on its import path (any program: a sheet,
-//                                     an audit, a screenshot)
-//   creel mcp                         serve the game's MCP over stdio (what .mcp.json starts)
-//   creel replay <script.json> [out] [--html page.html]
-//                                     drive the headless sim from a script (mcp/creel-run.js); --html: the run as a page
-//   creel call <tool> ['<json>'] ...  MCP tools from the command line, one sim for the list (pictures saved: --out <dir>)
-//   creel update                      the newest Creel the game uses: a vendored copy fetched again from its ref, or the
-//                                     installed one (a git clone pulled; an npm install says the command)
-//   creel vendor [<ref>] [--from <repo>] [--to <dir>] [--remove]
-//                                     keep Creel at a branch, tag or commit inside the game (vendor/creel by default),
-//                                     as plain files named in creel.json; --remove: back to the installed Creel
-//   creel addons                      the addons there are, and which the game uses
-//   creel add <addon>                 use an addon: into creel.json, which puts its folder on Lobster's import path
-//   creel pack <dir> [--sign <key>]   a mod or content pack as a zip, its pack.json checked, with a content hash;
-//                                     signed with a key from creel keygen, a .sig beside it
-//   creel keygen [name]               a signing key for packs: keys/<name>.key (keep it) and keys/<name>.pub (share it)
-//   creel verify <zip> [--key <pub>]  a pack's signature: the zip is what was signed, by that key if one is given
-//   creel build [program] [--target <os>] [--cpu <arch>] [--zip]
-//                                     a runnable build: the game compiled to a pak, beside Lobster and what it ships;
-//                                     for another OS (linux, macos, windows) with creel.json "lobster_for" naming its
-//                                     Lobster; android: Lobster's Android project with the game in it as a pak and C++
-//                                     (creel.json "android": { "id", "label", "sdk", "ndk" }), and the APK where ANDROID_HOME is set
-//   creel doctor                      what's found where: Lobster, its version, Creel, the game
+// `creel --help` lists the commands and `creel <command> --help` explains one; the definitions are at the bottom of this
+// file, beside what each runs. What a person sees goes through ui.js (Creel's blue, marks that read without colour, next
+// steps); --json gives the same results to a program instead.
 //
 // Creel is installed once (npm install -g github:Casaide/creel, or npm link in a clone) and games use that copy. A game
 // that keeps its own (creel vendor) names it in creel.json's "creel", and the installed creel hands every command to
 // that copy's, so the command, the MCP and the modules always match (#289). Each Lobster run gets --import for Creel's
 // src and the game's addons, so a game's sources need no import from "../creel/..." lines.
 //
+// npm can't install Lobster, so the first command that needs it builds Creel's own: the fork at LOBSTER_VERSION, into
+// ~/.creel/lobster (lobster.js). `creel doctor` says what's found where and `creel doctor --fix` sets up what's missing.
+//
 // The game's creel.json (found from the current folder up):
-//   { "name": "my-game", "lobster": "~/Dev/lobster/bin/lobster", "cwd": "src",
-//     "main": "game.lobster", "check": ["game.lobster", "mcp_server.lobster"],
+//   { "name": "my-game", "cwd": "src",
+//     "main": "game.lobster", "check": ["game.lobster", "mcp_server.lobster"], "lint": ["game.lobster"],
 //     "tests": { "sim": ["{lobster}", "test_sim.lobster"] },
 //     "addons": { "synth": "0.1.0" },
 //     "ship": ["data", "assets"], "lobster_for": { "windows": "~/lobster-win/lobster.exe" }, "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
 //     "mcp": { "server": "mcp_server.lobster", "start_help": "...", "capture": [...] } }
-// LOBSTER in the environment overrides "lobster". "creel": "vendor/creel" with "creel_vendored": { "from", "ref", "commit" }
-// is a vendored Creel (creel vendor writes both).
+// "lobster" names a Lobster of the game's own; LOBSTER in the environment overrides it. "creel": "vendor/creel" with
+// "creel_vendored": { "from", "ref", "commit" } is a vendored Creel (creel vendor writes both).
 'use strict'
 const fs = require('fs')
 const os = require('os')
@@ -52,10 +29,22 @@ const path = require('path')
 const { spawnSync, spawn } = require('child_process')
 
 const { CREEL, RENAMED, addonNames, lobsterImports, withImports } = require('./imports.js')
+const L = require('./lobster.js')
+const { create, progress, closest } = require('./ui.js')
 const REPO = 'https://github.com/Casaide/creel.git'
+const VERSION = JSON.parse(fs.readFileSync(path.join(CREEL, 'package.json'), 'utf8')).version
 const home = (p) => (p && p.startsWith('~/') ? path.join(os.homedir(), p.slice(2)) : p)
-const say = (s) => process.stdout.write(s + '\n')
-const die = (s) => { process.stderr.write('creel: ' + s + '\n'); process.exit(2) }
+
+const u = create(process.stdout)  // (what a command prints)
+const ue = create(process.stderr)  // (errors, and setup's progress, which mustn't mix into a program's output)
+const say = (s = '') => process.stdout.write(s + '\n')
+
+// A problem the person can act on: the bail handler prints it with its next steps, and creel exits 2.
+class Stop extends Error {
+  constructor (message, next = []) { super(message); this.next = next }
+}
+// next: [command, why] pairs (or plain strings of advice).
+const die = (message, ...next) => { throw new Stop(message, next) }
 
 function findProject (from) {
   let dir = path.resolve(from)
@@ -70,11 +59,16 @@ function findProject (from) {
 
 function loadProject (need = true) {
   const file = findProject(process.cwd())
-  if (!file) { if (need) die('no creel.json here or above (creel new <dir> makes a game)'); return null }
-  const p = JSON.parse(fs.readFileSync(file, 'utf8'))
+  if (!file) {
+    if (need) die('no creel.json here or in a folder above, so there\'s no game to work on', ['creel new <dir>', 'makes one'], ['cd <your game>', 'if it\'s somewhere else'])
+    return null
+  }
+  let p
+  try { p = JSON.parse(fs.readFileSync(file, 'utf8')) } catch (e) { die(`${u.path(file)} isn't JSON: ${e.message}`) }
   p.file = file
   p.root = path.dirname(file)
-  p.lobster = home(process.env.LOBSTER || p.lobster || 'lobster')
+  p.found = L.findLobster(p.lobster)
+  p.lobster = p.found.path
   p.cwdAbs = path.resolve(p.root, p.cwd || '.')
   p.tests = p.tests || {}
   p.addons = p.addons || {}
@@ -97,17 +91,6 @@ function addons () {
   return out
 }
 
-// args without its --flags, and the flags: --name value, or --name alone (true).
-function flags (args, valued) {
-  const rest = []; const f = {}
-  for (let k = 0; k < args.length; k++) {
-    const m = /^--([a-z-]+)$/.exec(args[k])
-    if (!m) { rest.push(args[k]); continue }
-    if (valued.includes(m[1])) { if (k + 1 >= args.length) die(`--${m[1]} needs a value`); f[m[1]] = args[++k] } else f[m[1]] = true
-  }
-  return [rest, f]
-}
-
 const fill = (args, p) => withImports(args, p.lobster, p.imports)
 
 function run (args, cwd) {
@@ -117,23 +100,76 @@ function run (args, cwd) {
 }
 
 const tail = (out, n) => out.split('\n').filter((l) => l.trim() && !/warning/.test(l)).slice(-n).join('\n')
+const plural = (n, word, many = word + 's') => `${n} ${n === 1 ? word : many}`
+
+// ---- Lobster: found, or set up the first time a command needs it
+
+// Builds Creel's own Lobster, with a live line on stderr; throws a Stop that says what to do if it can't.
+async function setUp (reason) {
+  const want = L.want().slice(0, 8)
+  process.stderr.write(ue.title('', reason) + '\n')
+  if (!L.canBuild()) {
+    die('Lobster builds on Windows from its Visual Studio project, not by itself',
+      ['git clone https://github.com/Drache93/lobster.git', 'then open dev/lobster/lobster.sln, build Release'],
+      [`git checkout ${want}`, 'the commit Creel is tested with'], ['set LOBSTER=<path>\\bin\\lobster.exe', 'so creel finds it'])
+  }
+  const missing = L.tools().filter((t) => !t.found)
+  if (missing.length) {
+    for (const t of missing) process.stderr.write(ue.row('bad', t.name, 'not found') + '\n')
+    die(`building Lobster needs ${missing.map((t) => t.name).join(' and ')}`, ...[...new Set(missing.map((t) => t.how))].map((how) => [how, '']), ['creel doctor --fix', 'then this again'])
+  }
+  const live = progress(ue)
+  const r = await L.setupLobster((stage, text) => live.update(text))
+  live.stop()
+  if (!r.ok) {
+    const lines = fs.existsSync(r.log) ? fs.readFileSync(r.log, 'utf8').split('\n').filter((l) => l.trim()).slice(-15).join('\n') : ''
+    process.stderr.write(ue.row('bad', `${r.what} failed`, `after ${live.elapsed()}`) + '\n' + (lines ? ue.quote(lines) + '\n' : ''))
+    die(`couldn't build Lobster ${want}`, [`less ${ue.path(r.log)}`, 'the whole log'], ['creel doctor --fix', 'to try again once it\'s fixed'])
+  }
+  process.stderr.write(ue.row('ok', `Lobster ${want} ready`, `${ue.path(r.bin)} · built in ${live.elapsed()}`) + '\n\n')
+  return r.bin
+}
+
+// The Lobster a command runs, set up first if there's none (or Creel's own is older than LOBSTER_VERSION). found: as
+// L.findLobster gave it. Returns its path.
+async function needLobster (found) {
+  if (found.found && !(found.own && L.lobsterCommit(found.path) !== L.want())) return found.path
+  if (found.found) return process.env.CREEL_NO_SETUP ? found.path : setUp(`Creel moved to Lobster ${L.want().slice(0, 8)}: building it (once)`)
+  if (found.from === 'LOBSTER') die(`LOBSTER is ${ue.path(found.path)}, which isn't there`, ['unset LOBSTER', 'to use Creel\'s own Lobster'], ['creel doctor', 'what\'s found where'])
+  if (process.env.CREEL_NO_SETUP) die('no Lobster here, and CREEL_NO_SETUP says not to build one', ['creel doctor --fix', 'builds it'], ['LOBSTER=<path to lobster>', 'or use one you have'])
+  return setUp('Lobster isn\'t on npm, so Creel builds its own the first time (a few minutes, once)')
+}
+
+async function projectWithLobster () {
+  const p = loadProject()
+  p.lobster = await needLobster(p.found)
+  return p
+}
 
 // ---- the commands
 
-function cmdNew (args) {
-  const [rest, f] = flags(args, ['name', 'template'])
-  const dir = rest[0]
-  if (!dir) die('creel new <dir> [--template bare|rts]')
-  const name = f.name || path.basename(path.resolve(dir))
-  if (!/^[a-z0-9][a-z0-9-]*$/.test(name || '')) die('a game\'s name is lower-case letters, digits and -')
-  const template = f.template || 'bare'
+async function cmdNew ({ args, flags }) {
+  let dir = args.dir
+  let template = flags.template
+  if (!dir) {
+    if (!process.stdin.isTTY) die('creel new needs a folder for the game', ['creel new my-game', 'makes my-game/'])
+    const rl = require('readline').createInterface({ input: process.stdin, output: process.stdout })
+    const ask = (q) => new Promise((resolve) => rl.question(q, resolve))
+    say(u.title('new', 'a game on Creel'))
+    dir = (await ask(`  ${u.blue('?')} Folder for the game ${u.dim('(my-game)')} `)).trim() || 'my-game'
+    if (!template) template = (await ask(`  ${u.blue('?')} Template: ${u.bold('bare')} ${u.dim('(core alone, any game)')} or ${u.bold('rts')} ${u.dim('(strategy addon, fog, isometric look)')} ${u.dim('(bare)')} `)).trim() || 'bare'
+    rl.close()
+  }
+  const name = flags.name || path.basename(path.resolve(dir))
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(name || '')) die(`"${name}" can't be a game's name: lower-case letters, digits and -`, [`creel new ${dir} --name ${String(name).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+/, '') || 'my-game'}`, ''])
+  template = template || 'bare'
   const from = { bare: 'bare', rts: 'plain' }[template]
-  if (!from) die(`no template "${template}": bare (core alone, any game) or rts (with the strategy addon, fog and the isometric look)`)
+  if (!from) die(`no template "${template}"`, ['--template bare', 'core alone, any game'], ['--template rts', 'with the strategy addon, fog and the isometric look'])
   const root = path.resolve(dir)
   // (a folder with only git's files in it is fine: git init first, then creel new .)
   const allowed = new Set(['.git', '.gitignore'])
   const extra = fs.existsSync(root) ? fs.readdirSync(root).filter((n) => !allowed.has(n)) : []
-  if (extra.length) die(root + ' is there and not empty (' + extra.slice(0, 5).join(', ') + '); only git\'s files may be')
+  if (extra.length) die(`${u.path(root)} is there and not empty (${extra.slice(0, 5).join(', ')}); only git's files may be`, [`creel new ${dir}-2`, 'a new folder'], ['git init <dir> && creel new <dir>', 'a folder with git in it is fine'])
   const src = path.join(root, 'src')
   fs.mkdirSync(path.join(src, 'hooks'), { recursive: true })
   const docs = 'https://github.com/Casaide/creel/blob/main'
@@ -189,7 +225,6 @@ function cmdNew (args) {
   const uses = bare ? [] : ['strategy', 'fog']
   const project = {
     name,
-    lobster: '~/Dev/lobster/bin/lobster',
     cwd: 'src',
     ...(bare ? { main: 'main.lobster' } : {}),
     check: bare ? ['main.lobster', 'mcp_server.lobster', 'test_game.lobster'] : ['mcp_server.lobster', 'test_game.lobster'],
@@ -205,50 +240,145 @@ function cmdNew (args) {
   fs.writeFileSync(path.join(root, '.mcp.json'), JSON.stringify({ mcpServers: { [name]: { command: 'creel', args: ['mcp'] } } }, null, 2) + '\n')
   fs.copyFileSync(path.join(CREEL, 'examples', 'plain', 'rules-contract.md'), path.join(root, 'rules-contract.md'))
   fs.writeFileSync(path.join(root, 'README.md'), `# ${name}\n\nA game on [Creel](https://github.com/Casaide/creel)${bare ? '' : ' with the strategy addon'}. \`creel test\` runs its tests, \`creel check\` compiles it, \`creel mcp\` lets an agent play it headless.\nIts rules start as a contract: rules-contract.md.\n`)
-  say(`made ${name} in ${root}`)
-  say(`  creel.json, .mcp.json, src/sim_modules.lobster, src/mcp_server.lobster, src/test_game.lobster, src/hooks/`)
-  say(`  next: cd ${dir} && creel test   (on the Creel installed at ${CREEL}; creel vendor keeps a copy in the game instead)`)
+  say(u.title('new', name, template === 'bare' ? 'core alone' : 'strategy, fog, isometric'))
+  say(u.row('ok', `made ${name}`, u.path(root)))
+  say(u.dim('    creel.json, .mcp.json, rules-contract.md, src/ (its sim, its MCP, a first test, hooks)'))
+  const found = L.findLobster()
+  if (!found.found || (found.own && L.lobsterCommit(found.path) !== L.want())) {
+    if (process.env.CREEL_NO_SETUP) say(u.row('warn', 'no Lobster yet', 'creel doctor --fix builds it'))
+    else {
+      say('')
+      try { await needLobster(found) } catch (e) { if (!(e instanceof Stop)) throw e; say(u.row('warn', 'Lobster isn\'t set up yet', e.message)) }
+    }
+  } else say(u.row('ok', 'Lobster', `${u.path(found.path)}`))
+  say(u.head('Next'))
+  const there = path.relative(process.cwd(), root) || '.'
+  if (there !== '.') say(u.next(`cd ${there}`))
+  say(u.next('creel check', 'compile it and run its first test'))
+  if (template === 'bare') say(u.next('creel run', 'open its window'))
+  say(u.next('claude', 'or any agent: .mcp.json gives it the game headless'))
+  say(u.dim(`\n  On the Creel installed at ${u.path(CREEL)}; creel vendor keeps a copy in the game instead.`))
 }
 
-function cmdTest (args) {
-  const p = loadProject()
-  const names = args.length ? args : Object.keys(p.tests)
-  if (!names.length) die('no tests in creel.json')
-  let bad = 0
-  for (const n of names) {
-    const suite = p.tests[n]
-    if (!suite) { say(`${n}: no such suite (${Object.keys(p.tests).join(', ')})`); bad++; continue }
-    const r = run(fill(suite, p), p.cwdAbs)
-    say(`${n}: ${r.code === 0 ? 'passed' : 'FAILED (exit ' + r.code + ')'}`)
-    const t = tail(r.out, r.code === 0 ? 1 : 30)
-    if (t) say(t.split('\n').map((l) => '  ' + l).join('\n'))
-    if (r.code !== 0 || / [1-9]\d* failed/.test(t)) bad++
+// One test suite: its exit, and the last lines of what it said.
+function runSuite (p, n) {
+  const suite = p.tests[n]
+  if (!suite) return { suite: n, ok: false, missing: true }
+  const r = run(fill(suite, p), p.cwdAbs)
+  const t = tail(r.out, r.code === 0 ? 1 : 30)
+  return { suite: n, ok: r.code === 0 && !/ [1-9]\d* failed/.test(t), code: r.code, said: t }
+}
+
+function suiteLines (results, p, width) {
+  for (const s of results) {
+    if (s.missing) { say(u.row('bad', s.suite.padEnd(width), `no such suite (creel.json has ${Object.keys(p.tests).join(', ') || 'none'})`)); continue }
+    say(u.row(s.ok ? 'ok' : 'bad', s.suite.padEnd(width), s.ok ? (s.said || 'passed') : `failed (exit ${s.code})`))
+    if (!s.ok && s.said) say(u.quote(s.said, 6))
   }
+}
+
+async function cmdTest ({ flags }, names) {
+  const p = await projectWithLobster()
+  names = names.length ? names : Object.keys(p.tests)
+  if (!names.length) die('no tests in creel.json', ['"tests": { "sim": ["{lobster}", "test_sim.lobster"] }', 'in creel.json names one'])
+  const results = names.map((n) => runSuite(p, n))
+  const bad = results.filter((s) => !s.ok)
+  if (flags.json) { say(JSON.stringify({ ok: !bad.length, tests: results }, null, 2)); return bad.length ? 1 : 0 }
+  say(u.title('test', p.name, plural(names.length, 'suite')))
+  suiteLines(results, p, Math.max(...names.map((n) => n.length)))
+  say('')
+  say(bad.length ? u.bad(u.bold(`✘ ${plural(bad.length, 'suite')} failed`)) : u.good(u.bold(`✔ ${names.length === 1 ? 'it passes' : `all ${names.length} pass`}`)))
+  return bad.length ? 1 : 0
+}
+
+async function cmdCheck ({ flags }) {
+  const p = await projectWithLobster()
+  const programs = (p.check || []).map((prog) => {
+    const r = run([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs)
+    const errors = r.out.split('\n').filter((l) => /error:/.test(l))
+    return { program: prog, ok: !errors.length && !r.code, errors: errors.length ? errors.slice(0, 10) : r.code ? [tail(r.out, 10)] : [] }
+  })
+  const known = addons()
+  const missing = Object.keys(p.addons).filter((a) => !known[a])
+  const tests = Object.keys(p.tests).map((n) => runSuite(p, n))
+  const bad = programs.filter((x) => !x.ok).length + missing.length + tests.filter((s) => !s.ok).length
+  if (flags.json) { say(JSON.stringify({ ok: !bad, programs, tests, addons: { missing, renamed: p.renamed.map((a) => ({ from: a, to: RENAMED[a] })) } }, null, 2)); return bad ? 1 : 0 }
+  say(u.title('check', p.name, plural(programs.length, 'program'), plural(tests.length, 'test suite')))
+  const w = Math.max(0, ...programs.map((x) => x.program.length), ...tests.map((s) => s.suite.length))
+  if (programs.length) say(u.head('Compile'))
+  for (const x of programs) {
+    say(u.row(x.ok ? 'ok' : 'bad', x.program.padEnd(w), x.ok ? 'compiles' : 'doesn\'t compile'))
+    if (!x.ok) say(u.quote(x.errors.join('\n'), 6))
+  }
+  if (missing.length || p.renamed.length) say(u.head('Addons'))
+  for (const a of missing) say(u.row('bad', a, 'not in this Creel (creel addons lists them)'))
+  for (const a of p.renamed) say(u.row('warn', a, `addon ${a} is called ${RENAMED[a]} now: creel.json can say so`))
+  if (tests.length) { say(u.head('Tests')); suiteLines(tests, p, w) }
+  say('')
+  if (bad) say(u.bad(u.bold(`✘ ${plural(bad, 'problem')}`)))
+  else say(u.good(u.bold('✔ it compiles and its tests pass')) + u.dim('   creel lint checks its layout and warnings'))
   return bad ? 1 : 0
 }
 
-function cmdCheck () {
-  const p = loadProject()
-  let bad = 0
-  for (const prog of p.check || []) {
-    const r = run([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs)
-    const errs = r.out.split('\n').filter((l) => /error:/.test(l))
-    say(`${prog}: ${errs.length || r.code ? 'FAILED' : 'compiles'}`)
-    if (errs.length || r.code) { bad++; say(errs.slice(0, 10).map((l) => '  ' + l).join('\n') || tail(r.out, 10)) }
+// lobsterfmt's layout (Lobster's style guide) for every file of the game's programs, and no compiler warnings in the
+// game's own files. --fix writes the layout; warnings are the game's to fix.
+async function cmdLint ({ flags }) {
+  const p = await projectWithLobster()
+  const programs = p.lint || p.check || (p.main ? [p.main] : [])
+  if (!programs.length) die('nothing to lint: creel.json names no programs', ['"lint": ["game.lobster"]', 'in creel.json (or "check", or "main")'])
+  let fmt = L.findFmt(p.lobster)
+  if (!fs.existsSync(fmt) && p.found.own) { await setUp('lobsterfmt isn\'t built yet: building it with Lobster'); fmt = L.findFmt(p.lobster) }
+  if (!fs.existsSync(fmt)) {
+    die(`no lobsterfmt beside ${u.path(p.lobster)}`, [`cmake --build <lobster>/dev/build --target lobsterfmt`, 'builds it beside your Lobster'],
+      ['LOBSTERFMT=<path>', 'or name one'], ['unset LOBSTER', 'or let Creel use its own, which has it'])
   }
-  const known = addons()
-  for (const a of Object.keys(p.addons)) if (!known[a]) { say(`addon ${a}: not in this Creel`); bad++ }
-  for (const a of p.renamed) say(`addon ${a} is called ${RENAMED[a]} now: creel.json can say so`)
-  return cmdTest([]) || (bad ? 1 : 0)
+  const imports = p.imports.flatMap((a) => (a === '--import' ? ['-import'] : [a]))
+  const r = run([fmt, flags.fix ? '-w' : '-l', ...imports, ...programs], p.cwdAbs)
+  if (/unknown flag -import/.test(r.out)) {
+    die('this lobsterfmt is older than Creel needs (it has no -import)', p.found.own ? ['creel doctor --fix', 'builds the Lobster Creel is tested with'] : [`git -C ${u.path(path.resolve(path.dirname(p.lobster), '..'))} checkout ${L.want().slice(0, 8)}`, 'then rebuild lobsterfmt'])
+  }
+  // (a warning names its file as found: from the game's folder, or from an import folder, or Lobster's modules: only a
+  // file that's there from the game's folder, inside the game and not in a Creel, is the game's)
+  const own = (f) => {
+    const abs = path.resolve(p.cwdAbs, f)
+    const creels = [CREEL, gameCreel(p)].filter(Boolean)
+    return fs.existsSync(abs) && !path.relative(p.root, abs).startsWith('..') && !creels.some((c) => !path.relative(c, abs).startsWith('..'))
+  }
+  const unformatted = flags.fix ? [] : r.out.split('\n').filter((l) => /\.lobster$/.test(l.trim())).map((l) => path.relative(p.cwdAbs, path.resolve(p.cwdAbs, l.trim())))
+  const fmtErrors = r.code !== 0 ? r.out.split('\n').filter((l) => l.trim() && !/\.lobster$/.test(l.trim())) : []
+  const warnings = []
+  for (const prog of programs) {
+    for (const l of run([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs).out.split('\n')) {
+      const m = /^(.+?)\((\d+)\): warning: (.*)$/.exec(l.trim())
+      if (m && own(m[1]) && !warnings.some((x) => x.line === l.trim())) warnings.push({ file: path.relative(p.cwdAbs, path.resolve(p.cwdAbs, m[1])), at: Number(m[2]), warning: m[3], line: l.trim() })
+    }
+  }
+  const n = unformatted.length + fmtErrors.length + warnings.length
+  if (flags.json) { say(JSON.stringify({ ok: !n, fixed: !!flags.fix, unformatted, formatter_errors: fmtErrors, warnings: warnings.map(({ line, ...w }) => w) }, null, 2)); return n ? 1 : 0 }
+  say(u.title('lint', p.name, plural(programs.length, 'program')))
+  say(u.head('Layout') + u.dim('  lobsterfmt, Lobster\'s style guide'))
+  if (fmtErrors.length) { say(u.row('bad', 'lobsterfmt couldn\'t format it')); say(u.quote(fmtErrors.slice(0, 10).join('\n'), 6)) } else if (flags.fix) say(u.row('ok', 'formatted', 'written in lobsterfmt\'s layout'))
+  else if (!unformatted.length) say(u.row('ok', 'every file is in lobsterfmt\'s layout'))
+  for (const f of unformatted) say(u.row('bad', f, 'not formatted'))
+  say(u.head('Warnings') + u.dim('  in the game\'s own files'))
+  if (!warnings.length) say(u.row('ok', 'none'))
+  for (const w of warnings) say(u.row('bad', `${w.file}:${w.at}`, w.warning))
+  say('')
+  if (!n) say(u.good(u.bold('✔ clean')))
+  else {
+    say(u.bad(u.bold(`✘ ${plural(n, 'problem')}`)))
+    if (unformatted.length) say(u.next('creel lint --fix', 'writes the layout'))
+  }
+  return n ? 1 : 0
 }
 
 // The game, compiled with code locations and stack traces (#287; creel.json "stack_traces": false: without), its output
 // passed through and its tail kept: on an error exit, written to .creel/crash-<time>.log beside creel.json.
-function cmdRun (args) {
-  const p = loadProject()
-  if (!p.main) die('no "main" in creel.json')
-  const flags = p.stack_traces === false ? [] : ['--runtime-stack-traces']
-  const argv = flags.concat(p.imports, [p.main], args.length ? ['--'].concat(args) : [])
+async function cmdRun (rest) {
+  const p = await projectWithLobster()
+  if (!p.main) die('no "main" in creel.json, so there\'s nothing to run', ['"main": "main.lobster"', 'in creel.json'], ['creel lobster <program>', 'runs any other'])
+  const sflags = p.stack_traces === false ? [] : ['--runtime-stack-traces']
+  const argv = sflags.concat(p.imports, [p.main], rest.length ? ['--'].concat(rest) : [])
   const child = spawn(p.lobster, argv, { cwd: p.cwdAbs, stdio: ['inherit', 'pipe', 'pipe'] })
   let kept = ''
   const keep = (out) => (chunk) => {
@@ -258,7 +388,7 @@ function cmdRun (args) {
   child.stdout.on('data', keep(process.stdout))
   child.stderr.on('data', keep(process.stderr))
   return new Promise((resolve) => {
-    child.on('error', (e) => { say(`creel run: ${p.lobster}: ${e.message}`); resolve(1) })
+    child.on('error', (e) => { process.stderr.write(ue.row('bad', `creel run: ${ue.path(p.lobster)}: ${e.message}`) + '\n'); resolve(1) })
     child.on('close', (code, signal) => {
       const status = code === null ? 1 : code
       if (status !== 0) {
@@ -267,38 +397,44 @@ function cmdRun (args) {
         if (!fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), '*\n')
         const file = path.join(dir, `crash-${new Date().toISOString().replace(/[:.]/g, '-')}.log`)
         fs.writeFileSync(file, `${[p.lobster].concat(argv).join(' ')}\n(in ${p.cwdAbs}; exit ${signal || code})\n\n${kept}`)
-        say(`crash log: ${path.relative(process.cwd(), file) || file}`)
+        process.stderr.write('\n' + ue.row('bad', `${p.name} stopped (${signal || 'exit ' + code})`, `crash log: ${path.relative(process.cwd(), file) || file}`) + '\n')
       }
       resolve(status)
     })
   })
 }
 
+// The MCP over stdio: an agent's client starts this and waits, so Lobster is never built here (it takes minutes).
 function cmdMcp () {
   const p = loadProject()
-  const child = spawn(process.execPath, [path.join(CREEL, 'mcp', 'creel-mcp.js'), p.file], { stdio: 'inherit' })
-  child.on('exit', (c) => process.exit(c === null ? 1 : c))
+  if (!p.found.found) {
+    process.stderr.write(ue.row('bad', `creel mcp: no Lobster (${p.found.from === 'LOBSTER' ? 'LOBSTER is ' + p.found.path : 'not set up yet'})`) + '\n' + ue.next('creel doctor --fix', 'sets it up, then restart the MCP') + '\n')
+    return 2
+  }
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [path.join(CREEL, 'mcp', 'creel-mcp.js'), p.file], { stdio: 'inherit', env: { ...process.env, LOBSTER: p.lobster } })
+    child.on('exit', (c) => resolve(c === null ? 1 : c))
+  })
 }
 
 // MCP tools from the command line (#266), for an agent or a person without the game's MCP attached: one sim for the whole
 // list, so a start, steps and queries follow on. Each tool is a name (creel_ may be left off), then its args as JSON if it
 // has any. Text goes to stdout, a line a result; pictures are saved as files in --out (the current folder by default).
 //   creel call start '{"args":{}}' step '{"ticks":600}' bodies clip --out shots
-function cmdCall (args) {
-  const p = loadProject()
-  const [rest, f] = flags(args, ['out'])
+async function cmdCall ({ flags }, rest) {
+  const p = await projectWithLobster()
   const calls = []
   for (let k = 0; k < rest.length; k++) {
     const name = rest[k].startsWith('creel_') ? rest[k] : 'creel_' + rest[k]
     let a = {}
     if (k + 1 < rest.length && /^\s*\{/.test(rest[k + 1])) {
-      try { a = JSON.parse(rest[++k]) } catch (e) { die(`${name}'s args aren't JSON: ${rest[k]}`) }
+      try { a = JSON.parse(rest[++k]) } catch (e) { die(`${name}'s args aren't JSON: ${rest[k]}`, [`creel call ${name.replace(/^creel_/, '')} '{"key": "value"}'`, 'in single quotes, so the shell leaves them be']) }
     }
     calls.push([name, a])
   }
-  if (!calls.length) die('creel call <tool> [\'<args as JSON>\'] [<tool> ...] [--out <dir>]   (the tools: creel call list)')
-  const out = path.resolve(typeof f.out === 'string' ? f.out : '.')
-  const child = spawn(process.execPath, [path.join(CREEL, 'mcp', 'creel-mcp.js'), p.file], { stdio: ['pipe', 'pipe', 'inherit'] })
+  if (!calls.length) die('creel call needs a tool', ['creel call list', 'the tools'], ['creel call start \'{"args":{}}\' step \'{"ticks":600}\' bodies', 'several, on one sim'])
+  const out = path.resolve(typeof flags.out === 'string' ? flags.out : '.')
+  const child = spawn(process.execPath, [path.join(CREEL, 'mcp', 'creel-mcp.js'), p.file], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, LOBSTER: p.lobster } })
   let buf = ''
   let id = 0
   const waits = new Map()
@@ -315,33 +451,32 @@ function cmdCall (args) {
     }
   })
   const rpc = (method, params) => new Promise((resolve) => { const i = ++id; waits.set(i, resolve); child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: i, method, params }) + '\n') })
-  return (async () => {
-    let bad = 0
-    let shots = 0
-    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'creel call', version: '1' } })
-    for (const [name, a] of calls) {
-      if (name === 'creel_list') {
-        const r = await rpc('tools/list', {})
-        for (const t of r.result.tools) say(`${t.name.replace(/^creel_/, '')}: ${t.description.split('. ')[0]}`)
-        continue
-      }
-      const r = await rpc('tools/call', { name, arguments: a })
-      const res = r.result || { isError: true, content: [{ type: 'text', text: JSON.stringify(r.error) }] }
-      if (res.isError) bad++
-      for (const c of res.content || []) {
-        if (c.type === 'text') say(`${name}${res.isError ? ' (error)' : ''}: ${c.text}`)
-        else if (c.type === 'image') {
-          fs.mkdirSync(out, { recursive: true })
-          const file = path.join(out, `${name.replace(/^creel_/, '')}-${++shots}.png`)
-          fs.writeFileSync(file, Buffer.from(c.data, 'base64'))
-          say(`${name}: picture ${file}`)
-        }
+  let bad = 0
+  let shots = 0
+  await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'creel call', version: VERSION } })
+  for (const [name, a] of calls) {
+    if (name === 'creel_list') {
+      const r = await rpc('tools/list', {})
+      for (const t of r.result.tools) say(`${u.blue(t.name.replace(/^creel_/, ''))}: ${t.description.split('. ')[0]}`)
+      continue
+    }
+    const r = await rpc('tools/call', { name, arguments: a })
+    const res = r.result || { isError: true, content: [{ type: 'text', text: JSON.stringify(r.error) }] }
+    if (res.isError) bad++
+    for (const c of res.content || []) {
+      const label = res.isError ? u.bad(`${name} (error)`) : u.blue(name)
+      if (c.type === 'text') say(`${label}: ${c.text}`)
+      else if (c.type === 'image') {
+        fs.mkdirSync(out, { recursive: true })
+        const file = path.join(out, `${name.replace(/^creel_/, '')}-${++shots}.png`)
+        fs.writeFileSync(file, Buffer.from(c.data, 'base64'))
+        say(`${label}: picture ${file}`)
       }
     }
-    child.stdin.end()
-    child.kill()
-    process.exitCode = bad ? 1 : 0
-  })()
+  }
+  child.stdin.end()
+  child.kill()
+  return bad ? 1 : 0
 }
 
 // The newest Creel the game uses (#266, #289): a vendored copy fetched again from its ref; the installed one pulled when
@@ -353,8 +488,12 @@ function cmdUpdate () {
   const dir = gameCreel(p) || CREEL
   const head = () => (spawnSync('git', ['-C', dir, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout || '').trim()
   const before = head()
-  if (!before && dir === CREEL) { say(`creel: installed at ${CREEL}, not a git clone: npm install -g github:Casaide/creel takes the newest`); return 0 }
-  if (!before) die(`${dir} isn't a git checkout of Creel`)
+  if (!before && dir === CREEL) {
+    say(u.row('info', `Creel is installed at ${u.path(CREEL)} by npm, not as a git clone`))
+    say(u.next('npm install -g github:Casaide/creel', 'takes the newest'))
+    return 0
+  }
+  if (!before) die(`${u.path(dir)} isn't a git checkout of Creel`)
   const rel = path.relative(p.root, dir)
   const sub = !rel.startsWith('..') && spawnSync('git', ['-C', p.root, 'config', '-f', '.gitmodules', '--get-regexp', 'path'], { encoding: 'utf8' }).stdout.split('\n').some((l) => l.split(' ')[1] === rel.split(path.sep).join('/'))
   const r = sub
@@ -362,35 +501,34 @@ function cmdUpdate () {
     : spawnSync('git', ['-C', dir, 'pull', '--ff-only'], { stdio: 'inherit' })
   if (r.status !== 0) return r.status || 1
   const after = head()
-  say(before === after ? `creel: already at ${after}` : `creel: ${before} to ${after}${sub ? ' (commit the submodule to keep it)' : ''}`)
+  say(before === after ? u.row('ok', `creel: already at ${after}`) : u.row('ok', `creel: ${before} to ${after}`, sub ? 'commit the submodule to keep it' : ''))
   return 0
 }
 
 // Creel at a ref, inside the game as plain files (#289): a choice a game makes to hold an older or newer Creel than the
 // installed one. The copy is whole, its commit named in creel.json, and the installed creel hands commands to it.
-function cmdVendor (argv) {
-  const [args, f] = flags(argv, ['from', 'to'])
+function cmdVendor ({ args, flags }) {
   const p = loadProject()
-  if (f.remove) {
+  if (flags.remove) {
     const raw = JSON.parse(fs.readFileSync(p.file, 'utf8'))
-    if (!raw.creel_vendored) die('creel.json names no vendored Creel')
+    if (!raw.creel_vendored) die('creel.json names no vendored Creel', ['creel vendor <ref>', 'keeps one'])
     const dir = path.resolve(p.root, raw.creel)
-    if (path.relative(p.root, dir).startsWith('..')) die(`${dir} is outside the game: not removing it`)
+    if (path.relative(p.root, dir).startsWith('..')) die(`${u.path(dir)} is outside the game: not removing it`)
     fs.rmSync(dir, { recursive: true, force: true })
     delete raw.creel
     delete raw.creel_vendored
     fs.writeFileSync(p.file, JSON.stringify(raw, null, 2) + '\n')
-    say(`creel: ${path.relative(p.root, dir)} removed; the game uses the installed Creel (${CREEL})`)
+    say(u.row('ok', `creel: ${path.relative(p.root, dir)} removed`, `the game uses the installed Creel (${u.path(CREEL)})`))
     return 0
   }
   const was = p.creel_vendored || {}
-  return vendor(p, args[0] || was.ref || 'main', f.from || was.from || REPO, f.to || p.creel || 'vendor/creel')
+  return vendor(p, args.ref || was.ref || 'main', flags.from || was.from || REPO, flags.to || p.creel || 'vendor/creel')
 }
 
 function vendor (p, ref, from, to) {
   const dir = path.resolve(p.root, to)
   const rel = path.relative(p.root, dir).split(path.sep).join('/')
-  if (!rel || rel.startsWith('..')) die(`--to ${to}: a folder inside the game`)
+  if (!rel || rel.startsWith('..')) die(`--to ${to}: it has to be a folder inside the game`)
   const fromAbs = fs.existsSync(home(from)) ? path.resolve(home(from)) : from  // (a local clone, or a URL)
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'creel-vendor-'))
   try {
@@ -399,7 +537,7 @@ function vendor (p, ref, from, to) {
     if (r.status !== 0) die(`couldn't clone ${from}: ${(r.stderr || '').trim()}`)
     const branch = git(['rev-parse', '--verify', '--quiet', 'origin/' + ref], tmp).status === 0  // (else a tag or a commit)
     r = git(['checkout', '--quiet', branch ? 'origin/' + ref : ref], tmp)
-    if (r.status !== 0) die(`no ${ref} in ${from}: ${(r.stderr || '').trim()}`)
+    if (r.status !== 0) die(`no ${ref} in ${from}: ${(r.stderr || '').trim()}`, ['creel vendor main', 'the newest'])
     const commit = git(['rev-parse', 'HEAD'], tmp).stdout.trim()
     if (!fs.existsSync(path.join(tmp, 'bin', 'creel.js'))) die(`${from} at ${ref} isn't Creel (no bin/creel.js)`)
     const old = p.creel_vendored ? path.resolve(p.root, p.creel || '') : null
@@ -413,40 +551,52 @@ function vendor (p, ref, from, to) {
     for (const [k, v] of Object.entries(raw)) if (!(k in next)) next[k] = v
     fs.writeFileSync(p.file, JSON.stringify(next, null, 2) + '\n')
     const short = commit.slice(0, 12)
-    say(before && before !== commit ? `creel: ${rel} from ${before.slice(0, 12)} to ${short} (${ref})` : before ? `creel: ${rel} already at ${short} (${ref})` : `creel: ${rel} is Creel ${ref} at ${short}; every creel command here runs it`)
+    say(before && before !== commit
+      ? u.row('ok', `creel: ${rel} from ${before.slice(0, 12)} to ${short}`, ref)
+      : before ? u.row('ok', `creel: ${rel} already at ${short}`, ref) : u.row('ok', `creel: ${rel} is Creel ${ref} at ${short}`, 'every creel command here runs it'))
     return 0
   } finally { fs.rmSync(tmp, { recursive: true, force: true }) }
 }
 
 // Lobster with Creel on its import path, in the game's folder: any program of the game's, as creel run runs main.
-function cmdLobster (args) {
-  const p = loadProject()
-  const r = spawnSync(p.lobster, p.imports.concat(args), { cwd: p.cwdAbs, stdio: 'inherit' })
-  if (r.error) die(`${p.lobster}: ${r.error.message}`)
+async function cmdLobster (rest) {
+  const p = await projectWithLobster()
+  if (!rest.length) die('creel lobster needs a program', ['creel lobster sheet.lobster', 'runs it with Creel on the import path'])
+  const r = spawnSync(p.lobster, p.imports.concat(rest), { cwd: p.cwdAbs, stdio: 'inherit' })
+  if (r.error) die(`${u.path(p.lobster)}: ${r.error.message}`, ['creel doctor', 'what\'s found where'])
   return r.status === null ? 1 : r.status
 }
 
-function cmdReplay (args) {
-  const p = loadProject()
-  if (!args[0]) die('creel replay <script.json> [out.json] [--html page.html]')
-  const r = spawnSync(process.execPath, [path.join(CREEL, 'mcp', 'creel-run.js'), p.file].concat(args), { stdio: 'inherit' })
+async function cmdReplay ({ args, flags }) {
+  const p = await projectWithLobster()
+  const r = spawnSync(process.execPath, [path.join(CREEL, 'mcp', 'creel-run.js'), p.file, args.script].concat(args.out ? [args.out] : [], flags.html ? ['--html', flags.html] : []), { stdio: 'inherit', env: { ...process.env, LOBSTER: p.lobster } })
   return r.status === null ? 1 : r.status
 }
 
-function cmdAddons () {
+function cmdAddons ({ flags }) {
   const p = loadProject(false)
-  for (const [n, a] of Object.entries(addons()).sort()) {
-    const used = p && p.addons[n] ? ' (used)' : ''
-    say(`${n} ${a.version}${used}: ${a.summary}`)
-    say(`  requires ${a.requires.join(', ')}; ${a.status === 'moved' ? a.import_from + ' on the import path once added' : 'in src/ for now'}`)
+  const all = Object.entries(addons()).sort()
+  if (flags.json) { say(JSON.stringify(all.map(([n, a]) => ({ name: n, version: a.version, used: !!(p && p.addons[n]), summary: a.summary, requires: a.requires })), null, 2)); return 0 }
+  say(u.title('addons', plural(all.length, 'addon'), p && `${p.name} uses ${Object.keys(p.addons).join(', ') || 'none'}`))
+  const w = Math.max(...all.map(([n]) => n.length))
+  for (const [n, a] of all) {
+    const used = p && p.addons[n]
+    say(`  ${used ? u.mark('ok') : u.dim('·')} ${u.bold(n.padEnd(w))}  ${u.dim(a.version + (used ? ' (used)' : ''))}  ${a.summary}`)
+    say(u.dim(`  ${' '.repeat(w + 4)}requires ${a.requires.join(', ')}; ${a.status === 'moved' ? a.import_from + ' on the import path once added' : 'in src/ for now'}`))
   }
+  say('')
+  say(u.next('creel add <addon>', 'takes one, and what it requires'))
+  return 0
 }
 
-function cmdAdd (args) {
+function cmdAdd ({ args }) {
   const p = loadProject()
   const all = addons()
-  const n = args[0]
-  if (!all[n]) die(`no addon "${n}" (creel addons lists them)`)
+  const n = args.addon
+  if (!all[n]) {
+    const near = closest(n, Object.keys(all))
+    die(`no addon "${n}"`, ...(near ? [[`creel add ${near}`, 'did you mean this?']] : []), ['creel addons', 'lists them'])
+  }
   const want = []
   const visit = (x) => { if (x === 'core' || want.includes(x)) return; for (const r of all[x].requires) visit(r); want.push(x) }
   visit(n)
@@ -454,10 +604,11 @@ function cmdAdd (args) {
   raw.addons = raw.addons || {}
   for (const x of want) raw.addons[x] = all[x].version
   fs.writeFileSync(p.file, JSON.stringify(raw, null, 2) + '\n')
-  say(`${want.join(', ')} in creel.json: their folders are on Lobster's import path in every creel command`)
+  say(u.row('ok', `${want.join(', ')} in creel.json`, 'their folders are on Lobster\'s import path in every creel command'))
   for (const x of want) {
-    if (all[x].status === 'moved' && all[x].entry) say(`  ${x}: import ${all[x].entry} after lib.world: that installs it`)
+    if (all[x].status === 'moved' && all[x].entry) say(u.row('info', x, `import ${all[x].entry} after lib.world: that installs it`))
   }
+  return 0
 }
 
 // Every file under dir (relative, '/'-separated, sorted), but dotfiles.
@@ -472,24 +623,29 @@ function filesUnder (dir, rel = '') {
   return out
 }
 
-function cmdPack (argv) {
-  const [args, opt] = flags(argv, ['sign'])
-  const dir = path.resolve(args[0] || '.')
+async function cmdPack ({ args, flags }) {
+  const dir = path.resolve(args.dir || '.')
   const mf = path.join(dir, 'pack.json')
-  if (!fs.existsSync(mf)) die(`no pack.json in ${dir}`)
+  if (!fs.existsSync(mf)) die(`no pack.json in ${u.path(dir)}`, ['{ "id": "my_mod", "name": "My mod", "version": "0.1.0" }', 'is the least a pack.json says'])
   let m
   try { m = JSON.parse(fs.readFileSync(mf, 'utf8')) } catch (e) { die(`pack.json isn't JSON: ${e.message}`) }
   const problems = []
-  if (!/^[a-z0-9_]+$/.test(m.id || '')) problems.push('"id": lower-case letters, digits and _')
-  if (!/^\d+\.\d+(\.\d+)?$/.test(m.version || '')) problems.push('"version": like 0.1.0')
-  if (!m.name) problems.push('"name": what players see')
-  if (m.data && !fs.existsSync(path.join(dir, m.data))) problems.push(`"data": ${m.data} isn't there`)
-  if (problems.length) { say('pack.json needs:'); for (const p of problems) say('  ' + p); return 1 }
+  if (!/^[a-z0-9_]+$/.test(m.id || '')) problems.push(['"id"', 'lower-case letters, digits and _'])
+  if (!/^\d+\.\d+(\.\d+)?$/.test(m.version || '')) problems.push(['"version"', 'like 0.1.0'])
+  if (!m.name) problems.push(['"name"', 'what players see'])
+  if (m.data && !fs.existsSync(path.join(dir, m.data))) problems.push(['"data"', `${m.data} isn't there`])
+  if (problems.length) {
+    say(u.title('pack', u.path(mf)))
+    for (const [k, why] of problems) say(u.row('bad', k, why))
+    say('\n' + u.bad(u.bold(`✘ pack.json needs ${plural(problems.length, 'fix', 'fixes')}`)))
+    return 1
+  }
   const p = loadProject(false)
   if (p && p.pack_check) {
+    p.lobster = await needLobster(p.found)
     const r = run(fill(p.pack_check, p).map((a) => a.replace('{pack}', dir)), p.cwdAbs)
-    say(`the game's check: ${r.code === 0 ? 'passed' : 'FAILED'}`)
-    if (r.code !== 0) { say(tail(r.out, 20)); return 1 }
+    say(u.row(r.code === 0 ? 'ok' : 'bad', 'the game\'s check', r.code === 0 ? 'passed' : 'FAILED'))
+    if (r.code !== 0) { say(u.quote(tail(r.out, 20), 6)); return 1 }
   }
   const crypto = require('crypto')
   const files = filesUnder(dir).filter((f) => !/^trace\//.test(f))
@@ -505,16 +661,16 @@ function cmdPack (argv) {
   const out = path.join(outDir, `${m.id}-${m.version}.zip`)
   const zipped = require('./zip.js').zip(entries)
   fs.writeFileSync(out, zipped)
-  say(`${m.id}@${m.version}: ${files.length} files, content ${hash}`)
-  say(`  ${out}`)
-  if (opt.sign) {
-    const key = crypto.createPrivateKey(fs.readFileSync(path.resolve(opt.sign)))
+  say(u.row('ok', `${m.id}@${m.version}: ${files.length} files, content ${hash}`))
+  say(u.dim(`    ${out}`))
+  if (flags.sign) {
+    const key = crypto.createPrivateKey(fs.readFileSync(path.resolve(flags.sign)))
     const pub = crypto.createPublicKey(key).export({ type: 'spki', format: 'pem' })
     const sha = crypto.createHash('sha256').update(zipped).digest('hex')
     const signed = `creel-pack\n${m.id}\n${m.version}\n${sha}\n`
     const sig = { id: m.id, version: m.version, sha256: sha, signer: fingerprint(pub), key: pub, signature: crypto.sign(null, Buffer.from(signed), key).toString('base64') }
     fs.writeFileSync(out + '.sig', JSON.stringify(sig, null, 1) + '\n')
-    say(`  signed by ${sig.signer}: ${out}.sig`)
+    say(u.row('ok', `signed by ${sig.signer}`, `${out}.sig`))
   }
   return 0
 }
@@ -525,41 +681,40 @@ function fingerprint (pubPem) {
   return crypto.createHash('sha256').update(crypto.createPublicKey(pubPem).export({ type: 'spki', format: 'der' })).digest('hex').slice(0, 16)
 }
 
-function cmdKeygen (args) {
+function cmdKeygen ({ args }) {
   const crypto = require('crypto')
-  const name = args[0] || 'packs'
-  if (!/^[A-Za-z0-9_-]+$/.test(name)) die('a key name is letters, digits, - and _')
+  const name = args.name || 'packs'
+  if (!/^[A-Za-z0-9_-]+$/.test(name)) die('a key\'s name is letters, digits, - and _')
   const dir = path.resolve('keys')
   const keyFile = path.join(dir, name + '.key')
-  if (fs.existsSync(keyFile)) die(`${keyFile} is there already: a new key would orphan what it signed`)
+  if (fs.existsSync(keyFile)) die(`${u.path(keyFile)} is there already: a new key would orphan what it signed`, [`creel keygen ${name}-2`, 'makes another'])
   fs.mkdirSync(dir, { recursive: true })
   const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519')
   fs.writeFileSync(keyFile, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600 })
   const pub = publicKey.export({ type: 'spki', format: 'pem' })
   fs.writeFileSync(path.join(dir, name + '.pub'), pub)
   if (!fs.existsSync(path.join(dir, '.gitignore'))) fs.writeFileSync(path.join(dir, '.gitignore'), '*.key\n')
-  say(`key ${fingerprint(pub)}: ${keyFile} signs (keep it out of git; keys/.gitignore does), ${name}.pub checks`)
+  say(u.row('ok', `key ${fingerprint(pub)}`, `${u.path(keyFile)} signs (keep it out of git; keys/.gitignore does), ${name}.pub checks`))
+  say(u.next(`creel pack <dir> --sign keys/${name}.key`, 'signs a pack'))
   return 0
 }
 
-function cmdVerify (argv) {
+function cmdVerify ({ args, flags }) {
   const crypto = require('crypto')
-  const [args, opt] = flags(argv, ['key'])
-  if (!args[0]) die('creel verify <zip> [--key <pub>]')
-  const zipFile = path.resolve(args[0])
-  if (!fs.existsSync(zipFile + '.sig')) { say(`${args[0]}: not signed (no .sig beside it)`); return 1 }
+  const zipFile = path.resolve(args.zip)
+  const name = args.zip
+  const no = (why) => { say(u.row('bad', `${name}: ${why}`)); return 1 }
+  if (!fs.existsSync(zipFile + '.sig')) return no('not signed (no .sig beside it)')
   let sig
-  try { sig = JSON.parse(fs.readFileSync(zipFile + '.sig', 'utf8')) } catch (e) { say(`${args[0]}.sig isn't JSON`); return 1 }
+  try { sig = JSON.parse(fs.readFileSync(zipFile + '.sig', 'utf8')) } catch (e) { return no('its .sig isn\'t JSON') }
   const sha = crypto.createHash('sha256').update(fs.readFileSync(zipFile)).digest('hex')
-  if (sha !== sig.sha256) { say(`${args[0]}: CHANGED since it was signed`); return 1 }
+  if (sha !== sig.sha256) return no('CHANGED since it was signed')
   const signed = `creel-pack\n${sig.id}\n${sig.version}\n${sha}\n`
   let ok = false
   try { ok = crypto.verify(null, Buffer.from(signed), crypto.createPublicKey(sig.key), Buffer.from(sig.signature, 'base64')) } catch (e) {}
-  if (!ok) { say(`${args[0]}: the signature is BAD`); return 1 }
-  if (opt.key && fingerprint(fs.readFileSync(path.resolve(opt.key), 'utf8')) !== fingerprint(sig.key)) {
-    say(`${args[0]}: signed, but by ${fingerprint(sig.key)}, not that key`); return 1
-  }
-  say(`${sig.id}@${sig.version}: signed by ${fingerprint(sig.key)}${opt.key ? ' (that key)' : ''}, unchanged`)
+  if (!ok) return no('the signature is BAD')
+  if (flags.key && fingerprint(fs.readFileSync(path.resolve(flags.key), 'utf8')) !== fingerprint(sig.key)) return no(`signed, but by ${fingerprint(sig.key)}, not that key`)
+  say(u.row('ok', `${sig.id}@${sig.version}: signed by ${fingerprint(sig.key)}${flags.key ? ' (that key)' : ''}, unchanged`))
   return 0
 }
 
@@ -567,26 +722,27 @@ function cmdVerify (argv) {
 const OS = { linux: 'linux', macos: 'darwin', mac: 'darwin', darwin: 'darwin', windows: 'win32', win: 'win32', win32: 'win32' }
 const OS_NAME = { linux: 'linux', darwin: 'macos', win32: 'windows' }
 
-function cmdBuild (argv) {
-  const [args, opt] = flags(argv, ['target', 'cpu'])
-  const p = loadProject()
-  const prog = args[0] || p.main
-  if (!prog) die('creel build <program> (or "main" in creel.json)')
-  if (String(opt.target || '').toLowerCase() === 'android') return buildAndroid(p, prog)
-  const target = opt.target ? OS[String(opt.target).toLowerCase()] : process.platform
-  if (!target) die(`--target: linux, macos, windows or android`)
+async function cmdBuild ({ args, flags }) {
+  const p = await projectWithLobster()
+  const prog = args.program || p.main
+  if (!prog) die('creel build needs a program', ['creel build game.lobster', ''], ['"main": "game.lobster"', 'in creel.json, to build that by default'])
+  if (String(flags.target || '').toLowerCase() === 'android') return buildAndroid(p, prog)
+  const target = flags.target ? OS[String(flags.target).toLowerCase()] : process.platform
+  if (!target) die(`--target ${flags.target}: linux, macos, windows or android`)
   // The Lobster that runs it there: this one for this OS, else creel.json's "lobster_for" (the pak is the same for all).
   const lf = p.lobster_for || {}
   const runner = target === process.platform && !lf[OS_NAME[target]] ? p.lobster : home(lf[OS_NAME[target]] || lf[target] || '')
-  if (!runner) die(`no Lobster for ${OS_NAME[target]}: build it there (or get its release) and name it in creel.json "lobster_for": { "${OS_NAME[target]}": "<path>" }`)
-  if (!fs.existsSync(runner)) die(`${runner} (Lobster for ${OS_NAME[target]}) isn't there`)
+  if (!runner) die(`no Lobster for ${OS_NAME[target]}`, [`"lobster_for": { "${OS_NAME[target]}": "<path>" }`, `in creel.json, once it's built there (or from its release)`])
+  if (!fs.existsSync(runner)) die(`${u.path(runner)} (Lobster for ${OS_NAME[target]}) isn't there`)
+  say(u.title('build', p.name, prog, OS_NAME[target]))
   const out = path.join(p.root, 'dist', p.name + '-' + OS_NAME[target])
   fs.rmSync(out, { recursive: true, force: true })
   fs.mkdirSync(out, { recursive: true })
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
   const r = run([p.lobster, '--rpak', ...p.imports, prog], p.cwdAbs)
-  if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
+  if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
+  say(u.row('ok', `${prog} compiled`, 'default.lpak'))
   fs.renameSync(pak, path.join(out, 'default.lpak'))
   const bin = path.basename(runner)
   fs.copyFileSync(runner, path.join(out, bin))
@@ -596,20 +752,21 @@ function cmdBuild (argv) {
   }
   for (const s of p.ship || []) {
     const from = path.resolve(p.cwdAbs, s)
-    if (!fs.existsSync(from)) { say(`ship: ${s} isn't there`); return 1 }
+    if (!fs.existsSync(from)) { say(u.row('bad', `ship: ${s} isn't there`)); return 1 }
     fs.cpSync(from, path.join(out, path.relative(p.cwdAbs, from)), { recursive: true })
   }
-  if (addonNames(p.addons).includes('net-p2p') && shipSidecar(out, target, opt.cpu) !== 0) return 1
+  if ((p.ship || []).length) say(u.row('ok', `shipped ${p.ship.join(', ')}`))
+  if (addonNames(p.addons).includes('net-p2p') && shipSidecar(out, target, flags.cpu) !== 0) return 1
   const launcher = { win32: 'run.bat', darwin: 'run.command', linux: 'run.sh' }[target]  // (the game's args after --, so Lobster takes none of them as its own)
   fs.writeFileSync(path.join(out, launcher), target === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} -- %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} -- "$@"\n`)
   if (target !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
-  say(`${p.name}: built ${prog} for ${OS_NAME[target]} in ${out}`)
-  say(`  ${launcher} runs it; ${(p.ship || []).length} folders shipped beside it`)
-  if (opt.zip) {  // (one file to hand out; the zip keeps the run bits)
+  say(u.row('ok', `${p.name}: built for ${OS_NAME[target]}`, u.path(out)))
+  if (flags.zip) {  // (one file to hand out; the zip keeps the run bits)
     const entries = filesUnder(out).map((f) => ({ name: p.name + '/' + f, data: fs.readFileSync(path.join(out, f)), mode: (fs.statSync(path.join(out, f)).mode & 0o111) ? 0o755 : 0o644 }))
     fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
-    say(`  ${out}.zip`)
+    say(u.row('ok', 'zipped', u.path(out + '.zip')))
   }
+  say(u.next(path.join(path.relative(process.cwd(), out) || '.', launcher), 'runs it'))
   return 0
 }
 
@@ -623,7 +780,7 @@ function shipSidecar (out, target, cpuOpt) {
   for (const f of ['sidecar.js', 'package.json', 'package-lock.json']) fs.copyFileSync(path.join(from, f), path.join(to, f))
   const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm'
   const r = spawnSync(npm, ['ci', '--omit=dev', '--no-audit', '--no-fund', '--os=' + target, '--cpu=' + cpu], { cwd: to, encoding: 'utf8' })
-  if (r.status !== 0) { say('sidecar: npm ci failed'); say(tail((r.stdout || '') + (r.stderr || ''), 20)); return 1 }
+  if (r.status !== 0) { say(u.row('bad', 'sidecar: npm ci failed')); say(u.quote(tail((r.stdout || '') + (r.stderr || ''), 20), 6)); return 1 }
   const plat = target + '-' + cpu
   for (const f of filesUnder(to)) {  // (other platforms' prebuilds: about 100 MB of the 150)
     const m = f.split(/[\\/]/)
@@ -631,9 +788,9 @@ function shipSidecar (out, target, cpuOpt) {
     if (k >= 0 && m[k + 1] && !m[k + 1].startsWith(plat)) fs.rmSync(path.join(to, ...m.slice(0, k + 2)), { recursive: true, force: true })
   }
   const bare = path.join(to, 'node_modules', 'bare-runtime-' + plat, 'bin', target === 'win32' ? 'bare.exe' : 'bare')
-  if (!fs.existsSync(bare)) { say(`sidecar: no bare runtime for ${plat} came with it`); return 1 }
+  if (!fs.existsSync(bare)) { say(u.row('bad', `sidecar: no bare runtime for ${plat} came with it`)); return 1 }
   if (target !== 'win32') fs.chmodSync(bare, 0o755)  // (npm can lose its exec bit)
-  say(`  sidecar/ for online play (net-p2p), bare for ${plat}`)
+  say(u.row('ok', 'sidecar/ for online play (net-p2p)', `bare for ${plat}`))
   return 0
 }
 
@@ -643,10 +800,11 @@ function shipSidecar (out, target, cpuOpt) {
 function buildAndroid (p, prog) {
   const lsrc = home(p.lobster_src || path.resolve(path.dirname(p.lobster), '..'))
   const tpl = path.join(lsrc, 'dev', 'android-project')
-  if (!fs.existsSync(tpl)) die(`no ${tpl}: Android builds need Lobster's source (creel.json "lobster_src": the folder with dev/)`)
+  if (!fs.existsSync(tpl)) die(`no ${u.path(tpl)}: Android builds need Lobster's source`, ['"lobster_src": "<the folder with dev/>"', 'in creel.json'])
   const and = p.android || {}
   const id = and.id || 'org.creel.' + p.name.replace(/-/g, '_')
   if (!/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/.test(id)) die(`creel.json android.id: "${id}" isn't an application id (like com.example.game)`)
+  say(u.title('build', p.name, prog, 'android'))
   const out = path.join(p.root, 'dist', p.name + '-android')
   fs.rmSync(out, { recursive: true, force: true })
   fs.cpSync(tpl, out, { recursive: true, filter: (f) => !/[\\/](build|\.gradle|\.cxx|local\.properties)$/.test(f) })
@@ -654,21 +812,21 @@ function buildAndroid (p, prog) {
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
   let r = run([p.lobster, '--pak', ...p.imports, prog], p.cwdAbs)
-  if (!fs.existsSync(pak)) { say(`${prog}: didn't compile`); say(tail(r.out, 20)); return 1 }
+  if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
   const assets = path.join(out, 'app', 'src', 'main', 'assets')
   fs.mkdirSync(assets, { recursive: true })
   fs.rmSync(path.join(assets, 'put_lbc_and_other_files_here.txt'), { force: true })
   fs.renameSync(pak, path.join(assets, 'default.lpak'))
   for (const sh of p.ship || []) {
     const from = path.resolve(p.cwdAbs, sh)
-    if (!fs.existsSync(from)) { say(`ship: ${sh} isn't there`); return 1 }
+    if (!fs.existsSync(from)) { say(u.row('bad', `ship: ${sh} isn't there`)); return 1 }
     fs.cpSync(from, path.join(assets, path.relative(p.cwdAbs, from)), { recursive: true })
   }
   // the code, as C++ (Lobster writes it into its own dev/compiled_lobster)
   const cpp = path.join(lsrc, 'dev', 'compiled_lobster', 'src', 'compiled_lobster.cpp')
   fs.rmSync(cpp, { force: true })
   r = run([p.lobster, '--cpp', ...p.imports, prog], p.cwdAbs)
-  if (!fs.existsSync(cpp)) { say(`${prog}: didn't compile to C++`); say(tail(r.out, 20)); return 1 }
+  if (!fs.existsSync(cpp)) { say(u.row('bad', `${prog} didn't compile to C++`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
   const jni = path.join(out, 'app', 'jni')
   fs.copyFileSync(cpp, path.join(jni, 'compiled_lobster.cpp'))
   const devRel = path.relative(jni, path.join(lsrc, 'dev')).split(path.sep).join('/')
@@ -688,10 +846,10 @@ function buildAndroid (p, prog) {
   const strings = path.join(out, 'app', 'src', 'main', 'res', 'values', 'strings.xml')
   const label = String(and.label || p.name).replace(/[<&>"]/g, '')
   fs.writeFileSync(strings, fs.readFileSync(strings, 'utf8').replace(/<string name="app_name">[^<]*<\/string>/, `<string name="app_name">${label}</string>`))
-  say(`${p.name}: an Android project for ${prog} in ${out} (${id})`)
+  say(u.row('ok', `an Android project for ${prog}`, `${u.path(out)} (${id})`))
   const sdk = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT
   if (!sdk) {
-    say('  no ANDROID_HOME: open it in Android Studio (with the NDK), or set ANDROID_HOME and build again for the APK')
+    say(u.row('info', 'no ANDROID_HOME', 'open it in Android Studio (with the NDK), or set ANDROID_HOME and build again for the APK'))
     return 0
   }
   fs.writeFileSync(path.join(out, 'local.properties'), `sdk.dir=${sdk}\n`)
@@ -699,85 +857,281 @@ function buildAndroid (p, prog) {
   if (process.platform !== 'win32') fs.chmodSync(gw, 0o755)
   const g = spawnSync(gw, ['assembleDebug'], { cwd: out, stdio: 'inherit' })
   const apk = path.join(out, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk')
-  if (g.status !== 0 || !fs.existsSync(apk)) { say('  Gradle didn\'t build the APK (its output is above)'); return 1 }
+  if (g.status !== 0 || !fs.existsSync(apk)) { say(u.row('bad', 'Gradle didn\'t build the APK', 'its output is above')); return 1 }
   fs.copyFileSync(apk, path.join(p.root, 'dist', p.name + '.apk'))
-  say(`  ${path.join(p.root, 'dist', p.name + '.apk')} (a debug build: sign a release one for a store)`)
+  say(u.row('ok', 'APK', `${u.path(path.join(p.root, 'dist', p.name + '.apk'))} (a debug build: sign a release one for a store)`))
   return 0
 }
 
-function cmdDoctor () {
-  const p = loadProject(false)
-  const lobster = p ? p.lobster : home(process.env.LOBSTER || '~/Dev/lobster/bin/lobster')
-  say(`creel: ${CREEL}`)
-  const want = fs.readFileSync(path.join(CREEL, 'LOBSTER_VERSION'), 'utf8').trim()
-  say(`lobster: ${lobster} ${fs.existsSync(lobster) ? 'found' : 'NOT FOUND (set LOBSTER or creel.json "lobster")'}; Creel was last tested with ${want}`)
-  if (!fs.existsSync(lobster)) {
-    say('  to build it (Linux; macOS has dev/build_osx.sh), with SDL\'s build dependencies installed (on Ubuntu, the list in')
-    say(`  ${path.join(CREEL, '.github', 'workflows', 'android.yml')}):`)
-    say('    git clone https://github.com/Drache93/lobster.git ~/Dev/lobster')
-    say(`    git -C ~/Dev/lobster checkout ${want}`)
-    say('    cd ~/Dev/lobster/dev && cmake -DCMAKE_BUILD_TYPE=Release . && make -j4   (it lands in ~/Dev/lobster/bin/lobster)')
+// ---- doctor: what's found where, what's wrong, and --fix for what Creel can set up itself
+
+// The installed Creel's commit: a clone's HEAD, or what npm installed it from (its global lock file); null if unknown.
+function installedCommit () {
+  if (fs.existsSync(path.join(CREEL, '.git'))) {
+    const r = spawnSync('git', ['-C', CREEL, 'rev-parse', 'HEAD'], { encoding: 'utf8' })
+    return r.status === 0 ? r.stdout.trim() : null
   }
-  say(`node: ${process.version}`)
-  if (p) {
-    say(`game: ${p.name} (${p.file})`)
-    const own = gameCreel(p)
-    const v = p.creel_vendored
-    if (!own) say(`  uses the installed Creel (${CREEL})`)
-    else if (!fs.existsSync(path.join(own, 'bin', 'creel.js'))) say(`  creel.json's creel is ${own}, which isn't there: creel vendor fetches it${v ? '' : ', or take "creel" out to use the installed one'}`)
-    else say(`  uses its own Creel at ${own}${v ? ` (vendored: ${v.ref} at ${String(v.commit).slice(0, 12)})` : ''}${own === CREEL ? '' : `, not the installed ${CREEL}`}`)
-    say(`  tests: ${Object.keys(p.tests).join(', ') || 'none'}; addons: ${Object.keys(p.addons).join(', ') || 'none'}`)
-  } else say('game: none here (creel new <dir>)')
+  try {
+    const lock = JSON.parse(fs.readFileSync(path.join(CREEL, '..', '.package-lock.json'), 'utf8'))
+    const m = /#([0-9a-f]{40})$/.exec(((lock.packages || {})['node_modules/creel'] || {}).resolved || '')
+    return m ? m[1] : null
+  } catch (e) { return null }
 }
 
-// A game that names its own Creel gets that copy's creel for everything but what picks the copy (#289).
-const OWN = new Set(['new', 'vendor', 'update', 'doctor', 'help', '--help', undefined])
+// Whether main has moved past the installed Creel, kept in ~/.creel/update.json for a day; refreshed in the background
+// (creel __update-check) so no command waits on the network.
+const UPDATE = () => path.join(L.creelHome(), 'update.json')
+function updateCheck () {
+  const local = installedCommit()
+  const r = spawnSync('git', ['ls-remote', REPO, 'refs/heads/main'], { encoding: 'utf8', timeout: 15000 })
+  const latest = r.status === 0 ? (r.stdout.split(/\s/)[0] || null) : null
+  let behind = null
+  if (local && latest) {
+    behind = local !== latest
+    if (behind && fs.existsSync(path.join(CREEL, '.git'))) {  // (a clone ahead of main, or with main in it, isn't behind)
+      behind = spawnSync('git', ['-C', CREEL, 'merge-base', '--is-ancestor', latest, 'HEAD']).status !== 0
+    }
+  }
+  const out = { checked: Date.now(), local, latest, behind }
+  fs.mkdirSync(L.creelHome(), { recursive: true })
+  fs.writeFileSync(UPDATE(), JSON.stringify(out) + '\n')
+  return out
+}
+function updateNotice () {
+  let c = null
+  try { c = JSON.parse(fs.readFileSync(UPDATE(), 'utf8')) } catch (e) {}
+  if (!c || Date.now() - c.checked > 24 * 3600 * 1000) {
+    try { spawn(process.execPath, [__filename, '__update-check'], { detached: true, stdio: 'ignore' }).unref() } catch (e) {}
+  }
+  if (c && c.behind && c.local === installedCommit()) {
+    process.stderr.write('\n' + ue.row('warn', `a newer Creel is on main (${String(c.latest).slice(0, 8)})`, '') + ue.next('creel update', '') + '\n')
+  }
+}
+
+function doctorReport () {
+  const p = loadProject(false)
+  const raw = p ? p : null
+  const found = p ? p.found : L.findLobster()
+  const ver = found.found ? L.versionOf(found.path) : null
+  const fmt = found.found ? L.findFmt(found.path) : null
+  const fix = []  // what --fix does
+  const problems = []
+  const lobsterOk = found.found && (!found.own || (ver && ver.status === 'same'))
+  if (!found.found) {
+    if (found.from === 'LOBSTER') problems.push({ what: `LOBSTER is ${found.path}, which isn't there`, next: [['unset LOBSTER', 'and creel doctor --fix builds Creel\'s own']] })
+    else { problems.push({ what: 'no Lobster' }); fix.push('lobster') }
+  } else if (found.own && ver.status !== 'same') { problems.push({ what: `Creel's own Lobster is at ${String(ver.commit).slice(0, 8)}, Creel wants ${ver.want.slice(0, 8)}` }); fix.push('lobster') }
+  if (found.found && !fs.existsSync(fmt)) {
+    if (found.own) { if (!fix.includes('lobster')) fix.push('lobster') } else problems.push({ what: 'no lobsterfmt beside Lobster (creel lint needs it)', next: [['cmake --build <lobster>/dev/build --target lobsterfmt', '']] })
+  }
+  const tools = L.tools()
+  const needTools = fix.includes('lobster') ? tools.filter((t) => !t.found) : []
+  if (fix.includes('lobster') && !L.canBuild()) problems.push({ what: 'Lobster can\'t be built here by Creel (Windows)', next: [['dev/lobster/lobster.sln', 'build it with Visual Studio, then set LOBSTER']] })
+  for (const t of needTools) problems.push({ what: `${t.name} not found (building Lobster needs it)`, next: [[t.how, '']] })
+  let game = null
+  if (p) {
+    const own = gameCreel(p)
+    const known = addons()
+    game = { name: p.name, file: p.file, creel: own ? { path: own, there: fs.existsSync(path.join(own, 'bin', 'creel.js')), vendored: p.creel_vendored || null } : null, tests: Object.keys(p.tests), addons: Object.keys(p.addons), missingAddons: Object.keys(p.addons).filter((a) => !known[a]), renamed: p.renamed }
+    if (game.creel && !game.creel.there) {
+      if (p.creel_vendored) { problems.push({ what: `the vendored Creel at ${p.creel} isn't there` }); fix.push('vendor') } else problems.push({ what: `creel.json's creel is ${own}, which isn't there`, next: [['creel vendor', 'fetches one'], ['take "creel" out of creel.json', 'to use the installed one']] })
+    }
+    for (const a of game.missingAddons) problems.push({ what: `addon ${a} isn't in this Creel`, next: [['creel addons', 'lists them']] })
+  }
+  for (const x of found.passed) problems.push({ what: `creel.json's "lobster" is ${x.path}, which isn't there (using ${found.found ? found.path : 'none'})`, next: [['take "lobster" out of creel.json', 'to use the one found'], ], soft: true })
+  let update = null
+  try { update = JSON.parse(fs.readFileSync(UPDATE(), 'utf8')) } catch (e) {}
+  return { p: raw, creel: { path: CREEL, version: VERSION, commit: installedCommit(), git: fs.existsSync(path.join(CREEL, '.git')), update }, node: process.version, lobster: { ...found, version: ver, lobsterfmt: fmt && fs.existsSync(fmt) ? fmt : null, ok: lobsterOk }, tools, game, problems, fix }
+}
+
+async function cmdDoctor ({ flags }) {
+  let d = doctorReport()
+  if (flags.fix && d.fix.length) {
+    if (!flags.json) say(u.title('doctor --fix', plural(d.fix.length, 'thing') + ' to set up'))
+    for (const f of d.fix) {
+      if (f === 'lobster') await setUp(`building Lobster ${L.want().slice(0, 8)} into ${ue.path(L.ownDir())}`)
+      if (f === 'vendor') { const p = d.p; vendor(p, p.creel_vendored.ref || 'main', p.creel_vendored.from || REPO, p.creel || 'vendor/creel') }
+    }
+    d = doctorReport()
+  }
+  const hard = d.problems.filter((x) => !x.soft)
+  if (flags.json) {
+    const { p, ...rest } = d
+    say(JSON.stringify({ ok: !hard.length && !d.fix.length, ...rest }, null, 2))
+    return hard.length || d.fix.length ? 1 : 0
+  }
+  const W = d.fix.includes('lobster') ? 22 : 12
+  const row = (kind, label, detail) => say(u.row(kind, label, detail, W))
+  say(u.title('doctor', 'what\'s found where'))
+  say(u.head('Creel'))
+  row('ok', `creel ${d.creel.version}`, `${u.path(d.creel.path)} (${d.creel.git ? 'a git clone' : 'npm'}${d.creel.commit ? ' at ' + d.creel.commit.slice(0, 8) : ''})`)
+  row('ok', 'node', d.node)
+  if (d.creel.update && d.creel.update.behind && d.creel.update.local === d.creel.commit) row('warn', 'update', `main is at ${String(d.creel.update.latest).slice(0, 8)}: creel update`)
+  say(u.head('Lobster'))
+  const lb = d.lobster
+  const FROM = { LOBSTER: '$LOBSTER', 'creel.json': 'creel.json\'s "lobster"', creel: 'Creel\'s own', '~/Dev/lobster': '~/Dev/lobster', PATH: 'on the PATH' }
+  if (lb.found) row('ok', 'lobster', `${u.path(lb.path)} (${FROM[lb.from]})`)
+  else row('bad', 'lobster', lb.from === 'LOBSTER' ? `$LOBSTER is ${u.path(lb.path)}, which isn't there` : 'not set up yet: npm can\'t install it, so Creel builds its own')
+  if (lb.version) {
+    const v = lb.version
+    const at = v.commit ? v.commit.slice(0, 8) : 'unknown'
+    if (v.status === 'same') row('ok', 'version', `${at}, the one Creel is tested with`)
+    else if (v.status === 'newer') row('ok', 'version', `${at}, newer than ${v.want.slice(0, 8)} Creel is tested with`)
+    else if (v.status === 'other') row(lb.own ? 'bad' : 'warn', 'version', `${at}; Creel is tested with ${v.want.slice(0, 8)}${lb.own ? '' : ` (git -C ${u.path(path.resolve(path.dirname(lb.path), '..'))} checkout ${v.want.slice(0, 8)}, then rebuild)`}`)
+    else row('warn', 'version', `unknown (not a git clone); Creel is tested with ${v.want.slice(0, 8)}`)
+  }
+  if (lb.found) row(lb.lobsterfmt ? 'ok' : (lb.own ? 'bad' : 'warn'), 'lobsterfmt', lb.lobsterfmt ? `beside it, for creel lint` : 'not beside it (creel lint needs it)')
+  if (d.fix.includes('lobster')) {
+    for (const t of d.tools) row(t.found ? 'ok' : 'bad', t.name, t.found ? 'found' : `not found: ${t.how}`)
+  }
+  say(u.head('Game'))
+  if (!d.game) { row('skip', 'none here', 'creel new <dir> makes one'); } else {
+    const g = d.game
+    row('ok', g.name, u.path(g.file))
+    if (!g.creel) row('ok', 'creel', `uses the installed Creel (${u.path(CREEL)})`)
+    else if (!g.creel.there) row('bad', 'creel', `creel.json's creel is ${u.path(g.creel.path)}, which isn't there: creel vendor fetches it`)
+    else row('ok', 'creel', `uses its own Creel at ${path.relative(path.dirname(g.file), g.creel.path) || g.creel.path}${g.creel.vendored ? ` (vendored: ${g.creel.vendored.ref} at ${String(g.creel.vendored.commit).slice(0, 12)})` : ''}`)
+    row('info', 'tests', g.tests.join(', ') || 'none')
+    row('info', 'addons', g.addons.join(', ') || 'none')
+    for (const a of g.missingAddons) row('bad', a, 'not in this Creel')
+    for (const a of g.renamed) row('warn', a, `called ${RENAMED[a]} now`)
+  }
+  for (const x of d.problems.filter((x) => x.soft)) say(u.row('warn', x.what))
+  say('')
+  if (!hard.length && !d.fix.length) {
+    say(u.good(u.bold('✔ ready')) + (d.game ? '' : u.dim('   creel new <dir> starts a game')))
+    return 0
+  }
+  const n = hard.length + (d.fix.length && !hard.some((x) => /no Lobster|own Lobster/.test(x.what)) ? 1 : 0)
+  say(u.bad(u.bold(`✘ ${plural(n, 'thing')} to sort out`)))
+  for (const x of hard) for (const [c, why] of x.next || []) say(u.next(c, why))
+  if (d.fix.length && L.canBuild()) say(u.next('creel doctor --fix', d.fix.includes('lobster') ? `builds Lobster ${L.want().slice(0, 8)} into ${u.path(L.ownDir())} (a few minutes, once)` : 'sets it up'))
+  return 1
+}
+
+// ---- the command line
+
+// A game that names its own Creel gets that copy's creel for everything but what picks the copy (#289). It finds the
+// installed Creel's packages through NODE_PATH, so a vendored copy needs no node_modules of its own.
+const OWN = new Set(['new', 'vendor', 'update', 'doctor', 'help', '--help', '-h', '--version', '-v', '__update-check', undefined])
 function handOver (argv) {
   if (OWN.has(argv[0]) || process.env.CREEL_HANDED) return null
   const p = loadProject(false)
   const own = gameCreel(p)
   if (!own || own === CREEL) return null
   const cli = path.join(own, 'bin', 'creel.js')
-  if (!fs.existsSync(cli)) die(`creel.json's creel is ${own}, which isn't there: creel vendor fetches it${p.creel_vendored ? '' : ', or take "creel" out of creel.json to use the installed one'}`)
-  const r = spawnSync(process.execPath, [cli].concat(argv), { stdio: 'inherit', env: { ...process.env, CREEL_HANDED: '1' } })
+  if (!fs.existsSync(cli)) die(`creel.json's creel is ${u.path(own)}, which isn't there: creel vendor fetches it${p.creel_vendored ? '' : ', or take "creel" out of creel.json to use the installed one'}`, ['creel vendor', 'fetches it'], ['creel doctor', 'what\'s found where'])
+  const modules = path.dirname(path.dirname(require.resolve('paparam/package.json')))
+  const env = { ...process.env, CREEL_HANDED: '1', NODE_PATH: [modules, process.env.NODE_PATH].filter(Boolean).join(path.delimiter) }
+  const r = spawnSync(process.execPath, [cli].concat(argv), { stdio: 'inherit', env })
   return r.status === null ? 1 : r.status
 }
 
-function main (argv) {
-  const handed = handOver(argv)
-  if (handed !== null) return handed
-  const [cmd, ...args] = argv
-  switch (cmd) {
-    case 'new': return cmdNew(args)
-    case 'test': return cmdTest(args)
-    case 'check': return cmdCheck()
-    case 'run': return cmdRun(args)
-    case 'mcp': return cmdMcp()
-    case 'replay': return cmdReplay(args)
-    case 'call': return cmdCall(args)
-    case 'update': return cmdUpdate()
-    case 'vendor': return cmdVendor(args)
-    case 'lobster': return cmdLobster(args)
-    case 'addons': return cmdAddons()
-    case 'add': return cmdAdd(args)
-    case 'doctor': return cmdDoctor()
-    case 'pack': return cmdPack(args)
-    case 'build': return cmdBuild(args)
-    case 'keygen': return cmdKeygen(args)
-    case 'verify': return cmdVerify(args)
-    default: {
-      const lines = fs.readFileSync(__filename, 'utf8').split('\n')
-      const head = lines.slice(2, lines.findIndex((l) => /^\/\/ {3}creel doctor/.test(l)) + 1).map((l) => l.replace(/^\/\/ ?/, '')).join('\n')
-      say(head)
-      return cmd && cmd !== 'help' && cmd !== '--help' ? 2 : 0
+function cli () {
+  const { command, flag, arg, rest, summary, description, header, footer, bail, sloppy } = require('paparam')
+  const json = () => flag('--json', 'Print the results as JSON instead (for agents and CI)')
+  // (runners return an exit code, or a promise of one)
+  const go = (fn) => async (c) => { const code = await fn(c, Array.isArray(c.rest) ? c.rest : []); if (typeof code === 'number') process.exitCode = code }
+  const passed = []  // (what came after --: handed on as it is)
+  const commands = [
+    command('new', summary('Make a new game: creel.json, a headless sim, the MCP wired up, a first test'),
+      description('A game on core alone by default (any game), or --template rts with the strategy addon, fog and the\nisometric look. Lobster is set up too if it isn\'t yet. With no folder, it asks.'),
+      arg('[dir]', 'The game\'s folder (empty, or only git\'s files)'), flag('--name <name>', 'Its name (default: the folder\'s): lower-case letters, digits and -'),
+      flag('--template|-t <template>', 'bare (default) or rts'), go(cmdNew)),
+    command('check', summary('Compile the game\'s programs and run its tests'), description('The programs are creel.json "check"; the tests, "tests".'), json(), go(cmdCheck)),
+    command('test', summary('Run the game\'s test suites (all of them by default)'), rest('[...suite]', 'Only these suites'), json(), go((c, r) => cmdTest(c, r))),
+    command('lint', summary('Check the layout (lobsterfmt) and that the game\'s files compile with no warnings'),
+      description('Lobster\'s style guide, as lobsterfmt lays it out, for every file of the game\'s programs (creel.json\n"lint", or "check"), and no compiler warnings in the game\'s own files. Creel\'s files are Creel\'s.'),
+      flag('--fix', 'Write the layout (warnings are still the game\'s to fix)'), json(), go(cmdLint)),
+    command('run', summary('Run the game (creel.json "main") with stack traces; a crash keeps a log'),
+      description('Arguments go to the game. A crash\'s output is kept in .creel/crash-<time>.log.'), sloppy({ flags: true, args: true }), rest('[...args]', 'The game\'s own arguments'), go((c, r) => cmdRun(r.concat(passed)))),
+    command('lobster', summary('Run any Lobster program in the game\'s folder, with Creel on the import path'),
+      sloppy({ flags: true, args: true }), rest('[...args]', 'A program and Lobster\'s arguments'), go((c, r) => cmdLobster(r.concat(passed.length ? ['--'].concat(passed) : [])))),
+    command('mcp', summary('Serve the game\'s MCP over stdio (what .mcp.json starts)'), go(cmdMcp)),
+    command('replay', summary('Drive the headless sim from a script'), arg('<script>', 'A script (.json)'), arg('[out]', 'Where the results go (.json)'),
+      flag('--html <page>', 'The run as a page that plays it'), go(cmdReplay)),
+    command('call', summary('Call the MCP\'s tools from the command line, on one sim'),
+      description('Each tool is a name (creel_ may be left off), then its args as JSON if it has any:\n  creel call start \'{"args":{}}\' step \'{"ticks":600}\' bodies --out shots\ncreel call list names the tools.'),
+      sloppy({ args: true }), rest('[...tools]', 'Tools, each with its args'), flag('--out <dir>', 'Where pictures go (default: here)'), go((c, r) => cmdCall(c, r))),
+    command('doctor', summary('Say what\'s found where and what\'s missing; --fix sets it up'),
+      description('Creel, Lobster (and its version against LOBSTER_VERSION), lobsterfmt, what building Lobster needs, and the\ngame here. --fix builds Creel\'s own Lobster into ~/.creel/lobster (CREEL_HOME moves it) and fetches a\nvendored Creel that\'s missing.'),
+      flag('--fix', 'Set up what\'s missing'), json(), go(cmdDoctor)),
+    command('update', summary('Take the newest Creel: a vendored copy fetched again, or the installed clone pulled'), go(cmdUpdate)),
+    command('vendor', summary('Keep Creel at a branch, tag or commit inside the game (vendor/creel)'),
+      arg('[ref]', 'A branch, tag or commit (default main, or the one it has)'), flag('--from <repo>', 'Where from (default Casaide/creel)'),
+      flag('--to <dir>', 'Where in the game (default vendor/creel)'), flag('--remove', 'Go back to the installed Creel'), go(cmdVendor)),
+    command('addons', summary('List the addons, and which the game uses'), json(), go(cmdAddons)),
+    command('add', summary('Use an addon (and what it requires): into creel.json and onto the import path'), arg('<addon>', 'Its name (creel addons lists them)'), go(cmdAdd)),
+    command('pack', summary('Zip a mod or content pack, its pack.json checked, with a content hash'), arg('[dir]', 'The pack\'s folder (default: here)'),
+      flag('--sign <key>', 'Sign it with a key from creel keygen (a .sig beside the zip)'), go(cmdPack)),
+    command('keygen', summary('Make a key for signing packs: keys/<name>.key and .pub'), arg('[name]', 'Its name (default packs)'), go(cmdKeygen)),
+    command('verify', summary('Check a pack\'s signature'), arg('<zip>', 'The pack'), flag('--key <pub>', 'Only this signer'), go(cmdVerify)),
+    command('build', summary('A runnable build: the game as a pak beside Lobster and what it ships'),
+      description('For another OS with creel.json "lobster_for" naming its Lobster. android: Lobster\'s Android project with the\ngame in it (creel.json "android": { "id", "label", "sdk", "ndk" }), and the APK where ANDROID_HOME is set.'),
+      arg('[program]', 'Default: creel.json "main"'), flag('--target <os>', 'linux, macos, windows or android (default: this one)'),
+      flag('--cpu <arch>', 'For the net-p2p sidecar (default: this one)'), flag('--zip', 'A zip of it too'), go(cmdBuild))
+  ]
+  const names = commands.map((c) => c.name)
+  const onbail = (b) => {
+    let err = b.err
+    if (!err) {
+      const at = b.command && b.command.name !== 'creel' ? b.command.name : null
+      if (b.reason === 'UNKNOWN_ARG' && !at) {
+        const near = closest(String(b.arg && b.arg.value), names)
+        err = new Stop(`no command "${b.arg && b.arg.value}"`, [...(near ? [[`creel ${near}`, 'did you mean this?']] : []), ['creel --help', 'lists them']])
+      } else {
+        const what = b.flag ? `--${b.flag.name}` : b.arg ? `"${b.arg.value}"` : ''
+        const why = { UNKNOWN_FLAG: `no ${what} flag`, UNKNOWN_ARG: `didn't expect ${what}`, INVALID_FLAG: `${what} needs a value`, MISSING_ARG: `missing ${b.arg ? b.arg.name || what : 'an argument'}` }[b.reason] || `${b.reason} ${what}`
+        err = new Stop(`creel${at ? ' ' + at : ''}: ${why}`, [[`creel ${at ? at + ' ' : ''}--help`, at ? 'its arguments and flags' : 'the commands']])
+      }
     }
+    if (!(err instanceof Stop)) { process.stderr.write(ue.bad('✘ ') + (err.stack || String(err)) + '\n'); process.exitCode = 1; return }
+    process.stderr.write(ue.bad('✘ ') + err.message + '\n')
+    for (const n of err.next) process.stderr.write(typeof n === 'string' ? '  ' + ue.dim(n) + '\n' : ue.next(n[0], n[1]) + '\n')
+    process.exitCode = 2
   }
+  const root = command('creel',
+    header(u.bold(u.blue('creel')) + ' ' + VERSION + u.dim(' · a deterministic lockstep game engine in Lobster')),
+    summary('One command for a game on Creel: make it, check it, run it, ship it'),
+    footer(u.dim('creel <command> --help for its flags · creel doctor when something\'s missing · ') + u.blue('github.com/Casaide/creel')),
+    flag('--version|-v', 'Print the version'),
+    bail(onbail),
+    ...commands,
+    command('help', summary('Help for a command'), arg('[command]', 'The command'), (c) => {
+      const sub = c.args.command ? root._definedCommands.get(c.args.command) : root
+      if (!sub) return onbail({ reason: 'UNKNOWN_ARG', arg: { value: c.args.command }, command: root })
+      say(sub.help())
+    }),
+    (c) => {
+      if (c.flags.version) say(`creel ${VERSION}${installedCommit() ? ' (' + installedCommit().slice(0, 8) + ')' : ''} · Lobster ${L.want().slice(0, 8)}`)
+      else say(root.help())
+    })
+  return { root, passed }
+}
+
+async function main (argv) {
+  if (argv[0] === '__update-check') { updateCheck(); return 0 }
+  let handed = null
+  try { handed = handOver(argv) } catch (e) {
+    if (!(e instanceof Stop)) throw e
+    process.stderr.write(ue.bad('✘ ') + e.message + '\n')
+    for (const n of e.next) process.stderr.write(ue.next(n[0], n[1]) + '\n')
+    return 2
+  }
+  if (handed !== null) return handed
+  const { root, passed } = cli()
+  const dash = argv.indexOf('--')
+  if (dash >= 0) { passed.push(...argv.slice(dash + 1)); argv = argv.slice(0, dash) }
+  const c = root.parse(argv)
+  const running = c && c.running
+  if (running) await running
+  const quiet = new Set(['mcp', 'run', 'lobster', 'call', 'replay'])
+  if (process.stdout.isTTY && !argv.includes('--json') && !quiet.has(argv[0]) && !process.env.CREEL_HANDED && !process.env.CREEL_NO_UPDATE_CHECK) updateNotice()
+  return process.exitCode
 }
 
 if (require.main === module) {
   process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(0); throw e })
-  const code = main(process.argv.slice(2))
-  if (typeof code === 'number') process.exitCode = code
-  else if (code && typeof code.then === 'function') code.then((c) => { process.exitCode = c })
+  main(process.argv.slice(2)).then((code) => { if (typeof code === 'number') process.exitCode = code })
 }
 module.exports = { main, findProject, addons }

@@ -4,6 +4,15 @@
   "description": "A deterministic lockstep game engine in Lobster: the creel command and its MCP server",
   "license": "Apache-2.0",
   "private": true,
-  "bin": { "creel": "bin/creel.js", "creel-mcp": "mcp/creel-mcp.js", "creel-run": "mcp/creel-run.js" },
-  "engines": { "node": ">=18" }
+  "bin": {
+    "creel": "bin/creel.js",
+    "creel-mcp": "mcp/creel-mcp.js",
+    "creel-run": "mcp/creel-run.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "paparam": "1.15.0"
+  }
 }
