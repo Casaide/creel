@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="909" height="422" viewBox="0 0 909 422" role="img" aria-label="A terminal session, start a game: creel new skiff; cd skiff &amp;&amp; creel check">
+<style>
+text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono','Liberation Mono',monospace;font-size:14px;fill:#dfe3e2;white-space:pre;font-variant-ligatures:none}
+.cap{font-family:system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;font-size:15px;font-weight:600;fill:#8fbfdf;white-space:normal}
+.ctr{font-size:12px;fill:#a3b1bb}
+.call{fill:#8fbfdf;font-weight:bold}
+@keyframes k0{0%{opacity:1}48.890%{opacity:0}}.l0{animation:k0 19.82s step-end infinite}
+@keyframes k1{0%{opacity:1}48.890%{opacity:0}}.l1{animation:k1 19.82s step-end infinite}
+@keyframes k2{0%{opacity:1}48.890%{opacity:0}}.l2{animation:k2 19.82s step-end infinite}
+@keyframes k3{0%{opacity:0}3.027%{opacity:1}3.380%{opacity:0}}.l3{animation:k3 19.82s step-end infinite}
+@keyframes k4{0%{opacity:0}3.380%{opacity:1}3.734%{opacity:0}}.l4{animation:k4 19.82s step-end infinite}
+@keyframes k5{0%{opacity:0}3.734%{opacity:1}4.087%{opacity:0}}.l5{animation:k5 19.82s step-end infinite}
+@keyframes k6{0%{opacity:0}4.087%{opacity:1}4.440%{opacity:0}}.l6{animation:k6 19.82s step-end infinite}
+@keyframes k7{0%{opacity:0}4.440%{opacity:1}4.793%{opacity:0}}.l7{animation:k7 19.82s step-end infinite}
+@keyframes k8{0%{opacity:0}4.793%{opacity:1}5.146%{opacity:0}}.l8{animation:k8 19.82s step-end infinite}
+@keyframes k9{0%{opacity:0}5.146%{opacity:1}5.499%{opacity:0}}.l9{animation:k9 19.82s step-end infinite}
+@keyframes k10{0%{opacity:0}5.499%{opacity:1}5.853%{opacity:0}}.l10{animation:k10 19.82s step-end infinite}
+@keyframes k11{0%{opacity:0}5.853%{opacity:1}6.206%{opacity:0}}.l11{animation:k11 19.82s step-end infinite}
+@keyframes k12{0%{opacity:0}6.206%{opacity:1}6.559%{opacity:0}}.l12{animation:k12 19.82s step-end infinite}
+@keyframes k13{0%{opacity:0}6.559%{opacity:1}6.912%{opacity:0}}.l13{animation:k13 19.82s step-end infinite}
+@keyframes k14{0%{opacity:0}6.912%{opacity:1}7.265%{opacity:0}}.l14{animation:k14 19.82s step-end infinite}
+@keyframes k15{0%{opacity:0}7.265%{opacity:1}7.619%{opacity:0}}.l15{animation:k15 19.82s step-end infinite}
+@keyframes k16{0%{opacity:0}7.619%{opacity:1}7.972%{opacity:0}}.l16{animation:k16 19.82s step-end infinite}
+@keyframes k17{0%{opacity:0}7.972%{opacity:1}48.890%{opacity:0}}.l17{animation:k17 19.82s step-end infinite}
+@keyframes k18{0%{opacity:0}12.361%{opacity:1}48.890%{opacity:0}}.l18{animation:k18 19.82s step-end infinite}
+@keyframes k19{0%{opacity:0}12.967%{opacity:1}48.890%{opacity:0}}.l19{animation:k19 19.82s step-end infinite}
+@keyframes k20{0%{opacity:0}13.572%{opacity:1}48.890%{opacity:0}}.l20{animation:k20 19.82s step-end infinite}
+@keyframes k21{0%{opacity:0}14.178%{opacity:1}48.890%{opacity:0}}.l21{animation:k21 19.82s step-end infinite}
+@keyframes k22{0%{opacity:0}14.783%{opacity:1}48.890%{opacity:0}}.l22{animation:k22 19.82s step-end infinite}
+@keyframes k23{0%{opacity:0}15.388%{opacity:1}48.890%{opacity:0}}.l23{animation:k23 19.82s step-end infinite}
+@keyframes k24{0%{opacity:0}15.994%{opacity:1}48.890%{opacity:0}}.l24{animation:k24 19.82s step-end infinite}
+@keyframes k25{0%{opacity:0}16.599%{opacity:1}48.890%{opacity:0}}.l25{animation:k25 19.82s step-end infinite}
+@keyframes k26{0%{opacity:0}17.205%{opacity:1}48.890%{opacity:0}}.l26{animation:k26 19.82s step-end infinite}
+@keyframes k27{0%{opacity:0}17.810%{opacity:1}48.890%{opacity:0}}.l27{animation:k27 19.82s step-end infinite}
+@keyframes k28{0%{opacity:0}18.416%{opacity:1}48.890%{opacity:0}}.l28{animation:k28 19.82s step-end infinite}
+@keyframes k29{0%{opacity:0}19.021%{opacity:1}48.890%{opacity:0}}.l29{animation:k29 19.82s step-end infinite}
+@keyframes k30{0%{opacity:0}23.663%{opacity:1}48.890%{opacity:0}}.l30{animation:k30 19.82s step-end infinite}
+@keyframes k31{0%{opacity:0}48.890%{opacity:1}100.000%{opacity:0}}.l31{animation:k31 19.82s step-end infinite}
+@keyframes k32{0%{opacity:0}48.890%{opacity:1}100.000%{opacity:0}}.l32{animation:k32 19.82s step-end infinite}
+@keyframes k33{0%{opacity:0}48.890%{opacity:1}100.000%{opacity:0}}.l33{animation:k33 19.82s step-end infinite}
+@keyframes k34{0%{opacity:0}51.917%{opacity:1}52.270%{opacity:0}}.l34{animation:k34 19.82s step-end infinite}
+@keyframes k35{0%{opacity:0}52.270%{opacity:1}52.624%{opacity:0}}.l35{animation:k35 19.82s step-end infinite}
+@keyframes k36{0%{opacity:0}52.624%{opacity:1}52.977%{opacity:0}}.l36{animation:k36 19.82s step-end infinite}
+@keyframes k37{0%{opacity:0}52.977%{opacity:1}53.330%{opacity:0}}.l37{animation:k37 19.82s step-end infinite}
+@keyframes k38{0%{opacity:0}53.330%{opacity:1}53.683%{opacity:0}}.l38{animation:k38 19.82s step-end infinite}
+@keyframes k39{0%{opacity:0}53.683%{opacity:1}54.036%{opacity:0}}.l39{animation:k39 19.82s step-end infinite}
+@keyframes k40{0%{opacity:0}54.036%{opacity:1}54.390%{opacity:0}}.l40{animation:k40 19.82s step-end infinite}
+@keyframes k41{0%{opacity:0}54.390%{opacity:1}54.743%{opacity:0}}.l41{animation:k41 19.82s step-end infinite}
+@keyframes k42{0%{opacity:0}54.743%{opacity:1}55.096%{opacity:0}}.l42{animation:k42 19.82s step-end infinite}
+@keyframes k43{0%{opacity:0}55.096%{opacity:1}55.449%{opacity:0}}.l43{animation:k43 19.82s step-end infinite}
+@keyframes k44{0%{opacity:0}55.449%{opacity:1}55.802%{opacity:0}}.l44{animation:k44 19.82s step-end infinite}
+@keyframes k45{0%{opacity:0}55.802%{opacity:1}56.155%{opacity:0}}.l45{animation:k45 19.82s step-end infinite}
+@keyframes k46{0%{opacity:0}56.155%{opacity:1}56.509%{opacity:0}}.l46{animation:k46 19.82s step-end infinite}
+@keyframes k47{0%{opacity:0}56.509%{opacity:1}56.862%{opacity:0}}.l47{animation:k47 19.82s step-end infinite}
+@keyframes k48{0%{opacity:0}56.862%{opacity:1}57.215%{opacity:0}}.l48{animation:k48 19.82s step-end infinite}
+@keyframes k49{0%{opacity:0}57.215%{opacity:1}57.568%{opacity:0}}.l49{animation:k49 19.82s step-end infinite}
+@keyframes k50{0%{opacity:0}57.568%{opacity:1}57.921%{opacity:0}}.l50{animation:k50 19.82s step-end infinite}
+@keyframes k51{0%{opacity:0}57.921%{opacity:1}58.274%{opacity:0}}.l51{animation:k51 19.82s step-end infinite}
+@keyframes k52{0%{opacity:0}58.274%{opacity:1}58.628%{opacity:0}}.l52{animation:k52 19.82s step-end infinite}
+@keyframes k53{0%{opacity:0}58.628%{opacity:1}58.981%{opacity:0}}.l53{animation:k53 19.82s step-end infinite}
+@keyframes k54{0%{opacity:0}58.981%{opacity:1}59.334%{opacity:0}}.l54{animation:k54 19.82s step-end infinite}
+@keyframes k55{0%{opacity:0}59.334%{opacity:1}59.687%{opacity:0}}.l55{animation:k55 19.82s step-end infinite}
+@keyframes k56{0%{opacity:0}59.687%{opacity:1}100.000%{opacity:0}}.l56{animation:k56 19.82s step-end infinite}
+@keyframes k57{0%{opacity:0}64.077%{opacity:1}100.000%{opacity:0}}.l57{animation:k57 19.82s step-end infinite}
+@keyframes k58{0%{opacity:0}64.682%{opacity:1}100.000%{opacity:0}}.l58{animation:k58 19.82s step-end infinite}
+@keyframes k59{0%{opacity:0}65.288%{opacity:1}100.000%{opacity:0}}.l59{animation:k59 19.82s step-end infinite}
+@keyframes k60{0%{opacity:0}65.893%{opacity:1}100.000%{opacity:0}}.l60{animation:k60 19.82s step-end infinite}
+@keyframes k61{0%{opacity:0}66.498%{opacity:1}100.000%{opacity:0}}.l61{animation:k61 19.82s step-end infinite}
+@keyframes k62{0%{opacity:0}67.104%{opacity:1}100.000%{opacity:0}}.l62{animation:k62 19.82s step-end infinite}
+@keyframes k63{0%{opacity:0}67.709%{opacity:1}100.000%{opacity:0}}.l63{animation:k63 19.82s step-end infinite}
+@keyframes k64{0%{opacity:0}68.315%{opacity:1}100.000%{opacity:0}}.l64{animation:k64 19.82s step-end infinite}
+@keyframes k65{0%{opacity:0}68.920%{opacity:1}100.000%{opacity:0}}.l65{animation:k65 19.82s step-end infinite}
+@keyframes k66{0%{opacity:0}69.526%{opacity:1}100.000%{opacity:0}}.l66{animation:k66 19.82s step-end infinite}
+@keyframes k67{0%{opacity:0}70.131%{opacity:1}100.000%{opacity:0}}.l67{animation:k67 19.82s step-end infinite}
+@keyframes k68{0%{opacity:0}74.773%{opacity:1}100.000%{opacity:0}}.l68{animation:k68 19.82s step-end infinite}
+</style>
+<rect width="909" height="422" rx="10" fill="#0e1b25"/>
+<rect width="909" height="30" rx="10" fill="#13232f"/><rect y="20" width="909" height="10" fill="#13232f"/>
+<rect y="30" width="909" height="60" fill="#0a151d"/><rect x="16" y="40" width="3" height="40" fill="#8fbfdf"/><rect y="89" width="909" height="1" fill="#253846"/>
+<circle cx="20" cy="15" r="5" fill="#253846"/><circle cx="36" cy="15" r="5" fill="#253846"/><circle cx="52" cy="15" r="5" fill="#253846"/><g transform="translate(80 6) scale(0.31)" fill="none" stroke="#8fbfdf" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M32 6L58 19V39L32 52L6 39V19ZM6 19L32 32L58 19M32 32V52"/><path d="M12.5 22.25v20M19 25.5v20M25.5 28.75v20M38.5 28.75v20M45 25.5v20M51.5 22.25v20M6 30L32 43L58 30"/></g>
+<text x="454.5" y="20" text-anchor="middle" fill="#a3b1bb" style="font-size:12px">creel · start a game</text>
+<g class="l0" opacity="0"><text class="cap" x="26" y="55">creel new makes a game that compiles and passes its first test: creel.json, a headless sim,</text><text class="cap" x="26" y="76">its MCP wired up for an agent, hooks, and a window on its bodies. With no folder, it asks.</text></g>
+<g class="l1" opacity="0"><text class="ctr" x="893" y="20" text-anchor="end">1 / 2</text></g>
+<g class="l2" opacity="0"><text x="16" y="120"><tspan fill="#a3b1bb" opacity="0.7"># a new game on core alone (--template rts: the strategy addon, fog, the isometric look)</tspan></text></g>
+<g class="l3" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l4" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l5" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cre<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l6" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l7" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l8" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l9" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel n<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l10" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel ne<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l11" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l12" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l13" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new s<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l14" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new sk<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l15" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new ski<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l16" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new skif<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l17" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>creel new skiff</text></g>
+<g class="l18" opacity="0"><text x="16" y="158"><tspan fill="#8fbfdf" font-weight="bold">creel new</tspan><tspan>  skiff</tspan><tspan opacity="0.6"> · </tspan><tspan>core alone</tspan></text></g>
+<g class="l19" opacity="0"><text x="16" y="177"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> made skiff </tspan><tspan opacity="0.6">~/games/skiff</tspan></text></g>
+<g class="l20" opacity="0"><text x="16" y="196"><tspan opacity="0.6">    creel.json, .mcp.json, rules-contract.md, src/ (its sim, its MCP, a first test, hooks)</tspan></text></g>
+<g class="l21" opacity="0"><text x="16" y="215"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> Lobster </tspan><tspan opacity="0.6">~/.creel/lobster/bin/lobster</tspan></text></g>
+<g class="l22" opacity="0"><text x="16" y="234"></text></g>
+<g class="l23" opacity="0"><text x="16" y="253"><tspan font-weight="bold">Next</tspan></text></g>
+<g class="l24" opacity="0"><text x="16" y="272"><tspan>  </tspan><tspan fill="#8fbfdf">→</tspan><tspan> </tspan><tspan fill="#8fbfdf">cd skiff</tspan></text></g>
+<g class="l25" opacity="0"><text x="16" y="291"><tspan>  </tspan><tspan fill="#8fbfdf">→</tspan><tspan> </tspan><tspan fill="#8fbfdf">creel check</tspan><tspan>  </tspan><tspan opacity="0.6">compile it and run its first test</tspan></text></g>
+<g class="l26" opacity="0"><text x="16" y="310"><tspan>  </tspan><tspan fill="#8fbfdf">→</tspan><tspan> </tspan><tspan fill="#8fbfdf">creel run</tspan><tspan>  </tspan><tspan opacity="0.6">open its window</tspan></text></g>
+<g class="l27" opacity="0"><text x="16" y="329"><tspan>  </tspan><tspan fill="#8fbfdf">→</tspan><tspan> </tspan><tspan fill="#8fbfdf">claude</tspan><tspan>  </tspan><tspan opacity="0.6">or any agent: .mcp.json gives it the game headless</tspan></text></g>
+<g class="l28" opacity="0"><text x="16" y="348"></text></g>
+<g class="l29" opacity="0"><text x="16" y="367"><tspan opacity="0.6">  On the Creel installed at ~/creel; creel vendor keeps a copy in the game instead.</tspan></text></g>
+<g class="l30" opacity="0"><rect x="10" y="388" width="889" height="25" rx="4" fill="#8fbfdf" fill-opacity="0.13"/><rect x="10" y="388" width="3" height="25" fill="#8fbfdf"/><text class="call" x="22" y="405">→ It says what to do next.</text></g>
+<g class="l31" opacity="0"><text class="cap" x="26" y="55">creel check compiles the game's programs (creel.json "check") and runs its test suites.</text><text class="cap" x="26" y="76">Run it from anywhere inside the game.</text></g>
+<g class="l32" opacity="0"><text class="ctr" x="893" y="20" text-anchor="end">2 / 2</text></g>
+<g class="l33" opacity="0"><text x="16" y="120"><tspan fill="#a3b1bb" opacity="0.7"># compile it and run its tests</tspan></text></g>
+<g class="l34" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l35" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l36" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l37" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd s<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l38" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd sk<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l39" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd ski<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l40" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skif<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l41" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l42" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l43" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l44" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp;<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l45" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l46" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l47" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; cr<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l48" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; cre<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l49" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; cree<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l50" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l51" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel <tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l52" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel c<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l53" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel ch<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l54" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel che<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l55" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel chec<tspan fill="#8fbfdf">▌</tspan></text></g>
+<g class="l56" opacity="0"><text x="16" y="139"><tspan fill="#a3b1bb">~/games </tspan><tspan fill="#8fbfdf" font-weight="bold">$ </tspan>cd skiff &amp;&amp; creel check</text></g>
+<g class="l57" opacity="0"><text x="16" y="158"><tspan fill="#8fbfdf" font-weight="bold">creel check</tspan><tspan>  skiff</tspan><tspan opacity="0.6"> · </tspan><tspan>3 programs</tspan><tspan opacity="0.6"> · </tspan><tspan>1 test suite</tspan></text></g>
+<g class="l58" opacity="0"><text x="16" y="177"></text></g>
+<g class="l59" opacity="0"><text x="16" y="196"><tspan font-weight="bold">Compile</tspan></text></g>
+<g class="l60" opacity="0"><text x="16" y="215"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> main.lobster       </tspan><tspan opacity="0.6">compiles</tspan></text></g>
+<g class="l61" opacity="0"><text x="16" y="234"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> mcp_server.lobster </tspan><tspan opacity="0.6">compiles</tspan></text></g>
+<g class="l62" opacity="0"><text x="16" y="253"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> test_game.lobster  </tspan><tspan opacity="0.6">compiles</tspan></text></g>
+<g class="l63" opacity="0"><text x="16" y="272"></text></g>
+<g class="l64" opacity="0"><text x="16" y="291"><tspan font-weight="bold">Tests</tspan></text></g>
+<g class="l65" opacity="0"><text x="16" y="310"><tspan>  </tspan><tspan fill="#8fc79a">✔</tspan><tspan> game               </tspan><tspan opacity="0.6">test_game: 1 passed, 0 failed</tspan></text></g>
+<g class="l66" opacity="0"><text x="16" y="329"></text></g>
+<g class="l67" opacity="0"><text x="16" y="348"><tspan fill="#8fc79a" font-weight="bold">✔ it compiles and its tests pass</tspan><tspan opacity="0.6">   creel lint checks its layout and warnings</tspan></text></g>
+<g class="l68" opacity="0"><rect x="10" y="369" width="889" height="25" rx="4" fill="#8fbfdf" fill-opacity="0.13"/><rect x="10" y="369" width="3" height="25" fill="#8fbfdf"/><text class="call" x="22" y="386">→ creel test runs only the tests; both take --json for agents and CI.</text></g>
+</svg>

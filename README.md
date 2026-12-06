@@ -7,6 +7,15 @@
 
 <h1 align="center">Creel</h1>
 
+<p align="center"><b>A deterministic game engine in Lobster, and one command to make, check, play and ship a game on it.</b></p>
+
+<p align="center">
+  <a href="#get-started">Get started</a> ·
+  <a href="docs/cli.md">The creel command</a> ·
+  <a href="docs/architecture.md">Architecture</a> ·
+  <a href="docs/settings.md">Settings</a>
+</p>
+
 A deterministic, lockstep game engine, written in [Lobster](https://github.com/aardappel/lobster), with a strategy addon
 among its addons. It was built for Age of Anything and split out of it so other games can stand on it: Smyana, a
 survival game, runs on it too. Core holds what any engine has plus what keeps the sim deterministic; addons hold
@@ -14,6 +23,56 @@ off-the-shelf systems a game can take or leave; the rest is each game's ([docs/a
 
 It's early. The engine runs a full game today, but it has only ever had one game on it, so expect rough edges and
 changes without notice.
+
+## Get started
+
+```
+npm install -g github:Casaide/creel     # or, in a clone you work on: npm install && npm link
+creel new my-game && cd my-game
+creel check
+```
+
+That's all. npm can't install Lobster (it's C++), so the first command that needs it builds Creel's own and keeps it at
+the version Creel needs: nothing to manage. `creel doctor` says what's found where, and `creel doctor --fix` sorts out
+anything missing.
+
+<p align="center"><img src="docs/cli/start.svg" alt="creel new, then creel check: a new game compiles and passes its first test" width="100%"></p>
+
+## The creel command
+
+One command over a game, in Creel's colours, that always says what to do next. Every command is in
+**[docs/cli.md](docs/cli.md)** in full: arguments, flags, what it writes, and its exit codes.
+
+| | Command | What it does |
+|---|---|---|
+| **Start** | [`creel new`](docs/cli.md#creel-new) | A game on core alone that compiles and passes its first test (`--template rts`: with the strategy addon) |
+| **Every day** | [`creel check`](docs/cli.md#creel-check) | Compile the game's programs, then run its tests |
+| | [`creel test`](docs/cli.md#creel-test) | The game's test suites |
+| | [`creel lint`](docs/cli.md#creel-lint) | Lobster's style guide (`lobsterfmt`) and no compiler warnings; `--fix` writes the layout |
+| | [`creel run`](docs/cli.md#creel-run) | The game; a crash leaves its stack trace in `.creel/` |
+| | [`creel lobster`](docs/cli.md#creel-lobster) | Any other program of the game's, with Creel on the import path |
+| **Agents** | [`creel mcp`](docs/cli.md#creel-mcp) | The game's MCP over stdio: an agent plays it headless |
+| | [`creel call`](docs/cli.md#creel-call) | The MCP's tools from the command line, on one sim |
+| | [`creel replay`](docs/cli.md#creel-replay) | Drive the headless sim from a script (`--html`: a page that plays it back) |
+| **Setup** | [`creel doctor`](docs/cli.md#creel-doctor) | What's found where, in plain words; `--fix` sets it up |
+| | [`creel update`](docs/cli.md#creel-update) | The newest Creel |
+| | [`creel vendor`](docs/cli.md#creel-vendor) | Keep Creel at a branch, tag or commit inside the game |
+| **Addons and packs** | [`creel addons`](docs/cli.md#creel-addons), [`creel add`](docs/cli.md#creel-add) | The off-the-shelf systems, and taking one |
+| | [`creel pack`](docs/cli.md#creel-pack) | A mod as a zip, checked, hashed and optionally signed |
+| | [`creel keygen`](docs/cli.md#creel-keygen), [`creel verify`](docs/cli.md#creel-verify) | A signing key, and checking a signed pack |
+| **Shipping** | [`creel build`](docs/cli.md#creel-build) | The game as a pak and a launcher, for this OS, Windows or Android |
+
+`creel --help` lists them and `creel <command> --help` explains one. A mistyped command gets a "did you mean", and
+`--json` on check, test, lint, doctor and addons is for agents and CI.
+
+<table>
+<tr><td width="50%"><img src="docs/cli/setup.svg" alt="creel doctor on a new machine, then creel doctor --fix building Lobster"><br><b>Setup</b>: doctor, then <code>--fix</code></td>
+<td width="50%"><img src="docs/cli/lint.svg" alt="creel lint finding an unformatted file and a warning, then --fix"><br><b>Lint</b>: the style guide and no warnings</td></tr>
+<tr><td><img src="docs/cli/help.svg" alt="creel --help, a mistyped command, and a command's help"><br><b>Help</b>: every error says what's next</td>
+<td><img src="docs/cli/packs.svg" alt="creel addons, creel add, creel pack, keygen and verify"><br><b>Addons and packs</b></td></tr>
+<tr><td><img src="docs/cli/build.svg" alt="creel build, and the launcher running the game"><br><b>Shipping</b>: a pak and a launcher</td>
+<td></td></tr>
+</table>
 
 ## What's in it
 
@@ -34,6 +93,7 @@ changes without notice.
 
 ## Docs
 
+- [`docs/cli.md`](docs/cli.md): the `creel` command, every command in full.
 - [`docs/settings.md`](docs/settings.md): the settings a game can change (the camera's angle, the ground, cliffs), kept
   up to date as they are added.
 - [`docs/atmosphere.md`](docs/atmosphere.md): the atmosphere pass in full: every mood knob and its range, mood blending,
@@ -41,80 +101,25 @@ changes without notice.
 - [`docs/architecture.md`](docs/architecture.md): core, addons and games, and where each part of the code is going.
 - [`docs/roadmap.md`](docs/roadmap.md): what is still to move into the engine.
 
-## Using it
-
-Install Creel once, then use it from any game:
-
-```
-npm install -g github:Casaide/creel     # or, in a clone you work on: npm install && npm link
-creel new my-game && cd my-game && creel check
-```
-
-That's all: npm can't install Lobster, so the first command that needs it builds Creel's own (the fork at
-`LOBSTER_VERSION`, into `~/.creel/lobster`, a few minutes once). `creel doctor` says what's found where, and
-`creel doctor --fix` sets up anything missing; [`docs/settings.md`](docs/settings.md#lobster-and-the-creel-command) has
-the details.
+## How a game stands on it
 
 Every Lobster run the `creel` command and the MCP make puts Creel's `src` and the game's addons on Lobster's import
-path (`--import`), so `import lib.world`, `import audio.synth` and the rest find them with no `import from` in the
-game's sources. Run any program of the game's through it: `creel run` for its main, `creel lobster <program>` for the
-rest. The game brings its
-data, its main program, and the functions Creel calls into: the sim's hooks. `examples/bare` is a game on core alone
-(an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the strategy addon, its hooks
-(`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`). The examples' versions do nothing.
+path, so `import lib.world`, `import audio.synth` and the rest find them with no `import from` in the game's sources.
+The game brings its data, its main program, and the functions Creel calls into: the sim's hooks. `examples/bare` is a
+game on core alone (an empty world, bodies, a window on them, its MCP); `examples/plain` is one with the strategy addon,
+its hooks (`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`).
 
-Creel needs the `master` branch of [this Lobster fork](https://github.com/Drache93/lobster), which is upstream Lobster
-plus a few changes that are being offered upstream, merged with upstream daily. `LOBSTER_VERSION` has the commit it was
-last tested with, and the one `creel` builds.
+A game uses the installed Creel unless it chooses otherwise: `creel vendor <ref>` keeps Creel at a branch, tag or commit
+inside the game as plain files, and the installed `creel` then hands that game's commands to it, so the command, the MCP
+and the modules always match ([docs/cli.md](docs/cli.md#creel-vendor)).
 
-```
-./check.sh    # Creel's modules compile with nothing from a game but the example's hooks
-```
-
-### The creel command
-
-`bin/creel.js` (Node 18 or newer) is one command over a game. `creel --help` lists the commands and
-`creel <command> --help` explains one; a mistyped one gets a "did you mean"; `--json` on check, test, lint, doctor and
-addons is for agents and CI:
+Creel is built on [this Lobster fork](https://github.com/Drache93/lobster): upstream Lobster plus a few changes being
+offered upstream, merged with upstream daily. `LOBSTER_VERSION` names the commit Creel is tested with, and the one it
+builds for you.
 
 ```
-creel new my-game         # a game on core alone that compiles and passes its first test: creel.json, the MCP wired
-                          # up, hooks, a window on its bodies (--template rts: with the strategy addon, fog and the iso look)
-                          # (no folder: it asks)
-creel check               # compile the game's programs, then run its tests
-creel test [suite]        # the game's test suites (creel.json "tests")
-creel lint                # every file in lobsterfmt's layout, no warnings in the game's own (--fix writes the layout)
-creel run                 # the game (creel.json "main"); a crash leaves .creel/crash-<time>.log with its stack trace
-creel lobster sheet.lobster   # any other program of the game's, with Creel on the import path
-creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
-creel replay run.json     # drive the headless sim from a script (--html page.html: the run as a page that plays it)
-creel call start '{"args":{}}' step '{"ticks":600}' bodies   # the MCP's tools from the command line, on one sim
-creel update              # the newest Creel: npm installs it again (a clone is pulled, a vendored copy fetched)
-creel vendor v0.2.0       # keep Creel at a branch, tag or commit inside the game (vendor/creel); --remove: back to installed
-creel addons, creel add <addon>   # the off-the-shelf systems (addons/), and taking one
-creel pack mods/my-mod    # a mod as a zip, its pack.json checked, with a content hash
-creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/packs/my_mod-0.1.0.zip
-creel build               # the game compiled to a pak beside Lobster and what it ships (creel.json "ship")
-creel build --target windows --zip   # for another OS: the same pak beside that OS's Lobster (creel.json "lobster_for")
-creel build --target android         # Lobster's Android project with the game in it (pak and C++); the APK with ANDROID_HOME
-creel doctor              # what's found where, and what's missing (--fix sets it up: Creel's own Lobster)
+./check.sh    # in a clone: Creel's modules compile with nothing from a game but the example's hooks, and its tests pass
 ```
-
-A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same keys as a `creel-mcp.json`).
-
-A game uses the installed Creel unless it chooses otherwise. To hold an older or newer Creel than the one installed,
-vendor it: `creel vendor <ref>` copies Creel at that branch, tag or commit into `vendor/creel` as plain files (commit
-them with the game) and records it in `creel.json`:
-
-```
-"creel": "vendor/creel",
-"creel_vendored": { "from": "https://github.com/Casaide/creel.git", "ref": "v0.2.0", "commit": "<sha>" }
-```
-
-From then on the installed `creel` hands every command in that game to the vendored copy's own, so the command, the MCP
-and the modules always match. `creel update` fetches that ref again; `creel vendor main` moves to another;
-`creel vendor --remove` goes back to the installed Creel. `creel doctor` says which one a game uses. (A game that
-still has Creel as a git submodule at `creel/` with `"creel": "creel"` keeps working the same way.)
 
 ## Coming soon
 
