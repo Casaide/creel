@@ -1,5 +1,5 @@
-# An Android build of a game on Creel (#264): a new bare game, its window compiled to C++ with Lobster at
-# LOBSTER_VERSION, and Gradle making the APK with the runner's SDK and NDK. The APK is kept as an artifact.
+# An Android build of a game on Creel (#264): a new bare game, its window compiled to C++ with Creel's own Lobster at
+# LOBSTER_VERSION (built by creel new), and Gradle making the APK with the runner's SDK and NDK. The APK is kept as an artifact.
 name: Android
 on:
   pull_request:
@@ -12,19 +12,15 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Lobster at LOBSTER_VERSION
+      - name: What building Lobster needs (creel new builds Creel's own at LOBSTER_VERSION)
         run: |
-          git clone --filter=blob:none https://github.com/Drache93/lobster.git "$HOME/Dev/lobster"
-          git -C "$HOME/Dev/lobster" checkout "$(cat LOBSTER_VERSION)"
           sudo apt-get update && sudo apt-get install -y mesa-common-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxext-dev \
             libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
             wayland-protocols libdrm-dev libgbm-dev libasound2-dev libpulse-dev libudev-dev
-          cd "$HOME/Dev/lobster/dev" && cmake -DCMAKE_BUILD_TYPE=Release . > cmake.log || { tail -40 cmake.log; exit 1; };  make -j4 > make.log || { tail -40 make.log; exit 1; }
-          ls -la "$HOME/Dev/lobster/bin/lobster"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '11'
+          java-version: '17'  # (Lobster's Android project builds with Gradle 9, which needs 17 or later)
       - name: The creel command's packages
         run: npm ci --no-audit --no-fund
       - name: A new game, built for Android
