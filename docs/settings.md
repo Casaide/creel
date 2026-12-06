@@ -149,3 +149,39 @@ needs Lobster at `LOBSTER_VERSION` or later (3b1f968c has the fork's web fixes).
 | `LOBSTER_WEB_HIGH_DPI` | An SDL hint, read when the window is made: `1` draws at the screen's pixels rather than the page's (a Retina screen has 2 for each). Off by default. Set it from the page, e.g. `ENV.LOBSTER_WEB_HIGH_DPI = '1'` in `Module.preRun`. |
 
 Smyana's `tools/web/build.sh` and `tools/web/shell.html` are a worked example.
+
+## Lobster and the creel command
+
+npm installs the `creel` command but can't install Lobster, which is C++ built with CMake. So the first command that needs
+Lobster (`creel new`, `check`, `test`, `lint`, `run`, `lobster`, `build`, `call`, `replay`) builds Creel's own: the
+[fork](https://github.com/Drache93/lobster) at `LOBSTER_VERSION`, cloned and compiled with `lobsterfmt` beside it, a few
+minutes once. When `LOBSTER_VERSION` moves, the next command builds that one. `creel doctor` says what's found where
+and what's missing; `creel doctor --fix` sets it up without running anything else. `creel mcp` never builds (an agent's
+client waits on it): it says to run `creel doctor --fix`. Building needs git, CMake and a C++ compiler (on Linux, the X11
+and OpenGL headers too); doctor names any that are missing and the command that installs each. On Windows, Lobster is
+built from its Visual Studio project and named with `LOBSTER`.
+
+Which Lobster a command uses, the first that's there:
+
+1. `LOBSTER` in the environment (even when it isn't there: doctor says so)
+2. `"lobster"` in the game's `creel.json`
+3. Creel's own, in `~/.creel/lobster/bin/lobster`
+4. `~/Dev/lobster/bin/lobster`
+5. `lobster` on the `PATH`
+
+| Setting | Where | What it does |
+|---|---|---|
+| `"lobster"` | `creel.json` | A Lobster of the game's own. Optional: `creel new` no longer writes it. One that isn't there is passed over, and `creel doctor` says so. |
+| `"lint"` | `creel.json` | The programs `creel lint` reads, every file they import from the game's folder included. Default: `"check"`, else `"main"`. |
+| `LOBSTER` | environment | The Lobster to use, over everything else. |
+| `LOBSTERFMT` | environment | The `lobsterfmt` for `creel lint`. Default: the one beside Lobster. |
+| `CREEL_HOME` | environment | Where Creel keeps its own Lobster (`lobster/`), the build logs (`logs/`) and the update check (`update.json`). Default `~/.creel`. |
+| `CREEL_NO_SETUP` | environment | Any value: never build Lobster; a command that needs it stops and says so. For CI that brings its own. |
+| `CREEL_NO_UPDATE_CHECK` | environment | Any value: no "a newer Creel is on main" line. Otherwise, once a day, a background `git ls-remote` checks, and the next command on a terminal says so. |
+| `NO_COLOR`, `FORCE_COLOR` | environment | Colour off, or on (`FORCE_COLOR=0` off). Colour is on for a terminal only; the marks (✔ ✘ ! •) read without it. |
+
+`creel lint` checks every file of the game's programs is in `lobsterfmt`'s layout (Lobster's
+[style guide](https://github.com/Drache93/lobster/blob/master/docs/source/style_guide.md)) and that the game's own files
+compile with no warnings; `--fix` writes the layout. It needs `lobsterfmt -import` (in the fork since this change), so
+Creel's modules, found on the import path, are read and never formatted. `creel check`, `test`, `lint`, `doctor` and
+`addons` take `--json` for agents and CI; `creel --version` names Creel and the Lobster it's tested with.

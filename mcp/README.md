@@ -31,7 +31,6 @@ mcp_serve()
 ```json
 {
   "name": "my-game",
-  "lobster": "~/Dev/lobster/bin/lobster",
   "cwd": "src",
   "server": "mcp_server.lobster",
   "start_help": "args: {\"map\": ..., \"seed\": ...}",
@@ -47,7 +46,8 @@ It also adds an `.mcp.json`, so that Claude Code in the game's folder offers the
 { "mcpServers": { "my-game": { "command": "creel-mcp", "args": ["creel-mcp.json"] } } }
 ```
 
-`LOBSTER` in the environment overrides `lobster`, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}`, `{tick}` and `{scratch}`, and a capture command `{replay}` too. They can
+`lobster` may name a Lobster of the game's own; without it, the MCP uses the one the `creel` command finds (Creel's own,
+which `creel doctor --fix` builds: see [`docs/settings.md`](../docs/settings.md#lobster-and-the-creel-command)). `LOBSTER` in the environment overrides both, and `CREEL_SCRATCH` the scratch folder (the tests give each run a fresh one). Commands can use `{lobster}`, `{save}`, `{png}`, `{tick}` and `{scratch}`, and a capture command `{replay}` too. They can
 also use `{start.<key>}`, which is that arg of the last `creel_start`, with a list joined by commas. An argument whose key
 is missing is left out.
 

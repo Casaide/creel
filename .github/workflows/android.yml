@@ -3,7 +3,7 @@
 name: Android
 on:
   pull_request:
-    paths: ['bin/**', 'examples/bare/**', 'src/**', 'LOBSTER_VERSION', '.github/workflows/android.yml']
+    paths: ['bin/**', 'package.json', 'package-lock.json', 'examples/bare/**', 'src/**', 'LOBSTER_VERSION', '.github/workflows/android.yml']
   workflow_dispatch:
 
 jobs:
@@ -25,6 +25,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '11'
+      - name: The creel command's packages
+        run: npm ci --no-audit --no-fund
       - name: A new game, built for Android
         run: |
           node bin/creel.js new "$RUNNER_TEMP/skiff"

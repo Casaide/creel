@@ -54,7 +54,7 @@ while gl.frame() and gl.button("escape") != 1:
     let edge = WireBody { wire_box(W * 0.5, 0.01, H * 0.5), float3 { W * 0.5, 0.0, H * 0.5 }, float3 { 1.0, 0.0, 0.0 },
                           float3 { 0.0, 1.0, 0.0 }, float3 { 0.0, 0.0, 1.0 } }
     wire_draw(wire_segments(cam, edge, size), 1.0)
-    for(bd_id) id, i:
+    for(bd_id.length) i:
         gl.color(if bd_owner[i] == 0: color { 0.3, 1.0, 0.4, 1.0 } else: color { 1.0, 0.85, 0.3, 1.0 })
         let a = atan2(float2 { float(bd_vy[i]), float(bd_vx[i]) })  // (heading: along its velocity)
         let s = bd_radius[i] / 600.0

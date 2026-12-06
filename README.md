@@ -46,9 +46,14 @@ changes without notice.
 Install Creel once, then use it from any game:
 
 ```
-npm install -g github:Casaide/creel     # or, in a clone you work on: npm link
+npm install -g github:Casaide/creel     # or, in a clone you work on: npm install && npm link
 creel new my-game && cd my-game && creel check
 ```
+
+That's all: npm can't install Lobster, so the first command that needs it builds Creel's own (the fork at
+`LOBSTER_VERSION`, into `~/.creel/lobster`, a few minutes once). `creel doctor` says what's found where, and
+`creel doctor --fix` sets up anything missing; [`docs/settings.md`](docs/settings.md#lobster-and-the-creel-command) has
+the details.
 
 Every Lobster run the `creel` command and the MCP make puts Creel's `src` and the game's addons on Lobster's import
 path (`--import`), so `import lib.world`, `import audio.synth` and the rest find them with no `import from` in the
@@ -59,7 +64,8 @@ data, its main program, and the functions Creel calls into: the sim's hooks. `ex
 (`src/hooks/active.lobster`) and the view's (`hooks/view.lobster`). The examples' versions do nothing.
 
 Creel needs the `master` branch of [this Lobster fork](https://github.com/Drache93/lobster), which is upstream Lobster
-plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the commit it was last tested with.
+plus a few changes that are being offered upstream, merged with upstream daily. `LOBSTER_VERSION` has the commit it was
+last tested with, and the one `creel` builds.
 
 ```
 ./check.sh    # Creel's modules compile with nothing from a game but the example's hooks
@@ -67,13 +73,17 @@ plus a few changes that are being offered upstream. `LOBSTER_VERSION` has the co
 
 ### The creel command
 
-`bin/creel.js` (plain Node 18 or newer, no packages) is one command over a game:
+`bin/creel.js` (Node 18 or newer) is one command over a game. `creel --help` lists the commands and
+`creel <command> --help` explains one; a mistyped one gets a "did you mean"; `--json` on check, test, lint, doctor and
+addons is for agents and CI:
 
 ```
 creel new my-game         # a game on core alone that compiles and passes its first test: creel.json, the MCP wired
                           # up, hooks, a window on its bodies (--template rts: with the strategy addon, fog and the iso look)
+                          # (no folder: it asks)
 creel check               # compile the game's programs, then run its tests
 creel test [suite]        # the game's test suites (creel.json "tests")
+creel lint                # every file in lobsterfmt's layout, no warnings in the game's own (--fix writes the layout)
 creel run                 # the game (creel.json "main"); a crash leaves .creel/crash-<time>.log with its stack trace
 creel lobster sheet.lobster   # any other program of the game's, with Creel on the import path
 creel mcp                 # the game's MCP over stdio (.mcp.json starts this)
@@ -87,7 +97,7 @@ creel keygen; creel pack mods/my-mod --sign keys/packs.key; creel verify dist/pa
 creel build               # the game compiled to a pak beside Lobster and what it ships (creel.json "ship")
 creel build --target windows --zip   # for another OS: the same pak beside that OS's Lobster (creel.json "lobster_for")
 creel build --target android         # Lobster's Android project with the game in it (pak and C++); the APK with ANDROID_HOME
-creel doctor              # what's found where
+creel doctor              # what's found where, and what's missing (--fix sets it up: Creel's own Lobster)
 ```
 
 A game's `creel.json` holds all of it, its MCP settings under `"mcp"` (the same keys as a `creel-mcp.json`).

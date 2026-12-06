@@ -5,7 +5,10 @@ Instructions for AI coding agents working on Creel, the engine. Humans: see [CON
 ## Commands
 
 ```
-LOBSTER=<path to lobster> ./check.sh   # Creel's modules compile with nothing from a game but examples/plain's hooks
+npm install                            # the creel command's packages (paparam)
+node bin/creel.js doctor --fix         # Lobster at LOBSTER_VERSION, built into ~/.creel/lobster if there's none
+./check.sh                             # Creel's modules compile with nothing from a game but examples/plain's hooks
+                                       # (LOBSTER=<path to lobster> for another)
 ```
 
 A game on Creel can be run headless through MCP while you work on it: start a match, step, order, query, hash, save, capture,
