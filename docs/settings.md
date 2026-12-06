@@ -164,8 +164,8 @@ built from its Visual Studio project and named with `LOBSTER`.
 Nobody manages Lobster by hand. Every command uses Creel's own, in `~/.creel/lobster/bin/lobster`, and keeps it at
 `LOBSTER_VERSION`. The one way to use a Lobster of your own (a clone you work on, say) is `LOBSTER` in the environment;
 keeping that one at the right commit is then yours, and `creel doctor` and every command say plainly when it's older than,
-or not, the one Creel needs (`unset LOBSTER` goes back to Creel's own). `~/Dev/lobster` and a `lobster` on the `PATH`
-are no longer looked at, and a `"lobster"` in `creel.json` (older games have one) is ignored: `creel doctor` says so and
+or not, the one Creel needs (`unset LOBSTER` goes back to Creel's own). Another Lobster on the machine or on the `PATH`
+is never looked at, and a `"lobster"` in `creel.json` (older games have one) is ignored: `creel doctor` says so and
 `creel doctor --fix` takes it out.
 
 | Setting | Where | What it does |

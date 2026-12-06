@@ -2,11 +2,11 @@
 # The game's net_check (a real lockstep match, headless) over Hyperswarm: the host and the joiners
 # only reach each other through sidecars and a shared key, on a local test DHT. Neither the game
 # nor Creel nor Lobster is changed: the joiners just net_join 127.0.0.1:<their sidecar's port>.
-#   GAME=<age-of-whatever checkout> LOBSTER=<lobster binary> sh test/swarm_check.sh [ticks] [people]
+#   GAME=<the game checkout> LOBSTER=<lobster binary> sh test/swarm_check.sh [ticks] [people]
 set -e
 SC=$(cd "$(dirname "$0")/.." && pwd)
 B="${BARE:-$(cd $SC && node -p "require('bare-runtime')()")}"
-GAME=${GAME:-$HOME/Dev/age-of-whatever}
+GAME=${GAME:?GAME=<the game checkout> is needed}
 ticks=${1:-2000}
 people=${2:-2}
 logs=$(mktemp -d)

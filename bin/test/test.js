@@ -71,7 +71,7 @@ check(r.status === 1 && /LOBSTER is .*no-lobster, which isn't there/.test(r.stdo
 r = spawnSync(process.execPath, [creel, 'doctor', '--json'], { cwd: game, encoding: 'utf8', env: { ...process.env, LOBSTER: path.join(tmp, 'no-lobster') } })
 check(r.status === 1 && JSON.parse(r.stdout).ok === false && JSON.parse(r.stdout).game.name === 'skiff', 'and says it as JSON (' + r.stdout.slice(0, 300) + ')')
 const git = (args, cwd) => spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'protocol.file.allow=always', '-c', 'init.defaultBranch=main'].concat(args), { cwd, encoding: 'utf8' })
-// Lobster is Creel's own, never one a creel.json names (older games named ~/Dev/lobster): doctor says so, --fix takes it
+// Lobster is Creel's own, never one a creel.json names (older games named one): doctor says so, --fix takes it
 // out. A Lobster of your own is LOBSTER's alone, and doctor says plainly when it isn't the one Creel needs, with no git.
 const yours = path.join(tmp, 'yours')
 fs.mkdirSync(path.join(yours, 'bin'), { recursive: true })
@@ -256,7 +256,7 @@ r = run(['build', 'test_game.lobster', '--target', 'windows', '--zip'], game)
 const wd = path.join(game, 'dist', 'skiff-windows')
 check(r.code === 0 && ['default.lpak', 'lobster.exe', 'SDL2.dll', 'run.bat'].every((f) => fs.existsSync(path.join(wd, f))) && fs.existsSync(wd + '.zip'), 'with it, a Windows build and its zip (' + r.out + ')')
 // Android: Lobster's project with the game in it, where Lobster's source is beside its binary (the APK needs an SDK)
-const lobster = (process.env.LOBSTER || '~/Dev/lobster/bin/lobster').replace(/^~\//, os.homedir() + '/')
+const lobster = require('../lobster.js').findLobster().path
 if (fs.existsSync(path.resolve(path.dirname(lobster), '..', 'dev', 'android-project'))) {
   delete process.env.ANDROID_HOME; delete process.env.ANDROID_SDK_ROOT
   r = run(['build', '--target', 'android'], game)
