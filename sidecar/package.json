@@ -14,7 +14,7 @@
     "bare-runtime": "^1.40.0",
     "bare-tcp": "^2.6.1",
     "hypercore-crypto": "^3.7.0",
-    "hyperdht": "^6.0.0",
+    "hyperdht": "^6.37.0",
     "hyperswarm": "^4.17.2",
     "z32": "^1.1.0"
   }
