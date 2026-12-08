@@ -93,6 +93,7 @@ import game.pace
 import game.window_mode
 import game.window_switch
 import game.world_view
+import game.walk
 import model.kit
 import model.grng
 import model.base

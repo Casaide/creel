@@ -7,6 +7,7 @@
     "fog"
   ],
   "modules": [
+    "addons/strategy/game/walk.lobster",
     "addons/strategy/gen/modes.lobster",
     "addons/strategy/gen/scenario_out.lobster",
     "addons/strategy/gen/setup.lobster",
