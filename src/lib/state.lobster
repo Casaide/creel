@@ -131,8 +131,8 @@ class AddedColumns:
     owner:string
     names:[string]
     cols:columns_fn
-var unit_columns_added = []::AddedColumns
-var building_columns_added = []::AddedColumns
+var unit_columns_added = []::AddedColumns  // not state: filled as an addon is imported (unit_columns_add)
+var building_columns_added = []::AddedColumns  // not state: the same (building_columns_add)
 
 def unit_columns_add(owner:string, names:[string], cols:columns_fn):
     assert names.length == cols().length
