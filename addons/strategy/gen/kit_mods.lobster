@@ -1,7 +1,8 @@
 // ------------------------------------------------------------------ the strategy addon's data in a mod (#346)
 // The files a mod may change that only the kit reads (its buildings, tech, AI and terrain), and its check of a mod's
 // data against what's there before it: a match needs a hub and housing, a building trains a slot some roster has, and
-// the ages run 1, 2, 3, each at a building. gen/mods runs it after core's own checks (pack_data_add, gen/datalib).
+// the ages run 1, 2, 3, each at a building. gen/mods runs it after core's own checks (pack_data_add, gen/datalib). It
+// registers itself when imported: strategy imports it, and so may a program that loads mods but runs no match.
 
 def kit_check_mod(d:JV) -> string:
     let bfile = gobj(d, "buildings.json")
@@ -39,3 +40,5 @@ def kit_check_mod(d:JV) -> string:
             if not gbool(r, "remove", false) and has(r, "building") and gstr(r, "building", "") != "all" and not has_s(there, gstr(r, "building", "")):
                 return "tech.json {gstr(r, "id", "")}: at \'{gstr(r, "building", "")}\', which isn\'t a building"
     return ""
+
+pack_data_add("strategy", [ "buildings.json", "tech.json", "ai.json", "terrain.json" ]) d: kit_check_mod(d)

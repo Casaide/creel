@@ -283,7 +283,7 @@ are file-level (which files and folders a pack may hold, the manifest, shots, au
 core reads, plus the ones an addon or game adds with `pack_data_add(owner, files): d -> ...`, whose check of the mod's
 data (d: file name to parsed JSON) returns "" or why it's refused, after core's. The strategy addon adds
 `buildings.json`, `tech.json`, `ai.json` and `terrain.json` this way, with its checks of buildings, rosters and ages
-(`gen/kit_mods`). Checks that need the pack itself (its manifest, the mods before it) go in the game's `pack_check`.
+(`gen/kit_mods`, which registers itself: a program that loads mods but takes no `import strategy` imports it). Checks that need the pack itself (its manifest, the mods before it) go in the game's `pack_check`.
 
 ## Cost
 
