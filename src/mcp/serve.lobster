@@ -220,12 +220,23 @@ def mcp_building(b:int) -> JV:
     o.set("hp", jint(b_hp[b]))
     o.set("done", jint(b_done[b]))
     o.set("progress", jint(b_progress[b]))
-    o.set("site", jbool(b_site[b].length > 0))
-    if b_hold[b].length: o.set("hold", mcp_ints(b_hold[b]))
-    if b_want[b].length: o.set("want", mcp_ints(b_want[b]))
-    if b_coming[b].length: o.set("coming", mcp_ints(b_coming[b]))
-    if b_site[b].length: o.set("site_needs", mcp_ints(b_site[b]))
+    mcp_list_fields(o, "building", b)  // (an addon's: the strategy addon's hold, want, coming and site_needs)
     return o
+
+// An addon's lists for a building or player (list_field_add), each that isn't empty.
+def mcp_list_fields(o:JV, per:string, i:int):
+    for(list_fields) lf:
+        if lf.per == per:
+            let f = lf.get
+            let xs = f(i)
+            if xs.length:
+                if lf.by_resource:
+                    let r = jobj()
+                    for(xs) n, k:
+                        if k < resource_names.length: r.set(resource_names[k], jint(n))
+                    o.set(lf.name, r)
+                else:
+                    o.set(lf.name, mcp_ints(xs))
 
 // Units or buildings, filtered by ids, owner, kind and a rect, at most limit (200 by default).
 def mcp_units(q:JV) -> JV:
@@ -256,17 +267,17 @@ def mcp_buildings(q:JV) -> JV:
     o.set("buildings", jarr(out))
     return o
 
+// Each player, with an addon's columns and lists for players (the strategy addon's pop, pop_cap and stock).
 def mcp_players() -> JV:
     let out = []::JV
-    for(pop) n, p:
+    for(num_players) p:
         let o = jobj()
         o.set("player", jint(p))
-        o.set("pop", jint(n))
-        o.set("pop_cap", jint(if p < pop_cap.length: pop_cap[p] else: 0))
-        let st = jobj()
-        for(resource_names) r, k:
-            if k < stock.length and p < stock[k].length: st.set(r, jint(stock[k][p]))
-        o.set("stock", st)
+        for(columns_added) c:
+            if c.per == "player":
+                let f = c.get
+                o.set(c.name, jint(f(p)))
+        mcp_list_fields(o, "player", p)
         out.push(o)
     return jarr(out)
 

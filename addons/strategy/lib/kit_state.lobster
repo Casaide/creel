@@ -371,3 +371,87 @@ def kit_unit_line(i:int) -> string:
             s += string(col[i])
     return s
 unit_line_set("strategy") i: kit_unit_line(i)
+
+// ---- the economy, moved from core's lib/state (#268): building types' economy fields and roles, players' stock,
+// population and ages, what buildings hold and the carriers' jobs, the market's rules, docking.
+var bt_store = []::int    // 1: what it holds counts as its owner's stock (a storehouse); stocked economies only
+var bt_road = []::int     // the road kind a road plan of this type lays when built (rules economy.roads), or -1 (#51)
+var bt_ground = []::int   // the terrain a plan of this type becomes when built (buildings.json "becomes": {"terrain"}), or -1 (#123)
+var bt_stages = []::[int]  // per type: buildings.json "stages", each its share of the build in percent then a flag per resource for the goods it uses; [] for one stage as before (#193)
+var bt_foundation = []::int  // per type: buildings.json "foundation_pct", the share of its site built with no goods; -1: the rules' foundation_pct (#192)
+var bt_drag = []::int     // 1: laid by dragging, a plan a cell, as a road is (buildings.json "drag", #123)
+var bt_bridge = []::int   // a road plan that spans water: built, it stands as a bridge (lib/bridges) (#51)
+
+var bt_roles = []::int   // per type: a bit per ROLE_NAMES entry it plays (buildings.json "roles", D-192)
+
+// Building roles: what the sim and the bots look a building type up by, never its id. A farm, a pen
+// and a drop-off are known by their own fields (becomes, pen, drop_off) and need no role.
+let ROLE_NAMES = [ "hub", "housing", "trade", "barracks", "tower", "defence", "wonder" ]
+
+def role_bits(names:[string]) -> int:
+    var bits = 0
+    for(names) name:
+        let n = find(ROLE_NAMES): _ == name
+        assert n >= 0
+        bits |= 1 << n
+    return bits
+
+def has_role(k:int, role:int) -> bool: return (bt_roles[k] & role) != 0
+
+// The first building type with that role, or -1.
+def btype_with(role:int) -> int: return find(bt_roles): (_ & role) != 0
+
+// Players' economy.
+var ages = []::int
+var pop = []::int
+var pop_cap = []::int
+var stock = []::[int]  // [resource][player]; in a stocked economy the sum of what the owner's stores hold
+var r_stocked = 0      // rules economy.model "stocked": goods sit in buildings (b_hold), not in one pool (#48)
+
+var gathered = []::[int]
+
+// Walls you stand on, gates, ladders (walls.gd, buildings.json), per building type.
+var bt_ladder = []::int
+
+// The market (rules economy.trade, #189): the good it's paid in (bounties too), how many make a lot, a price's step on
+// each trade and its bounds, and the share of the price a seller gets. Today's numbers are the defaults.
+let TRADE_LOT = 100
+let TRADE_STEP = 5
+let TRADE_LOW = 20
+let TRADE_HIGH = 500
+let TRADE_SELL_PCT = 75
+var r_currency = 0         // the good trade and bounties pay in (economy.trade.currency, "gold" by default; a resource)
+var r_trade_lot:int = TRADE_LOT
+var r_trade_step:int = TRADE_STEP
+var r_trade_low:int = TRADE_LOW
+var r_trade_high:int = TRADE_HIGH
+var r_trade_sell_pct:int = TRADE_SELL_PCT
+
+let DOCK_HOLDS = 8
+var r_dock_holds:int = DOCK_HOLDS  // how many a docking engine (a siege tower) carries (buildings.json garrison.dock_holds; lib/walls' riders)
+
+// The market's rules as they were before they were rules (a save from before #189 has none).
+def trade_rules_default():
+    r_currency = max(0, find(resource_names) n: n == "gold")
+    r_trade_lot = TRADE_LOT
+    r_trade_step = TRADE_STEP
+    r_trade_low = TRADE_LOW
+    r_trade_high = TRADE_HIGH
+    r_trade_sell_pct = TRADE_SELL_PCT
+
+
+// Per building: what it holds, wants, keeps and has coming, its recipe's round and its site's goods; the carriers' jobs.
+var b_hold = []::[int]    // per resource: what the building holds now (stocked economies; empty in a pool one)
+var b_want = []::[int]    // per resource: still to be brought to it, not yet a carrier's job (lib/carry, #49)
+var b_resv = []::[int]    // per resource: of what it holds, how much carriers are on their way to fetch
+var b_coming = []::[int]  // per resource: on its way to it in a carrier's job
+var b_make = []::int      // ticks left of the round its recipe is making (0: idle; lib/recipes, #50)
+var b_site = []::[int]    // per resource: a stocked economy's site, what it costs (empty once built, and in a pool economy; #59)
+var jb_id = []::int       // carriers' jobs (lib/carry), by id: the carrier's id, from and to (building ids), what, how many, phase
+var jb_unit = []::int
+var jb_from = []::int
+var jb_to = []::int
+var jb_res = []::int
+var jb_n = []::int
+var jb_phase = []::int
+var jb_want = []::int    // 1: the job answers a want (0: a workshop's goods on their way to a store)

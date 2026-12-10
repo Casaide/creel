@@ -23,6 +23,12 @@ its systems where it wants them and adds its steps to the match's start (`start_
 hooks of its own for a game's rules: `setup_add` (its steps at a match's setup, such as a game mode's start) and
 `match_rule_add` (its own defeat and win rules, checked with the match's).
 
+An addon keeps its own state in its own modules (the strategy addon's `lib/kit_state`) and tells core what core must do
+with it: `building_remove_add` (its per-building lists go when a building does), `saved_pad_add` (what a save from an
+older build lacks), `column_add` and `list_field_add` (its per-player or per-building values and lists by name, for
+the MCP and for other addons, such as fog reading a building owner's age), and `invariant_add` (its own checks, or more
+for one of core's: the strategy addon adds its lists to core's "columns" and its jobs to "ids").
+
 ## The line, checked
 
 `tools/boundary.js` (run by `check.sh`) knows every module's layer: core unless an addon claims it, or
