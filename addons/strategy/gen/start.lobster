@@ -122,8 +122,7 @@ def setup_world(seed_value:int, map_id:string, sides:[JV], rules:JV, team_ids:[i
         retype(p)
         tech_refresh(p)
     setup_starts()
-    mode_hold = -1
-    setup_mode()  // (gen/modes.lobster: Fortress, Siege)
+    setups_run()  // (a game's own steps: setup_add, lib/match)
     if gbool(rules, "animals", false): place_animals()
     for(np) p:
         defeated.push(0)

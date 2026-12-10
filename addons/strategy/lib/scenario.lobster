@@ -334,8 +334,7 @@ def load_extras():
         o += 10 + n
     r_splash_friend_pct = extra("combat2")[0]
     let m2 = extra("match2")
-    wonder_hold = m2[0]
-    mode_hold = m2[1]
+    wonder_hold = m2[0]  // (the second is a game's own: its match rules read it with extra("match2"))
     let wd = extra("wonders")
     let nw = wd.length / 3
     wonder_ids = wd.slice(0, nw)
