@@ -126,14 +126,12 @@ def staged(kind:string, variant:int, stage:int) -> string:
     return if stage == 0: "{kind}{variant}" else: "{kind}{variant}.{stage}"
 
 // ArtKit.resource_stage: whole, started, nearly gone, used up.
-def resource_stage(kind:string, left:int, full:int) -> int:
-    let staged_kind = kind == "reeds" or kind == "bush" or kind == "quarry" or kind == "gold" or kind == "carcass" or
-        kind == "tree_broadleaf" or kind == "tree_pine" or kind == "tree_swamp"
-    if not staged_kind: return 0
+// stage_at: the per cent left below which it shows nearly gone (terrain.json "stage_at", #237); 0, a prop not staged.
+def resource_stage(stage_at:int, left:int, full:int) -> int:
+    if stage_at <= 0: return 0
     if left <= 0: return 3
     if left >= full: return 0
-    if kind == "bush": return if left * 2 > full: 1 else: 2
-    return if left * 100 > full * 45: 1 else: 2
+    return if left * 100 > full * stage_at: 1 else: 2
 
 // ------------------------------------------------------------------ drawing sprites
 // Quads gathered into one mesh a sheet change; the sprite shader recolours the team key with the

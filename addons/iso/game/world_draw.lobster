@@ -79,6 +79,19 @@ def fx_events():
 
 let AIM_HOLD_S = 1.0  // how long after its next shot was due a gun stays up
 
+// From the data (#237): each good's gathering pose (resources.json "work_pose", default "forage"), and each terrain's
+// staging as it's used up (terrain.json "stage_at": the per cent left that shows it nearly gone; none, not staged).
+var work_poses = []::string
+var terrain_stage_at = []::int
+
+def view_data_fill():
+    if work_poses.length != resource_names.length:
+        let rd = glist(lib_data("resources.json"), "resources")
+        work_poses = map(resource_names) n: gstr(rd[find(rd) r: gstr(r, "id", "") == n], "work_pose", "forage")
+    if terrain_stage_at.length != tr_names.length:
+        let tj = gobj(lib_data("terrain.json"), "terrain")
+        terrain_stage_at = map(tr_names) n: gint(gobj(tj, n), "stage_at", 0)
+
 def unit_state(i:int, moving:bool) -> string, int:
     let k = u_kind[i]
     let t0 = attack_t0.get(u_id[i], -10.0)
@@ -90,8 +103,8 @@ def unit_state(i:int, moving:bool) -> string, int:
         if u_carry[i] > 0 and (u_task[i] == T_CARRY or (t_worker[k] and u_task[i] == T_RETURN)): return "carry_" + res, phase % 16  // (a carrier with goods, a gatherer taking them home)
         return "walk", phase % 16
     if u_task[i] == GATHER and t_worker[k]:
-        let job = if res == "wood": "chop" elif res == "stone" or res == "gold": "mine" else: "forage"
-        return "work_" + job, phase % 8
+        view_data_fill()
+        return "work_" + (if u_carry_kind[i] > 0: work_poses[u_carry_kind[i] - 1] else: "forage"), phase % 8
     if u_task[i] == BUILD and t_worker[k]:
         let b = b_index_of(u_target[i])
         if b >= 0 and b_done[b] == 0 and b_progress[b] >= build_cap(b): return "idle", phase / 6  // (built as far as its goods go: it waits for more, #131)
@@ -548,6 +561,7 @@ let GROWN_FROM = 0.25  // a growing prop's size just planted, and just before it
 let GROWN_TO = 0.8
 
 def collect_props():
+    view_data_fill()
     collect_doodads()
     let own = map(tr_names) n: prop_of.get(n, "") != ""  // (a terrain that names a prop of its own draws it, holding nothing and growing nothing: dug earth, #128)
     for(W * H) c:
@@ -570,7 +584,7 @@ def collect_props():
                 let left = if now: amount[anchor(c)] else: fog_left[ME][c]
                 let full = max(left, tr_amount[tt])
                 let pick = c * 7 + c / W
-                let stage = if tname == "stump": 3 elif scale != 1.0: 0 else: resource_stage(kind, left, full)
+                let stage = if tname == "stump": 3 elif scale != 1.0: 0 else: resource_stage(terrain_stage_at[tt], left, full)
                 let name = staged(kind, pick % doodads.get(kind, 1), stage)
                 let at = iso(float((c % W) * 1000 + 500), float((c / W) * 1000 + 500))
                 let up = lift_at(float((c % W) * 1000 + 500), float((c / W) * 1000 + 500)) * 1.5
