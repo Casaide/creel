@@ -90,9 +90,14 @@ def sees_rect(p:int, cx:int, cy:int, sx:int, sy:int) -> bool:
 def remember(p:int):
     remember_ground(p)
     let seen = fog_seen[p]
+    let age_k = find(columns_added): _.per == "player" and _.name == "age"  // (the owner's age, where an addon keeps one: the strategy addon's)
     for(b_id.length) b:
         if teams[b_owner[b]] != teams[p] and sees_rect(p, b_cx[b], b_cy[b], b_sx[b], b_sy[b]):
-            let rec = [ b_id[b], b_kind[b], b_owner[b], b_cx[b], b_cy[b], b_sx[b], b_done[b], b_progress[b], ages[b_owner[b]], b_sy[b], 0 ]
+            var age = 0
+            if age_k >= 0:
+                let f = columns_added[age_k].get
+                age = f(b_owner[b])
+            let rec = [ b_id[b], b_kind[b], b_owner[b], b_cx[b], b_cy[b], b_sx[b], b_done[b], b_progress[b], age, b_sy[b], 0 ]
             var at = -1
             for(seen) s, n:
                 if s[0] == b_id[b]: at = n

@@ -53,7 +53,22 @@ class Column:
 
 var columns_added = []::Column  // not state
 
-// Invariants an addon adds (testkit/invariants runs them by name in INV_NAMES order, #273): "" while it holds, else what
+// Lists of ints an addon keeps per building or player, by name, for the MCP to show (#268): a building's goods held,
+// a player's stock. by_resource: one a resource, shown by the resource's name. Not state.
+def list_get_fn(i:int) -> [int]
+
+class ListField:
+    name:string
+    owner:string
+    per:string  // "building" or "player"
+    by_resource:bool
+    get:list_get_fn
+
+var list_fields = []::ListField  // not state
+def list_field_add(per:string, name:string, owner:string, by_resource:bool, get:list_get_fn):
+    list_fields.push(ListField { name, owner, per, by_resource, get })
+
+// Invariants an addon adds (testkit/invariants runs them by name in INV_NAMES order, #273; one with a name of core's runs after core's): "" while it holds, else what
 // broke and where. And where every unit was before the tick (inv_before), for those that compare. Not state.
 def invariant_fn() -> string
 class Invariant:

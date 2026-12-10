@@ -275,6 +275,13 @@ A game also defines `pack_check(p:Pack) -> string` (`hooks/active.lobster`): cal
 pass, it returns "" or why the pack is refused, for what the game's data contract has beyond Creel's (a building's
 look and the files it names, say). A refused pack is used not at all, as with Creel's own checks.
 
+Creel's `gen/datalib` reads only the data core uses (`parts.json` and `part()`). A game whose data contract has more
+(a generator's lexicon, cost curves or candidate lists, say) reads it itself through two hooks, registered at import:
+`pack_reader_add(name): p -> ...` runs on each pack as it's applied, after the files Creel reads, and
+`lib_reset_add(name): ...` runs when the library is emptied (`lib_load`, a fresh mod set). Creel's own pack checks
+are file-level (which files and folders a pack may hold, the manifest, buildings, tech, shots, audio); checks on the
+game's own files go in its `pack_check`.
+
 ## Cost
 
 The interpreter walks the syntax tree: roughly 100 ns a simple statement and 300 ns an API call in a JIT build. Keep
