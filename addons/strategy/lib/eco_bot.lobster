@@ -6,6 +6,7 @@
 // Left out: animals (herding, pens, hunting: the scenarios have none, asserted), the full bot's
 // hold, goals and rebalancing (EcoBot's defaults: off), sheltering workers.
 import lib.kit_state  // (the kit's own state, #268)
+import lib.kit_map    // (resources on the map, #342)
 
 let THINK_EVERY = 20
 let STAGGER = 2

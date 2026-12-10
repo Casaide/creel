@@ -103,6 +103,14 @@ var scratch_growers = []::ScratchGrower  // not state
 var command_runners = []::CommandRunner  // not state
 var hashers = []::Hasher  // not state
 
+// What an addon sizes or empties with a new map (its own per-cell arrays and terrain tables): run at the end of world_new.
+def world_new_fn() -> void
+class WorldMaker:
+    owner:string
+    run:world_new_fn
+var world_makers = []::WorldMaker  // not state: filled at import (world_new_add)
+def world_new_add(owner:string, run:world_new_fn): world_makers.push(WorldMaker { owner, run })
+
 // More arrays with a slot a unit: `run` grows them to n.
 def scratch_add(owner:string, run:unit_count_fn): scratch_growers.push(ScratchGrower { owner, run })
 
@@ -344,7 +352,6 @@ def world_new(w:int, h:int, players:int):
     walks = [ map(cells): 1 ]
     speed_pct = [ map(cells): 100 ]
     terrain = zeros(cells)
-    amount = zeros(cells)
     occupied = zeros(cells)
     walk_over = zeros(cells)
     cliff = zeros(cells)
@@ -353,16 +360,10 @@ def world_new(w:int, h:int, players:int):
     deck = zeros(cells)
     high = zeros(cells)
     opaque = zeros(cells)
-    gate = zeros(cells)
-    pool = map(cells): -1
+    pass_team = zeros(cells)
     tr_walk = [ 1 ]
     tr_move = [ (1 << NUM_CLASSES) - 1 ]
-    tr_res = [ 0 ]
-    tr_amount = [ 0 ]
-    tr_reseed = [ 0 ]
-    tr_cleared = [ 0 ]
     tr_opaque = [ 0 ]
-    tr_depleted = [ -1 ]
     tr_names = [ "ground" ]
     if ring.length < RING:
         for(RING - ring.length): ring.push([]::int)
@@ -372,6 +373,9 @@ def world_new(w:int, h:int, players:int):
     make_room()
     make_chunks()
     next_seq = map(players): 0
+    for(world_makers) maker:
+        let f = maker.run
+        f()
 
 // A scene change inside the running match (#282): a fresh map of w by h tiles, as world_new makes one, with every unit,
 // building and body gone but the bodies in `keep`, which stay as they are (their ids, columns, contacts, seats and
@@ -437,7 +441,7 @@ def make_room():
     tight = []
     for(walks.length) k: add_room(k)
 
-// Lane k's roomy and tight grids, from its walk grid as it stands (a lane made later: a gate's).
+// Lane k's roomy and tight grids, from its walk grid as it stands (a lane made later: a team's pass cells').
 def add_room(k:int):
     let ch = (H + ROOM_CHUNK - 1) / ROOM_CHUNK
     let g = walks[k]

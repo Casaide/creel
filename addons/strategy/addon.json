@@ -24,6 +24,7 @@
     "addons/strategy/lib/garrison.lobster",
     "addons/strategy/lib/heal.lobster",
     "addons/strategy/lib/heroes.lobster",
+    "addons/strategy/lib/kit_map.lobster",
     "addons/strategy/lib/kit_state.lobster",
     "addons/strategy/lib/land.lobster",
     "addons/strategy/lib/match.lobster",

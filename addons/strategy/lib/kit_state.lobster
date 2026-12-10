@@ -462,3 +462,20 @@ var road = []::int
 var rd_pct = []::int
 var rd_cost = []::int
 var rd_middle = []::int
+
+// Team pass cells as a save from before #342 holds them (a gate's team + 1): saved_pad moves them to core's pass_team.
+var gate = []::int
+
+// ---- resources on the map (#342: from core's lib/map)
+// What's left on each cell, farms (cells pooled on one anchor), and what a cell turns into when used up, reseeded or
+// cleared. lib/kit_map has what reads and changes them.
+var amount = []::int          // resource left (a pooled cell's is on its anchor)
+var pool = []::int            // a farm's cells: the anchor cell holding the shared amount, or -1
+var resource_cells = []::int  // every cell that started with a resource, ascending (and farms' anchors)
+var tr_res = []::int          // per terrain: resource kind (index + 1), or 0
+var tr_amount = []::int
+var tr_depleted = []::int  // what it turns into when used up, or -1
+var tr_reseed = []::int
+var tr_cleared = []::int
+var fog_left = []::[int]   // per player: what was left per cell as they last saw it (the fog's memory, cell_memory_add)
+

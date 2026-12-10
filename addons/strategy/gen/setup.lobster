@@ -108,7 +108,7 @@ def load_map(map_id:string):
     terrain = zeros(n)
     for(NUM_CLASSES): walks.push(zeros(n))
     occupied = zeros(n)
-    gate = zeros(n)
+    pass_team = zeros(n)
     amount = zeros(n)
     pool = map(n): -1
     walk_over = zeros(n)

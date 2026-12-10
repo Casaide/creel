@@ -5,6 +5,7 @@
 // state and issues commands. Left out (none in the scenarios, asserted where they'd act): trade and
 // trade carts, Wonders, siege engines (_siege), walls (WallsAi), the race's ability (AbilityAi).
 import lib.kit_state  // (the kit's own state, #268)
+import lib.kit_map    // (resources on the map, #342)
 
 let BOT_THINK_EVERY = 20
 let BUILD_COOLDOWN = 200
