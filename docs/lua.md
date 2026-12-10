@@ -279,8 +279,11 @@ Creel's `gen/datalib` reads only the data core uses (`parts.json` and `part()`).
 (a generator's lexicon, cost curves or candidate lists, say) reads it itself through two hooks, registered at import:
 `pack_reader_add(name): p -> ...` runs on each pack as it's applied, after the files Creel reads, and
 `lib_reset_add(name): ...` runs when the library is emptied (`lib_load`, a fresh mod set). Creel's own pack checks
-are file-level (which files and folders a pack may hold, the manifest, buildings, tech, shots, audio); checks on the
-game's own files go in its `pack_check`.
+are file-level (which files and folders a pack may hold, the manifest, shots, audio). A mod may hold only the files
+core reads, plus the ones an addon or game adds with `pack_data_add(owner, files): d -> ...`, whose check of the mod's
+data (d: file name to parsed JSON) returns "" or why it's refused, after core's. The strategy addon adds
+`buildings.json`, `tech.json`, `ai.json` and `terrain.json` this way, with its checks of buildings, rosters and ages
+(`gen/kit_mods`). Checks that need the pack itself (its manifest, the mods before it) go in the game's `pack_check`.
 
 ## Cost
 

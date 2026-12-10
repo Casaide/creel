@@ -11,6 +11,7 @@ import lib.orders
 import lib.movement
 import lib.steering
 import lib.scenario
+import gen.kit_mods
 
 // The kit's commands by code, in their order in lib/consts (CMD_MOVE is 0).
 let KIT_COMMAND_NAMES = [ "move", "attack_move", "stance", "gather", "build", "help_build", "train", "rally", "reseed", "age_up",
@@ -62,6 +63,9 @@ saved_pad_add("strategy"):
         rd_pct = []
         rd_cost = []
         rd_middle = []
+
+// A mod may change the kit's own files, checked by gen/kit_mods after core's checks.
+pack_data_add("strategy", [ "buildings.json", "tech.json", "ai.json", "terrain.json" ]) d: kit_check_mod(d)
 
 // Resources on the map (lib/kit_map): sized with the map, remembered under the fog, and shown on a cell.
 world_new_add("strategy"): kit_map_new()
