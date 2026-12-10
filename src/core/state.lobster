@@ -60,7 +60,7 @@ class Invariant:
     name:string
     owner:string
     run:invariant_fn
-var invariants_added = []::Invariant
+var invariants_added = []::Invariant  // not state: filled as an addon is imported (invariant_add)
 def invariant_add(name:string, owner:string, run:invariant_fn): invariants_added.push(Invariant { name, owner, run })
 
 var inv_px = []::int      // inv_before: each unit's place, by slot, and its id
