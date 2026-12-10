@@ -345,8 +345,7 @@ def remove_building(b:int):
     b_inside.remove(b)
 
 var fog_ground = []::[int]   // per player: the terrain per cell as they last saw it (Fog's fog_ground: the view draws it)
-var fog_left = []::[int]     // per player: what was left per cell as they last saw it
-var fog_watch = []::int      // 1 where a cell held a resource at the start or has changed since: only those can differ
+var fog_watch = []::int      // 1 where a cell is watched (an addon's cells that can change) or its terrain has changed
 var t_slot = []::string      // per unit type: its roster slot
 var resource_names = []::string
 var tr_names = []::string

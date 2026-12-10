@@ -123,7 +123,7 @@ def load(path:string):
     deck = read_ints(W * H)
     high = read_ints(W * H)
     opaque = read_ints(W * H)
-    gate = read_ints(W * H)
+    pass_team = read_ints(W * H)
     resource_cells = read_ints(next_int())
     expect("TERRAIN")
     for(next_int()):

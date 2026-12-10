@@ -6,6 +6,7 @@
 // Each system goes just before a core one, so the tick runs in the order it always has (World.step's).
 
 import lib.kit_state  // (the kit's own state, #268)
+import lib.kit_map    // (resources on the map, #342)
 import lib.orders
 import lib.movement
 import lib.steering
@@ -49,6 +50,9 @@ saved_pad_add("strategy"):
     while bt_drag.length < bt_ladder.length: bt_drag.push(0)
     while bt_foundation.length < bt_ladder.length: bt_foundation.push(-1)  // (a save from before, #192)
     while bt_stages.length < bt_ladder.length: bt_stages.push([])  // (a save from before, #193)
+    if gate.length and not pass_team.length:  // (a save from before #342: a gate's team + 1 is a team pass cell now)
+        pass_team = gate
+        gate = []
     if rd_pct.length and not area_speed.length:  // (a save from before #268: its road kinds and roads are areas now)
         area_speed = rd_pct
         area_cost = rd_cost
@@ -58,6 +62,12 @@ saved_pad_add("strategy"):
         rd_pct = []
         rd_cost = []
         rd_middle = []
+
+// Resources on the map (lib/kit_map): sized with the map, remembered under the fog, and shown on a cell.
+world_new_add("strategy"): kit_map_new()
+cell_memory_add("strategy", fn: kit_map_memory(), fn p, c: fog_left[p][c] = left_at(c), fn giver, taker: fog_left[taker] = copy(fog_left[giver]))
+column_add("amount", "strategy", "cell") c: if c < amount.length: amount[c] else: 0
+column_add("resource", "strategy", "cell") c: if c < amount.length: res_at(c) else: 0
 
 // The economy by name: what the MCP shows (creel_players, creel_buildings) and fog remembers (a building's owner's age).
 column_add("age", "strategy", "player") p: if p < ages.length: ages[p] else: 0

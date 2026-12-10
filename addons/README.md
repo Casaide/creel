@@ -24,10 +24,13 @@ hooks of its own for a game's rules: `setup_add` (its steps at a match's setup, 
 `match_rule_add` (its own defeat and win rules, checked with the match's).
 
 An addon keeps its own state in its own modules (the strategy addon's `lib/kit_state`) and tells core what core must do
-with it: `building_remove_add` (its per-building lists go when a building does), `saved_pad_add` (what a save from an
-older build lacks), `column_add` and `list_field_add` (its per-player or per-building values and lists by name, for
-the MCP and for other addons, such as fog reading a building owner's age), and `invariant_add` (its own checks, or more
-for one of core's: the strategy addon adds its lists to core's "columns" and its jobs to "ids").
+with it: `building_remove_add` (its per-building lists go when a building does), `world_new_add` (its per-cell arrays
+sized with a new map, such as the strategy addon's resources in `lib/kit_map`), `cell_memory_add` (what else a player
+remembers of a cell under the fog: the strategy addon remembers what was left), `saved_pad_add` (what a save from an
+older build lacks), `column_add` and `list_field_add` (its per-player, per-building or per-cell values and lists by
+name, for the MCP and for other addons, such as fog reading a building owner's age, or `creel_cell` showing a cell's
+resource), and `invariant_add` (its own checks, or more for one of core's: the strategy addon adds its lists to core's
+"columns" and its jobs to "ids").
 
 ## The line, checked
 

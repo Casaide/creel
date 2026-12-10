@@ -26,9 +26,9 @@ def building_column_names() -> [string]:
 let BODY_COLUMN_NAMES = [ "id", "owner", "kind", "x", "y", "vx", "vy", "rot", "radius", "life", "mask", "stop", "skip", "last",
     "alive" ]
 
-// Adds a column: its value for slot i (a unit's, building's or body's index, or a player) is get(i).
+// Adds a column: its value for slot i (a unit's, building's or body's index, a player, or a cell) is get(i).
 def column_add(name:string, owner:string, per:string, get:column_get_fn):
-    assert per == "unit" or per == "building" or per == "body" or per == "player"
+    assert per == "unit" or per == "building" or per == "body" or per == "player" or per == "cell"
     let k = find(columns_added) c: c.name == name and c.per == per
     if k >= 0: columns_added.remove(k)
     columns_added.push(Column { name, owner, per, get })

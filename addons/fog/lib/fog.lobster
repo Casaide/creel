@@ -68,8 +68,7 @@ def fog_update_team(team:[int]):
         fog[team[k]] = copy(g)
         fog_lit[team[k]] = lit
         fog_seen[team[k]] = map(fog_seen[p]) s: copy(s)
-        fog_ground[team[k]] = copy(fog_ground[p])
-        fog_left[team[k]] = copy(fog_left[p])
+        share_ground(p, team[k])
         k++
 
 // What a player remembers of enemy buildings it has seen (fog_seen): per player, in the order first

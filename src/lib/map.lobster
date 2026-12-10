@@ -1,31 +1,22 @@
 // ------------------------------------------------------------------ the map changing (sim_map.gd)
-// Terrain, what's left of each resource, building cells, and _refresh: a cell's walk grids, the
-// roomy grids and sight blockers follow its terrain and what stands on it, and the change is
-// recorded (fresh) for World._sync_map to patch the cached flow fields. One lane group only (no
-// gates in the spike), no bridges' decks changing, no walls.
+// Terrain, building cells, and _refresh: a cell's walk grids, the roomy grids and sight blockers follow its terrain and
+// what stands on it, and the change is recorded (fresh) for World._sync_map to patch the cached flow fields. What's
+// left of a resource on a cell is the strategy addon's (lib/kit_map, #342).
 
 var terrain = []::int
-var amount = []::int     // resource left (a pooled cell's is on its anchor)
-var pool = []::int       // a farm's cells: the anchor cell holding the shared amount, or -1
 var occupied = []::int   // building id standing on the cell, or 0
-var walk_over = []::int  // 1 where a building may be walked across (farms)
+var walk_over = []::int  // 1 where a building may be walked across
 var cliff = []::int
 var ramp = []::int
 var deck = []::int
 var high = []::int            // 1 under a building flyers can't cross
-var gate = []::int            // a gate's team + 1 on its cells, else 0
-var lane_teams = [ -2 ]       // per lane group: the team its gates open for (group 0: nobody's)
+var pass_team = []::int       // on a blocker one team walks through (its own lanes): that team + 1, else 0
+var lane_teams = [ -2 ]       // per lane group: the team its pass cells open for (group 0: nobody's)
 let NUM_CLASSES = 3           // ground, amphibious, flying (SimMap.CLASSES)
-var resource_cells = []::int  // every cell that started with a resource, ascending (and farms' anchors)
 
 // Terrain tables, by terrain index.
 var tr_walk = []::int
 var tr_move = []::int  // bitmask of the movement classes that cross it
-var tr_res = []::int   // resource kind (index + 1), or 0
-var tr_amount = []::int
-var tr_depleted = []::int  // what it turns into when used up, or -1
-var tr_reseed = []::int
-var tr_cleared = []::int
 var tr_opaque = []::int
 var tr_grows = []::int       // what it grows into in time (terrain.json "grows": a sapling into a tree, #109), or -1
 var tr_grow_ticks = []::int  // and after how long
@@ -40,22 +31,6 @@ var fresh_at = []::int  // per cell: its index in fresh + 1, or 0
 let FLYING = 2
 let PATCH_BUDGET = 3000
 
-def anchor(cell:int) -> int: return if pool[cell] >= 0: pool[cell] else: cell
-
-// The resource kind at a cell (index + 1), or 0 for a cell that has (or had) none left.
-def res_at(cell:int) -> int:
-    if amount[anchor(cell)] <= 0: return 0
-    return tr_res[terrain[cell]]
-
-def left_at(cell:int) -> int: return amount[anchor(cell)]
-
-// Every cell pooled on this anchor, ascending.
-def pool_cells(a:int) -> [int]:
-    let out = []::int
-    for(pool) p, c:
-        if p == a: out.push(c)
-    return out
-
 // Cell c starts growing, from now, if its terrain grows (terrain.json "grows") and it isn't already: planted, laid as a
 // plan that becomes ground, or used up into a terrain that grows back (vines picked bare, creel #123).
 def start_growing(c:int):
@@ -65,69 +40,25 @@ def start_growing(c:int):
     grow_cells.insert(at, c)
     grow_due.insert(at, tick + tr_grow_ticks[terrain[c]])
 
-// Take one unit of resource. When the last one goes, the tile turns into its depleted terrain (which may grow back).
-def take(cell:int):
-    let a = anchor(cell)
-    assert amount[a] > 0
-    amount[a]--
-    if amount[a] > 0: return
-    let cells = if pool[cell] < 0: [ cell ] else: pool_cells(a)
-    for(cells) c:
-        let dep = tr_depleted[terrain[c]]
-        if dep >= 0:
-            set_cell_terrain(c, dep)
-            start_growing(c)
-        refresh(c)
-
-// Pool some cells into one resource (a farm), held on the first cell.
-def make_pool(cells:[int], k:int, total:int):
-    let a = cells[0]
-    for(cells) c:
-        set_cell_terrain(c, k)
-        amount[c] = 0
-        pool[c] = a
-        walk_over[c] = 1
-        refresh(c)
-    amount[a] = total
-    let found, at = binary_search(resource_cells, a)
-    if not found: resource_cells.insert(at, a)
-
-// Mark a building's footprint (id) or clear it (0).
-// Mark a building's footprint (id) or clear it (0). A gate (gate_team >= 0) blocks like any building
-// but in that team's own lanes (made here the first time the team has a gate); blocks_flyers: stone walls.
-def occupy(cells:[int], building_id:int, gate_team:int = -1, blocks_flyers:bool = false):
-    if gate_team >= 0 and lane_group(gate_team) == 0:
-        lane_teams.push(gate_team)
+// Mark a building's footprint (id) or clear it (0). With pass >= 0 it blocks like any building but not in team pass's
+// own lanes (made here the first time the team has one): a door only its side opens. blocks_flyers: nothing flies over.
+def occupy(cells:[int], building_id:int, pass:int = -1, blocks_flyers:bool = false):
+    if pass >= 0 and lane_group(pass) == 0:
+        lane_teams.push(pass)
         for(NUM_CLASSES) k:
-            walks.push(copy(walks[k]))  // the shared grids as they stand; refresh opens the gates
+            walks.push(copy(walks[k]))  // the shared grids as they stand; refresh opens the team's pass cells
             add_room(walks.length - 1)
     for(cells) c:
         occupied[c] = building_id
-        gate[c] = if building_id != 0 and gate_team >= 0: gate_team + 1 else: 0
+        pass_team[c] = if building_id != 0 and pass >= 0: pass + 1 else: 0
         high[c] = if blocks_flyers and building_id != 0: 1 else: 0
         refresh(c)
 
-// The lane group a team walks in: its own if it has ever had a gate, else 0 (everyone's).
+// The lane group a team walks in: its own if it has ever had a pass cell, else 0 (everyone's).
 def lane_group(team:int) -> int:
     for(lane_teams) t, g:
         if g >= 1 and t == team: return g
     return 0
-
-// Can a building of this size go here (SimMap.can_build)?
-def can_build(cx:int, cy:int, size:int, mc:int, water_ok:bool, slope_ok:bool) -> bool:
-    var y = cy
-    while y < cy + size:
-        var x = cx
-        while x < cx + size:
-            if x < 0 or y < 0 or x >= W or y >= H: return false
-            let c = y * W + x
-            if occupied[c] != 0 or amount[c] > 0 or deck[c] == 1: return false
-            if ((cliff[c] == 1 or ramp[c] == 1) and not slope_ok) or level[c] != level[cy * W + cx]: return false
-            let t = terrain[c]
-            if not tr_walk[t] and not (water_ok and mc != FLYING and (tr_move[t] & (1 << mc)) != 0): return false
-            x++
-        y++
-    return true
 
 def roomy_cell(k:int, c:int):
     let g = walks[k]
@@ -175,9 +106,9 @@ def refresh(cell:int):
     for(NUM_CLASSES) k:
         walks[k][cell] = if (mask & (1 << k)) != 0 and ((k == FLYING and high[cell] == 0) or clear): 1 else: 0
     walks[0][cell] = if ground and clear: 1 else: 0
-    for(lane_teams) team, g:  // a team's own gates are open to it
+    for(lane_teams) team, g:  // a team's own pass cells are open to it
         if g >= 1:
-            let open = clear or (gate[cell] == team + 1 and cliff[cell] == 0)  // (never a way up a cliff)
+            let open = clear or (pass_team[cell] == team + 1 and cliff[cell] == 0)  // (never a way up a cliff)
             for(NUM_CLASSES) k:
                 walks[g * NUM_CLASSES + k][cell] = if (mask & (1 << k)) != 0 and ((k == FLYING and high[cell] == 0) or open): 1 else: 0
             walks[g * NUM_CLASSES][cell] = if ground and open: 1 else: 0
@@ -289,20 +220,43 @@ def set_cell_terrain(cell:int, k:int):
     if fog_watch.length: fog_watch[cell] = 1  // (watched by the fog's memory from now on)
     for(speed_pct.length) c: set_cell_speed(cell, c)
 
-// The map as each player remembers it (Fog's fog_ground and fog_left): the map as made, following the truth only where
-// they see now, so a farm sown in the dark stays grass to them until they look. Only cells that held a resource or ever
-// changed (fog_watch) are compared. Nothing in the sim reads it; the view draws it.
+// The map as each player remembers it (Fog's fog_ground): the map as made, following the truth only where they see now,
+// so a field sown in the dark stays grass to them until they look. Only cells that are watched (fog_watch: an addon's
+// cells that can change, and every cell whose terrain has changed) are compared. An addon remembers more of a cell
+// with cell_memory_add (the strategy addon: what was left there). Nothing in the sim reads it; the view draws it.
+def cell_memory_fn() -> void
+def cell_remember_fn(p:int, cell:int) -> void
+def cell_share_fn(giver:int, taker:int) -> void
+class CellMemory:
+    owner:string
+    setup:cell_memory_fn           // make its per-player arrays, and watch (fog_watch[c] = 1) the cells it keeps
+    remember:cell_remember_fn      // player p sees cell (a watched one) now
+    share:cell_share_fn            // player taker's memory becomes player giver's (a teammate's)
+var cell_memories = []::CellMemory  // not state: filled at import (cell_memory_add)
+def cell_memory_add(owner:string, setup:cell_memory_fn, remember:cell_remember_fn, share:cell_share_fn):
+    cell_memories.push(CellMemory { owner, setup, remember, share })
+
 def fog_memory_setup():
-    fog_watch = map(W * H) c: if amount[c] > 0 or pool[c] >= 0: 1 else: 0
+    fog_watch = zeros(W * H)
     fog_ground = map(fog.length): copy(terrain)
-    fog_left = map(fog.length): map(W * H) c: left_at(c)
+    for(cell_memories) m:
+        let f = m.setup
+        f()
 
 // What player p sees now overwrites the ground it remembers (Fog._remember).
 def remember_ground(p:int):
     if fog_ground.length <= p: return
     let ground = fog_ground[p]
-    let left = fog_left[p]
     for(fog_lit[p]) c:
         if fog_watch[c] != 0:
             ground[c] = terrain[c]
-            left[c] = left_at(c)
+            for(cell_memories) m:
+                let f = m.remember
+                f(p, c)
+
+// Player taker's remembered ground becomes player giver's (a teammate's).
+def share_ground(giver:int, taker:int):
+    fog_ground[taker] = copy(fog_ground[giver])
+    for(cell_memories) m:
+        let f = m.share
+        f(giver, taker)

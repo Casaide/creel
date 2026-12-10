@@ -63,7 +63,7 @@ is missing is left out.
 | `creel_state` | Gives the tick, the hash and whether a match is running. |
 | `creel_names` | Gives unit types, building types, resources and order names by index, plus the tile size and the map size. |
 | `creel_units`, `creel_buildings` | Give the state of units or buildings, filtered by ids, owner, kind or a rectangle. A unit on a pack's own task has its `task_name`, as the panel says it. |
-| `creel_players`, `creel_cell` | Give each player's population and stock, or one cell's road, building and resource. |
+| `creel_players`, `creel_cell` | Give each player's population and stock, or one cell's navigation area, building and the addons' cell columns (the strategy addon's resource and amount). |
 | `creel_order` | Gives a player's order. Like any player's order, it runs at the start of the turn after next. |
 | `creel_save`, `creel_load` | Save or load a match by name. |
 | `creel_capture` | Takes a picture of the match as it is now. Only offered when the game sets `capture`. With `{save}` in the command, the game's window loads a save of the match; with `{replay}`, it rebuilds the match from its start and orders (below), so a game with no saves yet has pictures too. |
