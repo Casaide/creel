@@ -49,6 +49,15 @@ saved_pad_add("strategy"):
     while bt_drag.length < bt_ladder.length: bt_drag.push(0)
     while bt_foundation.length < bt_ladder.length: bt_foundation.push(-1)  // (a save from before, #192)
     while bt_stages.length < bt_ladder.length: bt_stages.push([])  // (a save from before, #193)
+    if rd_pct.length and not area_speed.length:  // (a save from before #268: its road kinds and roads are areas now)
+        area_speed = rd_pct
+        area_cost = rd_cost
+        area_centre = rd_middle
+        nav_area = road
+        road = []
+        rd_pct = []
+        rd_cost = []
+        rd_middle = []
 
 // The economy by name: what the MCP shows (creel_players, creel_buildings) and fog remembers (a building's owner's age).
 column_add("age", "strategy", "player") p: if p < ages.length: ages[p] else: 0

@@ -239,7 +239,7 @@ def lua_api(id:int, a:[int]):
         case 51, 52, 53, 54:
             let c = lx_a_cell(a, 0, id)
             if c >= 0:
-                if id == 51: lx_r_int(if road.length: road[c] else: 0)
+                if id == 51: lx_r_int(if nav_area.length: nav_area[c] else: 0)
                 elif id == 52: lx_r_int(occupied[c])
                 elif id == 53: lx_r_int(amount[c])
                 else: lx_r_int(res_at(c))

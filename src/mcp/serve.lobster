@@ -289,7 +289,7 @@ def mcp_cell(q:JV) -> string, JV:
     let o = jobj()
     o.set("cx", jint(cx))
     o.set("cy", jint(cy))
-    o.set("road", jint(if road.length: road[c] else: 0))
+    o.set("area", jint(if nav_area.length: nav_area[c] else: 0))
     o.set("occupied", jint(if c < occupied.length: occupied[c] else: 0))
     o.set("amount", jint(if c < amount.length: amount[c] else: 0))
     o.set("resource", jint(if c < amount.length: res_at(c) else: -1))

@@ -28,8 +28,8 @@ def walkable(x:int, y:int, k:int) -> bool:
 def cell_walkable(cx:int, cy:int, k:int) -> bool:
     return cx >= 0 and cy >= 0 and cx < W and cy < H and walks[k][cy * W + cx] == 1
 
-// With a road on the map: as solve, but each cell costs what step_s and step_d say to cross (#51).
-def solve_roads(srcs:[int], cutoff:int, k:int) -> Flow:
+// With areas on the map: as solve, but each cell costs what step_s and step_d say to cross (#51).
+def solve_areas(srcs:[int], cutoff:int, k:int) -> Flow:
     let walk = walks[k]
     let dist = map(W * H): INF
     let next = map(W * H): -1
@@ -73,7 +73,7 @@ def solve_roads(srcs:[int], cutoff:int, k:int) -> Flow:
     return Flow { srcs, cutoff, pops, dist, next }
 
 def solve(srcs:[int], cutoff:int, k:int) -> Flow:
-    if road.length: return solve_roads(srcs, cutoff, k)
+    if nav_area.length: return solve_areas(srcs, cutoff, k)
     let w = W
     let h = H
     let n = w * h
@@ -274,8 +274,8 @@ def clear_path(ax:int, ay:int, bx:int, by:int, r:int, k:int) -> bool:
 
 // The furthest of the next n cells down field f from `cell` a body of radius r at (x, y) walks to
 // in a straight line; -2 - the last clear cell if the walk reached a source.
-// Whether a walker on the cell keeps to the road's middle there (a road kind with `middle`, #129).
-def on_middle(cell:int) -> bool: return road.length > 0 and road[cell] > 0 and rd_middle[road[cell] - 1] == 1
+// Whether a walker on the cell keeps to its area's middle there (an area_centre area, #129).
+def on_centre(cell:int) -> bool: return nav_area.length > 0 and nav_area[cell] > 0 and area_centre[nav_area[cell] - 1] == 1
 
 def ahead(f:Flow, cell:int, x:int, y:int, n:int, r:int, k:int) -> int:
     let room = roomy[k]
@@ -308,8 +308,8 @@ def ahead(f:Flow, cell:int, x:int, y:int, n:int, r:int, k:int) -> int:
         if not clear and not clear_walk(walk, room, w, h, x, y, gx * TILE + TILE / 2, gy * TILE + TILE / 2, r):
             break
         best = c
-        if on_middle(cell): break  // (down a road's middle: the next tile's centre, then the one after: #129)
-        if road.length and road[c] != road[cell]: break  // (on a road it looks ahead only along it, so it keeps to it; off one, only as far as where it joins: #51)
+        if on_centre(cell): break  // (down a centred area's middle: the next tile's centre, then the one after: #129)
+        if nav_area.length and nav_area[c] != nav_area[cell]: break  // (in an area it looks ahead only along it, so it keeps to it; out of one, only as far as where it starts: #51)
         c = nxt[c]
     return best
 
