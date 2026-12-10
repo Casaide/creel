@@ -455,3 +455,10 @@ var jb_res = []::int
 var jb_n = []::int
 var jb_phase = []::int
 var jb_want = []::int    // 1: the job answers a want (0: a workshop's goods on their way to a store)
+
+// Roads as a save from before #268 holds them, before road kinds became core's navigation areas (nav_area, area_*):
+// saved_pad moves them over, so they're only ever filled by loading such a save.
+var road = []::int
+var rd_pct = []::int
+var rd_cost = []::int
+var rd_middle = []::int

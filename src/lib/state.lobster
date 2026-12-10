@@ -277,12 +277,14 @@ var bt_line = []::int
 var bt_name = []::string
 var map_version = 0  // bumped on every cell change (SimMap.version; the bots' reach relabels)
 
-var rd_pct = []::int  // and a walker's speed on it, per cent
-var rd_cost = []::int  // and a path's cost to cross it, per cent of open ground's: how much paths keep to it (#129)
-var rd_middle = []::int  // and 1 if walkers on it go tile centre to tile centre down its middle, never cutting off it
-var road = []::int  // per cell: 0, or 1 + the road kind on it; empty until the first road is laid (#51)
-var step_s = []::int  // per cell, with roads on the map: the flow field's cost to cross it straight (10, less on a road)
-var step_d = []::int  // and diagonally (14, less on a road)
+// Navigation areas (lib/map's set_area, #268): as a navmesh's area types, an area makes crossing a cell cost more or
+// less and walkers on it faster or slower (the strategy addon's roads are areas). Empty until the first is set.
+var area_speed = []::int   // per area: a walker's speed on it, per cent (flyers ignore areas)
+var area_cost = []::int    // per area: a path's cost to cross it, per cent of open ground's: how much paths keep to it (#129)
+var area_centre = []::int  // per area: 1 if walkers on it go tile centre to tile centre, never cutting off it
+var nav_area = []::int     // per cell: 0, or 1 + its area
+var step_s = []::int  // per cell, with areas on the map: the flow field's cost to cross it straight (10 on open ground)
+var step_d = []::int  // and diagonally (14 on open ground)
 var next_id = 0
 
 // Whether unit i is inside a building now, out of the crowd and not drawn: one a pack's rule put inside (hc: inside_col()),
