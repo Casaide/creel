@@ -9,7 +9,6 @@
   "modules": [
     "addons/strategy/game/walk.lobster",
     "addons/strategy/gen/modes.lobster",
-    "addons/strategy/gen/scenario_out.lobster",
     "addons/strategy/gen/setup.lobster",
     "addons/strategy/gen/start.lobster",
     "addons/strategy/lib/abilities.lobster",
