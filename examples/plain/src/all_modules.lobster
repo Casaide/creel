@@ -55,7 +55,6 @@ import gen.datalib
 import lua.parse
 import gen.mods
 import gen.setup
-import gen.modes
 import gen.start
 import lua.lua
 import lua.api

@@ -1,7 +1,7 @@
 // ------------------------------------------------------------------ the UI's look and widgets (src/view/ui/theme.gd, ui_box.gd, ui_materials.gd)
 // One small layer every screen draws through, so the Lobster quirks are dealt with once: the
 // look from data/ui.json (the "timber" direction: carved wood faces in bronze frames, lit from the
-// top left, studs on the corners) and a culture's `ui` block over it; boxes (raised, flat, sunk),
+// top left, studs on the corners) and a theme's blocks over it (ui_theme_add); boxes (raised, flat, sunk),
 // buttons (hover, pressed, focus, the primary one), and text queued and drawn last (a shape drawn
 // after text comes out wrong in this build). Immediate mode: a screen calls ui_button(...) each
 // frame and gets true on the frame it's pressed (a click, or A on the pad's focus). The pad moves
@@ -137,7 +137,7 @@ SHADER uimat
         vec2 p = vec2(gl_FragCoord.x, win_h - gl_FragCoord.y) / px;
         frag_color = vec4(uipaint(mcol.rgb, int(kind + 0.5), p), mcol.a);
 
-// any shape, its colour per vertex (the banners' cloth, the stages' turf fading at its edges)
+// any shape, its colour per vertex (a cloth, turf fading at its edges)
 SHADER uimatv
     VERTEX
         INPUTS apos:4 acolor:4
@@ -174,9 +174,6 @@ class UiLook:
     panel_mat = 0
     button_mat = 0
     primary_mat = 11
-    ornament = "sun"        // the crest (icons/crest_<ornament>.png)
-    banner = "swallowtail"  // the cut of a race's banner (src/view/ui/ui_banner.gd)
-    cloth = float4_1        // the banner's cloth (the culture's first cloth colour)
 
 var ui_look = UiLook { float4_1, float4_1, float4_1, float4_1, float4_1, float4_1, float4_1, float4_1, float4_1, float4_1 }
 var ui_ready = false
@@ -187,19 +184,33 @@ def hex4(h:string) -> float4:
     def byte(i:int) -> float: return float(string_to_int(s.substring(i, 2), 16)) / 255.0
     return float4 { byte(0), byte(2), byte(4), 1.0 }
 
-// The look: the direction in data/ui.json, a culture's `ui` block over it (families.json) if given.
-// Each culture's look is made once (ui_look_of); ui_use puts one in place for what's drawn next.
-let ui_looks = dictionary<string, UiLook>(32)
+// The look: a direction in data/ui.json (its "direction", else "timber"), with a theme's blocks over it. A game names
+// its themes and says what each lays over the direction (ui_theme_add, at import); "" is the direction alone.
+// Each theme's look is made once (ui_look_of); ui_use puts one in place for what's drawn next.
+def ui_theme_fn(theme:string) -> JV
 
-def ui_look_of(culture:string) -> UiLook:
-    let had = ui_looks.get(culture)
-    if had: return had
+class UiTheme:
+    name:string
+    over:ui_theme_fn
+
+var ui_themes = []::UiTheme  // not state: filled at import (ui_theme_add)
+
+def ui_theme_add(name:string, over:ui_theme_fn):
+    if (find(ui_themes): _.name == name) < 0: ui_themes.push(UiTheme { name, over })
+
+// A theme's direction: ui.json's, each registered theme's block for it laid over in turn.
+def ui_dir_of(theme:string) -> JV:
     let d = lib_data("ui.json")
     var dir = at(at(d, "directions"), gstr(d, "direction", "timber"))
-    let fam = if culture != "" and has(lib_families, culture): family(culture) else: jobj()
-    if culture != "":
-        let cu = gobj(fam, "ui")
-        if cu.keys.length: dir = mod_merge(dir, cu)
+    if theme != "":
+        for(ui_themes) t:
+            let f = t.over
+            let cu = f(theme)
+            if cu.keys.length: dir = mod_merge(dir, cu)
+    return dir
+
+// A look from one direction object: its colours and each role's material.
+def ui_look_dir(dir:JV) -> UiLook:
     def c(k:string, f:string) -> float4: return hex4(gstr(dir, k, f))
     let lk = UiLook { c("frame_colour", "#9a7438"), c("colour", "#4a3220"), c("button_colour", "#6a4a2c"), c("primary_colour", "#7a2a18"),
                       c("well", "#17110b"), c("accent", "#f2c94c"), c("text", "#f4e9cf"), c("dim", "#c4b493"), c("title", "#f6d77a"), c("metal", "#c09048") }
@@ -207,17 +218,21 @@ def ui_look_of(culture:string) -> UiLook:
     lk.panel_mat = ui_material(gstr(dir, "panel", "wood"))
     lk.button_mat = ui_material(gstr(dir, "button", "wood"))
     lk.primary_mat = ui_material(gstr(dir, "primary", "lacquer"))
-    lk.ornament = gstr(dir, "ornament", "sun")
-    lk.banner = gstr(dir, "banner", "swallowtail")
-    let cloth = glist(fam, "cloth")
-    lk.cloth = if cloth.length: hex4(as_str(cloth[0])) else: lk.face * float4 { 1.15, 1.15, 1.15, 1.0 } + float4 { 0.06, 0.06, 0.06, 0.0 }
-    ui_looks.set(culture, lk)
+    return lk
+
+let ui_looks = dictionary<string, UiLook>(32)
+
+def ui_look_of(theme:string) -> UiLook:
+    let had = ui_looks.get(theme)
+    if had: return had
+    let lk = ui_look_dir(ui_dir_of(theme))
+    ui_looks.set(theme, lk)
     return lk
 
 def ui_use(lk:UiLook): ui_look = lk
 
-def ui_setup(culture:string):
-    ui_look = ui_look_of(culture)
+def ui_setup(theme:string):
+    ui_look = ui_look_of(theme)
     if not ui_ready:
         fatal(gl.load_materials(UI_SHADERS, true))
         ui_ready = true

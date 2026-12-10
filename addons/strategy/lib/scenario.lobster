@@ -11,7 +11,7 @@ def kit_state_hash() -> int:
     h = mix(h, next_id)
     h = mix(h, next_group)
     for(field_keys) k: h = mix(h, k)
-    for(road) v, c:  // (#51)
+    for(nav_area) v, c:  // (roads: core's navigation areas, #51)
         if v > 0: h = mix(h, c * 8 + v)
     for(hook_unit_cols) col:
         for(col) v: h = mix(h, v)
@@ -334,8 +334,7 @@ def load_extras():
         o += 10 + n
     r_splash_friend_pct = extra("combat2")[0]
     let m2 = extra("match2")
-    wonder_hold = m2[0]
-    mode_hold = m2[1]
+    wonder_hold = m2[0]  // (the second is a game's own: its match rules read it with extra("match2"))
     let wd = extra("wonders")
     let nw = wd.length / 3
     wonder_ids = wd.slice(0, nw)

@@ -113,6 +113,12 @@ units bake as before.
 - **Ground you can work** (`terrain.json`): a terrain with `"resource"`, `"amount"` and `"depleted"` is gathered with
   `CMD_GATHER` and turns into the `depleted` terrain when it is used up. Trees are the usual case; anything that
   should be cleared by work can use it.
+- **How ground and props look** (`terrain.json`, iso addon, #237): `"mask"` (`water`, `swamp`, `growth`, `rock`) and
+  `"mask_weight"` (default 1) blend a terrain into the ground's masks; `"under"` (`woods`, `stone`, `ford`) and
+  `"under_weight"` lay a forest floor, scree or a stony bed under its prop; `"stage_at"` draws its prop in stages as it's
+  used up, nearly gone below that per cent left. A terrain with none of them gets no mask and an unstaged prop.
+- **A gatherer's pose** (`resources.json`, iso addon, #237): a good's `"work_pose"` names the work animation
+  (`work_<pose>`) of a unit gathering it; default `forage`.
 - **A model held along the hand** (`view/voxel`, `gear.json`): a gear shape `{ "model": ..., "at": ..., "to": ...,
   "side": [x, y, z] }` turns the model so its +x points along `side` (in the hold's frame) and its +z is x cross y.
   Without `side` the model's x is the frame's first axis, so a model can't lie along it; with `side` a long gun's
@@ -124,6 +130,20 @@ units bake as before.
   is wide anywhere along it, so it lies against the barrel rather than through it. The rider's `"seat": { "legs":
   [thigh, shin] }` sets how long they are, in body units (default `[6.7, 5.0]`, as before). Smyana's men use
   `[9.0, 8.5]` so their feet hang below the horse's belly.
+
+## The UI's look
+
+Set from the game's data, `data/ui.json`, read by `game/ui`: `"directions"` holds named looks and `"direction"` picks
+one (default `"timber"`). A direction's keys:
+
+| Key | What it is |
+|---|---|
+| `frame_colour`, `colour`, `button_colour`, `primary_colour`, `well`, `accent`, `text`, `dim`, `title`, `metal` | Colours as `#rrggbb`: the frames, the panels' faces, buttons, the primary button, sunk wells, highlights, text, quiet text, titles, studs. |
+| `frame`, `panel`, `button`, `primary` | Each role's painted material: one of wood, bronze, gold, iron, marble, stone, sandstone, parchment, felt, leather, reed, lacquer, bone. |
+
+A game can lay its own blocks over the direction by a theme name: `ui_theme_add(name): theme -> JV` at import, then
+`ui_setup(theme)` or `ui_look_of(theme)`. `ui_dir_of(theme)` gives the merged direction, for any keys of the game's
+own, and `ui_look_dir(dir)` makes a look from any direction object. Theme `""` is the direction alone.
 
 ## Sounds
 

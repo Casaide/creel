@@ -72,9 +72,9 @@ def setup_world(seed_value:int, map_id:string, sides:[JV], rules:JV, team_ids:[i
     r_doors = if gbool(ec, "doors", false): 1 else: 0
     r_carrier_slots = gstrs(ec, "carriers")
     rd_names = map(glist(ec, "roads")): gstr(_, "name", "")
-    rd_pct = map(glist(ec, "roads")): gint(_, "speed_pct", 100)
-    rd_cost = map(glist(ec, "roads")): gint(_, "cost_pct", 10000 / max(1, gint(_, "speed_pct", 100)))  // (as quick to cross as it is to walk, unless it says)
-    rd_middle = map(glist(ec, "roads")): if gbool(_, "middle", false): 1 else: 0
+    area_speed = map(glist(ec, "roads")): gint(_, "speed_pct", 100)  // (each road kind is a navigation area of core's)
+    area_cost = map(glist(ec, "roads")): gint(_, "cost_pct", 10000 / max(1, gint(_, "speed_pct", 100)))  // (as quick to cross as it is to walk, unless it says)
+    area_centre = map(glist(ec, "roads")): if gbool(_, "middle", false): 1 else: 0
     r_carry = as_int(at(ec, "carry"))
     r_queue_max = as_int(at(ec, "queue_max"))
     r_pop_max = as_int(at(ec, "pop_max"))
@@ -122,8 +122,7 @@ def setup_world(seed_value:int, map_id:string, sides:[JV], rules:JV, team_ids:[i
         retype(p)
         tech_refresh(p)
     setup_starts()
-    mode_hold = -1
-    setup_mode()  // (gen/modes.lobster: Fortress, Siege)
+    setups_run()  // (a game's own steps: setup_add, lib/match)
     if gbool(rules, "animals", false): place_animals()
     for(np) p:
         defeated.push(0)

@@ -11,7 +11,23 @@ var wonder_hold = 0         // ticks a Wonder must stand (0: no Wonder victory)
 var wonder_ids = []::int    // standing finished Wonders, in id order
 var wonder_since = []::int  // the tick each was finished
 var wonder_owners = []::int
-var mode_hold = -1  // the Siege mode: hold ticks (0: no time limit); -1: no such mode
+
+// A game's own steps at a match's setup (setup_add: once the players' starts are placed, before the animals, the
+// match's bookkeeping, the bridges and the fog), and its own defeat and win rules (match_rule_add: run with the match's
+// checks, before a town-less player is out). Each is filled as the game's modules are imported, in that order.
+var setup_steps = []::System  // not state: filled at import (setup_add)
+var match_rules = []::System  // not state: filled at import (match_rule_add)
+
+def setup_add(name:string, owner:string, run:system_fn):
+    if (find(setup_steps): _.name == name) < 0: setup_steps.push(System { name, owner, run })
+
+def setups_run():
+    for(setup_steps) s:
+        let f = s.run
+        f()
+
+def match_rule_add(name:string, owner:string, run:system_fn):
+    if (find(match_rules): _.name == name) < 0: match_rules.push(System { name, owner, run })
 
 def towns(p:int) -> int:
     var n = 0
@@ -25,13 +41,6 @@ def has_anything(p:int) -> bool:
     for(b_id.length) b:
         if b_owner[b] == p: return true
     return false
-
-// Modes.tick: the Siege mode's attackers.
-def mode_tick():
-    if mode_hold < 0: return
-    let over = mode_hold > 0 and tick >= mode_hold
-    for(num_players) p:
-        if defeated[p] == 0 and teams[p] != teams[0] and (over or not has_anything(p)): defeated[p] = tick + 1
 
 // Match._wonders: true when a Wonder won the match here.
 def wonders() -> bool:
@@ -57,7 +66,9 @@ def wonders() -> bool:
 
 def match_tick():
     if winner >= 0 or tick % CHECK_EVERY != 0: return
-    mode_tick()
+    for(match_rules) r:
+        let f = r.run
+        f()
     for(num_players) p:
         if defeated[p] == 0 and started_with_town[p] == 1 and towns(p) == 0: defeated[p] = tick + 1
     if wonders(): return

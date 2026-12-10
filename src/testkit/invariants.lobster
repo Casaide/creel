@@ -42,12 +42,8 @@ def inv_columns() -> string:
     let m = b_id.length
     for(building_columns()) col, k:
         if col.length != m: return "building column {k} has {col.length} rows, b_id {m}"
-    if b_make.length != m: return "b_make has {b_make.length} rows, b_id {m}"
-    for([ b_queue, b_inside, b_hold, b_want, b_resv, b_coming, b_site ]) col, k:
+    for([ b_queue, b_inside ]) col, k:
         if col.length != m: return "building list {k} has {col.length} rows, b_id {m}"
-    let jn = jb_id.length
-    for([ jb_unit, jb_from, jb_to, jb_res, jb_n, jb_phase, jb_want ]) col, k:
-        if col.length != jn: return "job column {k} has {col.length} rows, jb_id {jn}"
     return ""
 
 // Ids rising (looked up by binary search) and so never twice.
@@ -56,8 +52,6 @@ def inv_ids() -> string:
     if i >= 0: return "unit {u_id[i]} out of order after {u_id[i - 1]}"
     let b = inv_sorted(b_id)
     if b >= 0: return "building {b_id[b]} out of order after {b_id[b - 1]}"
-    let j = inv_sorted(jb_id)
-    if j >= 0: return "job {jb_id[j]} out of order after {jb_id[j - 1]}"
     return ""
 
 def inv_on_map() -> string:
@@ -77,28 +71,6 @@ def inv_carry() -> string:
         if carry < 0: return "unit {uid} carries {carry}"
         if kind < 0 or kind > resource_names.length: return "unit {uid} carries resource {kind - 1}"
         if carry > 0 and kind == 0: return "unit {uid} carries {carry} of nothing"
-    return ""
-
-def inv_stock() -> string:
-    for(stock) per, r:
-        for(per) n, p:
-            if n < 0: return "player {p} has {n} {if r < resource_names.length: resource_names[r] else: string(r)}"
-    return ""
-
-// A building holds, wants, has on its way and keeps for carriers never below nothing. (What it keeps for carriers may
-// be more than it holds: a cost paid from a store can take goods kept for a carrier, who then takes what's left.)
-def inv_holds() -> string:
-    for(b_id) bid, b:
-        for([ b_hold[b], b_want[b], b_resv[b], b_coming[b], b_site[b] ]) xs, k:
-            for(xs) n, r:
-                if n < 0: return "building {bid}\'s {[ "hold", "want", "resv", "coming", "site" ][k]} of resource {r} is {n}"
-    return ""
-
-// A carrier's job always has its carrier, and what it moves is more than nothing.
-def inv_jobs() -> string:
-    for(jb_id) jid, j:
-        if index_of(jb_unit[j]) < 0: return "job {jid} has no carrier (unit {jb_unit[j]} is gone)"
-        if jb_n[j] <= 0: return "job {jid} moves {jb_n[j]}"
     return ""
 
 def inv_stuck() -> string:
@@ -121,23 +93,30 @@ def inv_pack() -> string:
         if why == "" and pk.view_error != "": why = "{pk.id}\'s invariants failed: {pk.view_error}"
     return why
 
-def inv_check(name:string) -> string:
+// Core's own check by that name ("" for one it hasn't), or -1 for a name it doesn't know.
+def inv_core(name:string) -> string, bool:
     switch name:
-        case "columns": return inv_columns()
-        case "ids": return inv_ids()
-        case "on_map": return inv_on_map()
-        case "carry": return inv_carry()
-        case "stock": return inv_stock()
-        case "holds": return inv_holds()
-        case "jobs": return inv_jobs()
-        case "stuck": return inv_stuck()
-        case "pack": return inv_pack()
-        default:
-            let k = find(invariants_added): _.name == name  // (an addon's, in its place: the strategy addon's "solid")
-            if k >= 0:
-                let f = invariants_added[k].run
-                return f()
-            return if k < 0 and (find(INV_NAMES): _ == name) >= 0: "" else: "no invariant {name}"
+        case "columns": return inv_columns(), true
+        case "ids": return inv_ids(), true
+        case "on_map": return inv_on_map(), true
+        case "carry": return inv_carry(), true
+        case "stuck": return inv_stuck(), true
+        case "pack": return inv_pack(), true
+        default: return "", false
+
+// A check by name: core's, then each addon's of that name (an addon adds to core's "columns" and "ids" with its own
+// lists, and has its own: the strategy addon's "stock", "holds", "jobs" and "solid").
+def inv_check(name:string) -> string:
+    let why, known = inv_core(name)
+    if why != "": return why
+    var found = known or (find(INV_NAMES): _ == name) >= 0
+    for(invariants_added) a:
+        if a.name == name:
+            found = true
+            let f = a.run
+            let w = f()
+            if w != "": return w
+    return if found: "" else: "no invariant {name}"
 
 // After a tick: the first broken, "<name>: <what>", or "". (Columns first: the rest index by slot.)
 def inv_after() -> string:

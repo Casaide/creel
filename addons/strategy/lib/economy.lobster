@@ -673,7 +673,7 @@ def clear_farm(b:int):
 // stands as a bridge (#51).
 def become_road(b:int):
     let cells = footprint(b)
-    for(cells) c: set_road(c, bt_road[b_kind[b]])
+    for(cells) c: set_area(c, bt_road[b_kind[b]])  // (a road kind is a navigation area)
     if bt_bridge[b_kind[b]]: add_bridge(cells)
     set_walk_over(cells, false)
     demolish(b)

@@ -1,22 +1,16 @@
 // ------------------------------------------------------------------ DataLib (src/data_lib.gd)
-// The data contract, read once: parts by id, creatures, cultures, uniques, heroes, palettes, the
-// lexicon, resources, cost curves. It comes from packs: the game's first, then the mods gen/mods.lobster checks (mods_use).
+// The data contract, read once: parts, creatures, cultures, heroes, palettes, resources, shot looks, and what a game reads of
+// its own (pack_reader_add). It comes from packs: the game's first, then the mods gen/mods.lobster checks (mods_use).
 
 var lib_root = "data"
 var su_rules = jobj()  // the match's rules: the game's, its packs' merged over (an addon fills it as a match starts)
 var lib_pack = jobj()  // the game's manifest (data/pack.json)
-var lib_parts = jobj()
-var lib_part_ids:[string] = []  // sorted
+var lib_parts = jobj()  // parts by id (parts.json): what a recipe is made of, each with its tags
 var lib_creatures = jobj()
 var lib_families = jobj()
-var lib_uniques = jobj()
 var lib_heroes = jobj()
 var lib_palettes = jobj()
-var lib_lexicon = jobj()
-var lib_stopwords:[string] = []  // sorted
 var lib_resources:[string] = []
-let lib_curves = dictionary<string, [int]>(17)
-var lib_cands = dictionary<string, [JV]>(31)  // slot|eras -> candidates
 var lib_mods:[string] = []
 var mod_shots = jobj()  // shot looks chosen by tag (kind -> look)
 
@@ -78,6 +72,28 @@ class Pack:
     test_sources = []::string
 
 var lib_packs = []::Pack  // in load order, the game first
+
+// A game's own data contract (#336): what it reads from each pack (pack_reader_add: run as each pack is applied, after
+// the files above), and what it clears when the game's data loads again (lib_reset_add). Filled at import.
+def pack_reader_fn(p:Pack) -> void
+def lib_reset_fn() -> void
+
+class PackReader:
+    name:string
+    apply:pack_reader_fn
+
+class LibReset:
+    name:string
+    reset:lib_reset_fn
+
+var pack_readers = []::PackReader  // not state: filled at import
+var lib_resets = []::LibReset      // not state: the same
+
+def pack_reader_add(name:string, apply:pack_reader_fn):
+    if (find(pack_readers): _.name == name) < 0: pack_readers.push(PackReader { name, apply })
+
+def lib_reset_add(name:string, reset:lib_reset_fn):
+    if (find(lib_resets): _.name == name) < 0: lib_resets.push(LibReset { name, reset })
 
 def lx_no_cr(text:string) -> string:
     if find_string(text, "\r") < 0: return text
@@ -143,33 +159,19 @@ def pack_apply(p:Pack):
             if not starts_with(id, "_"): set(lib_families, id, extended(lib_families, at(fs, id)))
     let pal = pack_file(p, "palettes.json")
     if pal: lib_palettes = mod_merge(lib_palettes, pal)
-    let uq = pack_file(p, "uniques.json")
-    if uq: lib_uniques = mod_merge(lib_uniques, at(uq, "themes"))
     let hr = pack_file(p, "heroes.json")
     if hr: lib_heroes = mod_merge(lib_heroes, hr)
-    let lex = pack_file(p, "lexicon.json")
-    if lex:
-        let words = gobj(lex, "words")
-        for(words.keys) w:
-            if not starts_with(w, "_"): set(lib_lexicon, w, at(words, w))
-        for(gstrs(lex, "stopwords")) w: push_new(lib_stopwords, w)
-        lib_stopwords = sorted_strs(lib_stopwords)
     let res = pack_file(p, "resources.json")
     if res:  // (added to what the packs before it have: #90)
         for(at(res, "resources").a) r: push_new(lib_resources, as_str(at(r, "id")))
-    let cc = pack_file(p, "cost_curves.json")
-    if cc:
-        for(cc.keys) id, n:
-            if not starts_with(id, "_"): lib_curves.set(id, map(at(cc.a[n], "permille").a) v: as_int(v))
     let looks = pack_file(p, "shots.json")
     if looks:
         for(looks.keys) k:
             if has(at(looks, k), "tag"): set(mod_shots, k, at(looks, k))  // (only a look with a tag is chosen by it)
-    let kits = pack_file(p, "creature_kit.json")
-    if kits: lib_kit_parts(kits)
+    for(pack_readers) r:  // (then the game's own files: pack_reader_add)
+        let f = r.apply
+        f(p)
     if p.sig != "": lib_mods.push(p.sig)
-    lib_part_ids = sorted_strs(lib_parts.keys)
-    lib_cands = dictionary<string, [JV]>(31)
 
 // The game alone, as its pack says.
 def lib_load(root:string):
@@ -179,43 +181,17 @@ def lib_load(root:string):
     lib_parts = jobj()
     lib_creatures = jobj()
     lib_families = jobj()
-    lib_uniques = jobj()
     lib_heroes = jobj()
     lib_palettes = jobj()
-    lib_lexicon = jobj()
-    lib_stopwords = []
     lib_resources = []
     mod_shots = jobj()
     lib_mods = []
+    for(lib_resets) r:  // (the game's own data too: lib_reset_add)
+        let f = r.reset
+        f()
     let game = pack_open(gstr(manifest, "id", ""), root, manifest)
     lib_packs = [ game ]
     pack_apply(game)
-
-// Creature-kit bodies (the bears): their head and leg parts made, as CreatureKit.complete() makes
-// them. (What it fills in on the body itself, sockets, legs and poses, is for the views: 6b.)
-def lib_kit_parts(file:JV):
-    let kits = at(file, "kits")
-    for(sorted_strs(lib_parts.keys)) id:
-        let p = at(lib_parts, id)
-        if has(p, "kit"):
-            let k = at(kits, as_str(at(p, "kit")))
-            let kp = at(k, "parts")
-            let made = []::JV
-            if has(k, "head"): made.push(made_part(as_str(at(kp, "head")), "head"))
-            made.push(made_part(as_str(at(kp, "leg")), "leg"))
-            if has(kp, "hind"): made.push(made_part(as_str(at(kp, "hind")), "leg"))
-            for(made) m:
-                let mid = as_str(at(m, "id"))
-                if not has(lib_parts, mid): set(lib_parts, mid, m)
-
-def made_part(id:string, slot:string) -> JV:
-    let o = jobj()
-    set(o, "id", jstr(id))
-    set(o, "slot", jstr(slot))
-    set(o, "tags", jarr([]))
-    set(o, "stats", jobj())
-    set(o, "points", jint(0))
-    return o
 
 // Deep merge: b's keys over a's; objects merge; "+key": [...] appends to a's list at key.
 def mod_merge(a:JV, b:JV) -> JV:
@@ -324,48 +300,10 @@ def part(id:string) -> JV:
 def creature(id:string) -> JV: return at(lib_creatures, id)
 def family(id:string) -> JV: return at(lib_families, id)
 
-def curve(id:string, points:int) -> int:
-    let table = lib_curves.get(id)
-    assert table
-    assert points >= 0 and points < table.length
-    return table[points]
-
-def era_ok(p:JV, eras:[string]) -> bool:
-    if not has(p, "era"): return true
-    for(glist(p, "era")) e:
-        if has_s(eras, as_str(e)): return true
-    return false
-
-// Parts for a slot allowed in the given eras, in sorted id order (innate parts are grown, never picked).
-def candidates(slot:string, eras:[string]) -> [JV]:
-    let key = slot + "|" + concat_string(eras, ",")
-    let hit = lib_cands.get(key)
-    if hit: return hit
-    let out = []::JV
-    for(lib_part_ids) id:
-        let p = at(lib_parts, id)
-        if gstr(p, "slot", "") == slot and era_ok(p, eras) and not gbool(p, "innate", false): out.push(p)
-    lib_cands.set(key, out)
-    return out
-
-def creature_ids(flag:string) -> [string]:
-    let ids = sorted_strs(lib_creatures.keys)
-    if flag == "": return ids
-    return filter(ids) id: gbool(at(lib_creatures, id), flag, false)
-
 def architecture(race:JV) -> string:
     let c = creature(as_str(at(race, "creature")))
     let f = family(as_str(at(race, "family")))
     return gstr(c, "architecture", gstr(f, "architecture", "thatch"))
-
-// Every architecture a race can have (the creatures' and cultures', and the default), sorted.
-def all_architectures() -> [string]:
-    let out = [ "thatch" ]
-    for([ lib_creatures, lib_families ]) table:
-        for(table.keys) k:
-            let a = gstr(at(table, k), "architecture", "")
-            if a != "" and not has_s(out, a): out.push(a)
-    return sorted_strs(out)
 
 // How loud a unit's loop is with this many units making it, 0 to 1: the first is clearly heard, more add less and less,
 // and past a dozen they add nothing (#182).

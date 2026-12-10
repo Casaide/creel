@@ -448,7 +448,7 @@ var ground_shore_soft = 0.0  // more than 0: no sand at the shore, the ground sl
 var ground_water_shallow = float3 { 0.310, 0.541, 0.549 }  // the water's colour at its edge, and where it's deep
 var ground_water_deep = float3 { 0.141, 0.314, 0.416 }
 var ground_water_ripples = 0.0  // 0: a calm water's few glints; toward 1: a running stream's white dabs all along it
-var prop_tex:resource<texture>? = nil  // the ground under props (prop_channel)
+var prop_tex:resource<texture>? = nil  // the ground under props (terrain.json "under")
 var mask_bytes = []::int               // the masks as Godot's image holds them (RGBA bytes, MASK_K a tile)
 var paths_tex:resource<texture>? = nil
 var arc_tex:resource<texture>? = nil
@@ -482,37 +482,21 @@ def ground_atlas() -> resource<texture>:
         ground_atlas_tex = gl.load_texture("../data/ground/atlas.png", texture_format_clamp | texture_format_nomipmap | texture_format_nearest_mag | texture_format_nearest_min)
     return assert ground_atlas_tex
 
-def mask_channel(name:string) -> int:
-    return switch name:
-        case "water", "shallows", "river", "deep_river", "ford": 0
-        case "swamp": 1
-        case "reeds", "tree", "stump": 2
-        case "rock": 3
-        default: -1
+// How each terrain lies on the ground (terrain.json, #237): its mask, `mask` (water, swamp, growth: reeds and woods,
+// rock) at `mask_weight`, and the ground under its prop, `under` (D-242, blurred as the masks are into prop_tex: woods, a
+// forest floor; stone, scree; ford, a stony bed under shallow water) at `under_weight`. A terrain drawn as another's
+// ground (`ground`) takes that one's. Neither: no channel.
+let MASK_NAMES = [ "water", "swamp", "growth", "rock" ]  // build_masks' channels 0-3
+let UNDER_NAMES = [ "woods", "stone", "ford" ]           // and 4-6
 
-// The ground under the props (D-242), blurred as the masks are into prop_tex: R woods (a forest floor), G stone, gold and
-// rubble (scree), B fords (a stony bed under shallow water). Channels 4, 5 and 6 of build_masks' samples.
-def prop_channel(name:string) -> int:
-    return switch name:
-        case "tree", "stump": 4
-        case "stone", "gold", "rubble": 5
-        case "ford": 6
-        default: -1
+def look_channel(look:JV, key:string, names:[string]) -> int:
+    let n = gstr(look, key, "")
+    if n == "": return -1
+    let ch = find(names): _ == n
+    assert ch >= 0  // (terrain.json: an unknown channel)
+    return ch
 
-def prop_weight(name:string) -> float:
-    return switch name:
-        case "stump": 0.6
-        case "rubble": 0.7
-        default: 1.0
-
-def mask_weight(name:string) -> float:
-    return switch name:
-        case "shallows": 0.62
-        case "ford": 0.56
-        case "river": 0.8
-        case "tree": 0.75
-        case "stump": 0.35
-        default: 1.0
+def look_weight(look:JV, key:string) -> float: return if has(look, key): as_float(at(look, key)) else: 1.0
 
 // The masks (TerrainView.build): K samples a tile, each the weight of its terrain's channel, box
 // blurred five times, as bytes.
@@ -521,14 +505,16 @@ def build_masks():
     let h = H * MASK_K
     let a = map(w * h * MASK_CH): 0.0
     let tj = gobj(lib_data("terrain.json"), "terrain")
-    let drawn_as = map(tr_names) n: gstr(gobj(tj, n), "ground", n)  // (a pack's terrain drawn as another's ground, terrain.json "ground", #140)
+    let ground_looks = map(tr_names) n: gobj(tj, gstr(gobj(tj, n), "ground", n))  // (a pack's terrain drawn as another's ground, terrain.json "ground", #140)
+    let mask_ch = map(ground_looks) l: look_channel(l, "mask", MASK_NAMES)
+    let mask_w = map(ground_looks) l: look_weight(l, "mask_weight")
+    let under_ch = map(ground_looks) l: look_channel(l, "under", UNDER_NAMES)
+    let under_w = map(ground_looks) l: look_weight(l, "under_weight")
     for(h) y:
         for(w) x:
-            let name = drawn_as[terrain[(y / MASK_K) * W + x / MASK_K]]
-            let ch = mask_channel(name)
-            if ch >= 0: a[(y * w + x) * MASK_CH + ch] = mask_weight(name)
-            let pc = prop_channel(name)
-            if pc >= 0: a[(y * w + x) * MASK_CH + pc] = prop_weight(name)
+            let t = terrain[(y / MASK_K) * W + x / MASK_K]
+            if mask_ch[t] >= 0: a[(y * w + x) * MASK_CH + mask_ch[t]] = mask_w[t]
+            if under_ch[t] >= 0: a[(y * w + x) * MASK_CH + 4 + under_ch[t]] = under_w[t]
     let b = map(w * h * MASK_CH): 0.0
     for(5):
         for(h) y:
