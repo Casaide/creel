@@ -291,8 +291,10 @@ def mcp_cell(q:JV) -> string, JV:
     o.set("cy", jint(cy))
     o.set("area", jint(if nav_area.length: nav_area[c] else: 0))
     o.set("occupied", jint(if c < occupied.length: occupied[c] else: 0))
-    o.set("amount", jint(if c < amount.length: amount[c] else: 0))
-    o.set("resource", jint(if c < amount.length: res_at(c) else: -1))
+    for(columns_added) col:  // (an addon's per-cell columns: the strategy addon's amount and resource)
+        if col.per == "cell":
+            let f = col.get
+            o.set(col.name, jint(f(c)))
     return "", o
 
 def mcp_names() -> JV:
@@ -464,7 +466,7 @@ def mcp_entity(q:JV) -> string, JV:
     else: o.set("body", mcp_body(body_index(id)))
     return "", o
 
-// One column across the match: each unit's, building's, body's or player's value (ids to pick some), at most limit.
+// One column across the match: each unit's, building's, body's, player's or cell's value (ids to pick some), at most limit.
 def mcp_column(q:JV) -> string, JV:
     let name = gstr(q, "name", "")
     let per = gstr(q, "per", "unit")
@@ -472,7 +474,7 @@ def mcp_column(q:JV) -> string, JV:
     let known = exists(columns_all()) c: c.per == per and c.name == name
     if not known:
         return "no {per} column \"{name}\" (creel_schema lists them)", jnull()
-    let ids = if per == "unit": u_id elif per == "building": b_id elif per == "body": bd_id else: map(num_players) p: p
+    let ids = if per == "unit": u_id elif per == "building": b_id elif per == "body": bd_id elif per == "cell": map(W * H) c: c else: map(num_players) p: p
     let out = []::JV
     for(ids) id, slot:
         if out.length < limit and mcp_wanted(q, "ids", id) and (per != "body" or bd_alive[slot] != 0):
@@ -481,7 +483,7 @@ def mcp_column(q:JV) -> string, JV:
     let o = jobj()
     o.set("per", jstr(per))
     o.set("name", jstr(name))
-    o.set("values", jarr(out))  // [id (a player's number for per player), value]
+    o.set("values", jarr(out))  // [id (a player's number for per player, a cell's index for per cell), value]
     return "", o
 
 def mcp_bodies(q:JV) -> JV:

@@ -5,6 +5,7 @@
 // is an error in the pack, never a crash. A game calls the lua_<hook> functions from its own hooks (examples/plain).
 
 import lib.kit_state  // (the kit's own state, #268)
+import lib.kit_map    // (resources on the map, #342)
 import lua.lua
 import lua.process
 import lua.core_api
