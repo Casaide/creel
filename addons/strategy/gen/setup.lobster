@@ -3,8 +3,8 @@
 // itself up: the map (SimMap.load_id), the rules' numbers, unit types (World._make_type, the
 // animals'), the attack classes (Combat.setup), building types, ages and research (Tech), every
 // line's steps, the race's bonuses, then the starts (Economy.setup), animals (seeded), bridges,
-// heroes, the match and the fog. What export.gd writes for the same match, scenario_text writes
-// back (scenario_out.lobster), so the two can be compared token by token.
+// heroes, the match and the fog. (A game can write the result back as scenario tokens to compare it with
+// another build's start.)
 import lib.kit_state  // (the kit's own state, #268)
 
 let SPEED_SCALE = 5

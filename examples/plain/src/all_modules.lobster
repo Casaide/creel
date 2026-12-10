@@ -82,8 +82,8 @@ import game.fog_look
 import game.ground
 import game.doodads
 import game.fx
-import game.topbar_fit
 import game.edge_scroll
+import game.text_fit
 import game.ui
 import game.view_state
 import game.text_cache
@@ -110,7 +110,6 @@ import game.match_loop
 import game.controls
 import game.order_marks
 import game.hud_kit
-import game.cursor_images
 import loop
 import strategy  // (the addons install themselves: after every module their systems reach)
 import visibility
