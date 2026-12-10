@@ -328,6 +328,20 @@ def field_for(key:int) -> Flow?:
     if not queued: field_queue.push(key)
     return nil
 
+// The flow field to `cell` in lane k now: the cached one, or solved this moment and cached under the key field_for uses
+// (FIELD_CELL), for a caller that can't wait for the step's paths stage (an AI routing a body as it gives an order, #343).
+def field_now(cell:int, k:int) -> Flow:
+    let key = cell * LANES * 4 + FIELD_CELL * LANES + k
+    let n = field_index(key)
+    if n >= 0: return field_vals[n]
+    let f = solve([ cell ], INF, k)
+    field_keys.push(key)
+    field_vals.push(f)
+    if field_keys.length > max(24, FIELD_CACHE * num_players):
+        field_keys.remove(0)
+        field_vals.remove(0)
+    return f
+
 def solve_queued():
     var spent = 0
     while field_queue.length > 0 and (spent == 0 or spent < SOLVE_BUDGET):

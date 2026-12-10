@@ -426,4 +426,24 @@ world_new(10, 10, 2)
 world_new(10, 10, 2)
 check(roomy.length == walks.length and tight.length == walks.length, "a new world has one roomy grid a lane: {roomy.length}")
 
+// ---- navigation areas on a free-moving map (#343): read at a point, a field now that goes round a dear one, and gone
+// in the next world
+world_new(10, 10, 2)
+check(area_at(5000, 5000) == -1, "no areas yet")
+area_speed = [ 50 ]
+area_cost = [ 5000 ]
+area_centre = [ 0 ]
+for(8) y: set_area(y * 10 + 5, 0)  // (a dear strip down x = 5, open at the foot)
+check(area_at(5500, 3200) == 0 and area_at(4900, 3200) == -1 and area_at(-1, 0) == -1, "area_at reads the area under a point")
+let fnow = field_now(9, 0)
+check(field_now(9, 0) == fnow and field_index(9 * LANES * 4 + FIELD_CELL * LANES) >= 0, "field_now caches under field_for\'s key")
+var walk = 0  // (from the far side of the strip, down the field to the goal: round the strip's foot, not through it)
+var crossed = 0
+while walk != 9 and fnow.next[walk] >= 0:
+    if nav_area[walk] != 0: crossed++
+    walk = fnow.next[walk]
+check(walk == 9 and crossed == 0, "the field goes round a dear area: {crossed} of its cells crossed")
+world_new(10, 10, 2)
+check(nav_area.length == 0 and step_s.length == 0 and area_at(5500, 3200) == -1, "a new world has none of the last one\'s areas")
+
 print "test_primitives: {passes} passed, {fails} failed"

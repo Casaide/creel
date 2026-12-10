@@ -343,6 +343,7 @@ def world_new(w:int, h:int, players:int):
     lost = map(players): 0
     walks = [ map(cells): 1 ]
     speed_pct = [ map(cells): 100 ]
+    speed_row = [ [ 100 ] ]  // (its one terrain at full speed, so an area set on it has a speed to scale, #343)
     terrain = zeros(cells)
     amount = zeros(cells)
     occupied = zeros(cells)
@@ -355,6 +356,9 @@ def world_new(w:int, h:int, players:int):
     opaque = zeros(cells)
     gate = zeros(cells)
     pool = map(cells): -1
+    nav_area = []  // (no navigation areas till the game sets one: the kinds, area_*, are its rules and stay, #343)
+    step_s = []
+    step_d = []
     tr_walk = [ 1 ]
     tr_move = [ (1 << NUM_CLASSES) - 1 ]
     tr_res = [ 0 ]

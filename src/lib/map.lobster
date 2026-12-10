@@ -277,6 +277,11 @@ def set_area(cell:int, k:int):
     field_keys = []
     field_vals = []
 
+// The navigation area at world point (x, y), or -1 for none (for a body that moves freely over the map, #343).
+def area_at(x:int, y:int) -> int:
+    if not nav_area.length or x < 0 or y < 0 or x >= W * TILE or y >= H * TILE: return -1
+    return nav_area[cell_of(x, y)] - 1
+
 // A cell's terrain changed: its speed for each movement class follows (GDScript looks it up from the terrain each time;
 // a carcass left in a swamp no longer kept the swamp's speed).
 def set_cell_terrain(cell:int, k:int):
