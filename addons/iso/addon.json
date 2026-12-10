@@ -10,6 +10,7 @@
   "modules": [
     "addons/iso/game/controls.lobster",
     "addons/iso/game/doodads.lobster",
+    "addons/iso/game/fx.lobster",
     "addons/iso/game/ground.lobster",
     "addons/iso/game/levels.lobster",
     "addons/iso/game/match_loop.lobster",
@@ -18,7 +19,8 @@
     "addons/iso/game/relief.lobster",
     "addons/iso/game/voxel_units.lobster",
     "addons/iso/game/world_draw.lobster",
-    "addons/iso/game/world_view.lobster"
+    "addons/iso/game/world_view.lobster",
+    "addons/iso/gen/shot_looks.lobster"
   ],
   "systems": [],
   "status": "moved",

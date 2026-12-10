@@ -12,7 +12,6 @@ var lib_heroes = jobj()
 var lib_palettes = jobj()
 var lib_resources:[string] = []
 var lib_mods:[string] = []
-var mod_shots = jobj()  // shot looks chosen by tag (kind -> look)
 
 def any_in(xs:[string], ys:[string]) -> bool: return exists(xs) x: has_s(ys, x)
 
@@ -175,10 +174,6 @@ def pack_apply(p:Pack):
     let res = pack_file(p, "resources.json")
     if res:  // (added to what the packs before it have: #90)
         for(at(res, "resources").a) r: push_new(lib_resources, as_str(at(r, "id")))
-    let looks = pack_file(p, "shots.json")
-    if looks:
-        for(looks.keys) k:
-            if has(at(looks, k), "tag"): set(mod_shots, k, at(looks, k))  // (only a look with a tag is chosen by it)
     for(pack_readers) r:  // (then the game's own files: pack_reader_add)
         let f = r.apply
         f(p)
@@ -195,7 +190,6 @@ def lib_load(root:string):
     lib_heroes = jobj()
     lib_palettes = jobj()
     lib_resources = []
-    mod_shots = jobj()
     lib_mods = []
     for(lib_resets) r:  // (the game's own data too: lib_reset_add)
         let f = r.reset

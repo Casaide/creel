@@ -4,7 +4,9 @@
 // rising off a healed unit. A building that falls leaves its ruin under a cloud of pixel dust; the
 // ruin is only decoration (D-172): it burns out, fades after a while, and goes at once when something
 // is built over it (drawn in game/town.lobster). Canvas units (Godot's), drawn under a 1.5 scale.
-// Cosmetic, so Lobster's own random numbers.
+// Cosmetic, so Lobster's own random numbers. The iso addon's since #348 (it was core's); the looks are gen/shot_looks.
+
+import gen.shot_looks
 
 // A shot's own impact: sparks lines thrown out from the hit, fading.
 class HitLook:
