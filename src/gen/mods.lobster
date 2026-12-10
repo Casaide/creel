@@ -9,7 +9,6 @@
 let mod_roots = [ "../mods", "../mods_private" ]  // (a later folder's copy of a mod wins)
 let MOD_DATA_FILES = [ "parts.json", "creatures.json", "families.json", "palettes.json", "lexicon.json", "shots.json", "buildings.json", "tech.json", "ai.json", "audio.json", "atmosphere.json", "resources.json", "terrain.json", "heroes.json" ]
 let MOD_DATA_DIRS = [ "rules", "maps", "voxel" ]
-let MOD_BASE_ERAS = [ "bronze", "medieval", "gunpowder" ]
 
 var mods_refused = dictionary<string, string>(8)
 let AUDIO_DIR = "../assets/audio"
@@ -213,60 +212,13 @@ def mod_check_match_data(d:JV) -> string:
         if not starts_with(name, "_") and gint(at(snd, name), "takes", 0) < 1: return "audio.json {name}: needs \'takes\'"
     return ""
 
-def mod_check_data(rec:Pack, eras:[string]) -> string:
+def mod_check_data(rec:Pack) -> string:
     let d = rec.data
-    let slots = []::string
-    for(lib_parts.keys) id: push_new(slots, gstr(at(lib_parts, id), "slot", ""))
-    let replaces = gstrs(rec.manifest, "replaces")
-    let new_parts = []::string
-    for(glist(d, "parts.json")) p:
-        if p.kind != J_OBJ or gstr(p, "id", "") == "": return "parts.json: a part without an id"
-        let id = gstr(p, "id", "")
-        let at_ = "parts.json {id}: "
-        if has(lib_parts, id) and not has_s(replaces, id): return at_ + "already a part (list it in the manifest\'s \'replaces\' to replace it)"
-        if not has_s(slots, gstr(p, "slot", "")): return at_ + "unknown slot \'{gstr(p, "slot", "")}\'"
-        let pts = get(p, "points")
-        if not pts or (pts.kind != J_INT and pts.kind != J_FLOAT) or as_float(pts) < 0.0: return at_ + "needs whole \'points\' (its price comes from them)"
-        let tags = get(p, "tags")
-        if not tags or tags.kind != J_ARR: return at_ + "needs \'tags\' (a list)"
-        for(gstrs(p, "era")) e:
-            if not has_s(eras, e): return at_ + "era \'{e}\' isn\'t the game\'s or in the manifest\'s \'eras\'"
-        let tier = gint(p, "tier", 1)
-        if tier < 1 or tier > 3: return at_ + "tier must be 1-3"
-        new_parts.push(id)
-    def has_part(id:string) -> bool: return has(lib_parts, id) or has_s(new_parts, id)
-    let creatures = gobj(d, "creatures.json")
-    let families = gobj(d, "families.json")
-    for(creatures.keys) id:
-        if not starts_with(id, "_"):
-            var c = at(creatures, id)
-            if has(c, "extends"):
-                if not has(lib_creatures, gstr(c, "extends", "")): return "creatures.json {id}: extends unknown creature \'{gstr(c, "extends", "")}\'"
-                c = mod_merge(at(lib_creatures, gstr(c, "extends", "")), c)
-            for([ "body", "head" ]) key:
-                if not has_part(gstr(c, key, "")): return "creatures.json {id}: its {key} \'{gstr(c, key, "")}\' isn\'t a part"
-            for(gstrs(c, "families")) f:
-                if not has(lib_families, f) and not has(families, f): return "creatures.json {id}: unknown culture \'{f}\'"
-    for(families.keys) id:
-        if not starts_with(id, "_") and has(at(families, id), "extends") and not has(lib_families, gstr(at(families, id), "extends", "")):
-            return "families.json {id}: extends unknown culture \'{gstr(at(families, id), "extends", "")}\'"
-    let words = gobj(gobj(d, "lexicon.json"), "words")
-    for(words.keys) w:
-        if not starts_with(w, "_"):
-            let e = at(words, w)
-            if has(e, "creature") and not has(lib_creatures, gstr(e, "creature", "")) and not has(creatures, gstr(e, "creature", "")):
-                return "lexicon.json \'{w}\': unknown creature \'{gstr(e, "creature", "")}\'"
-            if has(e, "family") and not has(lib_families, gstr(e, "family", "")) and not has(families, gstr(e, "family", "")):
-                return "lexicon.json \'{w}\': unknown culture \'{gstr(e, "family", "")}\'"
-            if has(e, "era") and not has_s(eras, gstr(e, "era", "")): return "lexicon.json \'{w}\': unknown era \'{gstr(e, "era", "")}\'"
-            if has(e, "era") and not has(e, "note"): return "lexicon.json \'{w}\': an era word needs a \'note\' for hosts that keep that era out"
     for(d.keys) f:
         if starts_with(f, "rules/"):
             let r = at(d, f)
             if not read_file(lib_root + "/" + f) and not has(r, "extends") and not has(r, "roster"):
                 return "{f}: neither a game rule to change, nor \'extends\' one, nor a whole rule"
-            for(append(gstrs(r, "+era"), gstrs(r, "era"))) e:
-                if not has_s(eras, e): return "{f}: unknown era \'{e}\'"
     let mshots = gobj(d, "shots.json")
     for(mshots.keys) k:
         if not starts_with(k, "_"):
@@ -300,7 +252,6 @@ def mods_use(ids:[string], roots = mod_roots) -> [string]:
             else: picked.push(rec)
     insertion_sort(picked) a, b: gint(a.manifest, "load_order", 100) < gint(b.manifest, "load_order", 100) or
         (gint(a.manifest, "load_order", 100) == gint(b.manifest, "load_order", 100) and a.id < b.id)
-    var eras = copy(MOD_BASE_ERAS)
     for(picked) rec:
         var why = ""
         for(gstrs(rec.manifest, "depends")) dep:
@@ -310,11 +261,9 @@ def mods_use(ids:[string], roots = mod_roots) -> [string]:
                 if there < 0: why = "needs the mod \'{dep_id}\' loaded before it"
                 elif want != "" and not version_ok(want, gstr(pack_mods()[there].manifest, "version", "")): why = "needs {dep_id} {want}"
         if why == "": why = mod_read(rec)
-        let with_own = append(eras, gstrs(rec.manifest, "eras"))
-        if why == "": why = mod_check_data(rec, with_own)
+        if why == "": why = mod_check_data(rec)
         if why != "": mods_refused.set(rec.id, why)
         else:
-            eras = with_own
             lib_packs.push(rec)
             pack_apply(rec)
     packs_loaded(lib_root)  // (the game's turn: what it works out from the merged data)

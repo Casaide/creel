@@ -245,20 +245,6 @@ var b_done = []::int
 var b_diag = []::int      // 0: the whole rect; 1 or 2: a diagonal gate, the cells on one diagonal of its square
 var b_queue = []::[int]   // unit type indexes, head first
 var b_inside = []::[int]  // units sheltering inside (garrison.gd): REC_SIZE ints each, by id
-var b_hold = []::[int]    // per resource: what the building holds now (stocked economies; empty in a pool one)
-var b_want = []::[int]    // per resource: still to be brought to it, not yet a carrier's job (lib/carry, #49)
-var b_resv = []::[int]    // per resource: of what it holds, how much carriers are on their way to fetch
-var b_coming = []::[int]  // per resource: on its way to it in a carrier's job
-var b_make = []::int      // ticks left of the round its recipe is making (0: idle; lib/recipes, #50)
-var b_site = []::[int]    // per resource: a stocked economy's site, what it costs (empty once built, and in a pool economy; #59)
-var jb_id = []::int       // carriers' jobs (lib/carry), by id: the carrier's id, from and to (building ids), what, how many, phase
-var jb_unit = []::int
-var jb_from = []::int
-var jb_to = []::int
-var jb_res = []::int
-var jb_n = []::int
-var jb_phase = []::int
-var jb_want = []::int    // 1: the job answers a want (0: a workshop's goods on their way to a store)
 
 // A building's column, by its id like a unit's hook column (#78).
 def hook_declare_building(name:string) -> int:
@@ -280,23 +266,6 @@ def core_building_columns() -> [[int]]: return [ b_id, b_owner, b_kind, b_cx, b_
 
 def building_columns() -> [[int]]: return append(core_building_columns(), added_columns(building_columns_added))
 
-// Shooting buildings and garrisons, per building type (buildings.json attack, garrison).
-// The market (rules economy.trade, #189): the good it's paid in (bounties too), how many make a lot, a price's step on
-// each trade and its bounds, and the share of the price a seller gets. Today's numbers are the defaults.
-let TRADE_LOT = 100
-let TRADE_STEP = 5
-let TRADE_LOW = 20
-let TRADE_HIGH = 500
-let TRADE_SELL_PCT = 75
-var r_currency = 0         // the good trade and bounties pay in (economy.trade.currency, "gold" by default; a resource)
-var r_trade_lot:int = TRADE_LOT
-var r_trade_step:int = TRADE_STEP
-var r_trade_low:int = TRADE_LOW
-var r_trade_high:int = TRADE_HIGH
-var r_trade_sell_pct:int = TRADE_SELL_PCT
-
-let DOCK_HOLDS = 8
-var r_dock_holds:int = DOCK_HOLDS  // how many a docking engine (a siege tower) carries (buildings.json garrison.dock_holds; lib/walls' riders)
 
 // Heroes (heroes.gd) and the match (match.gd).
 var winner = -1
@@ -304,48 +273,18 @@ var defeated = []::int
 
 // Building types (Economy.load_btypes), and per player what research and the race make of them.
 var bt_line = []::int
-var bt_store = []::int    // 1: what it holds counts as its owner's stock (a storehouse); stocked economies only
-var bt_road = []::int     // the road kind a road plan of this type lays when built (rules economy.roads), or -1 (#51)
-var bt_ground = []::int   // the terrain a plan of this type becomes when built (buildings.json "becomes": {"terrain"}), or -1 (#123)
-var bt_stages = []::[int]  // per type: buildings.json "stages", each its share of the build in percent then a flag per resource for the goods it uses; [] for one stage as before (#193)
-var bt_foundation = []::int  // per type: buildings.json "foundation_pct", the share of its site built with no goods; -1: the rules' foundation_pct (#192)
-var bt_drag = []::int     // 1: laid by dragging, a plan a cell, as a road is (buildings.json "drag", #123)
-var bt_bridge = []::int   // a road plan that spans water: built, it stands as a bridge (lib/bridges) (#51)
 
 var bt_name = []::string
-var bt_roles = []::int   // per type: a bit per ROLE_NAMES entry it plays (buildings.json "roles", D-192)
-
-// Building roles: what the sim and the bots look a building type up by, never its id. A farm, a pen
-// and a drop-off are known by their own fields (becomes, pen, drop_off) and need no role.
-let ROLE_NAMES = [ "hub", "housing", "trade", "barracks", "tower", "defence", "wonder" ]
-
-def role_bits(names:[string]) -> int:
-    var bits = 0
-    for(names) name:
-        let n = find(ROLE_NAMES): _ == name
-        assert n >= 0
-        bits |= 1 << n
-    return bits
-
-def has_role(k:int, role:int) -> bool: return (bt_roles[k] & role) != 0
-
-// The first building type with that role, or -1.
-def btype_with(role:int) -> int: return find(bt_roles): (_ & role) != 0
 var map_version = 0  // bumped on every cell change (SimMap.version; the bots' reach relabels)
 
-// Players' economy.
-var ages = []::int
-var pop = []::int
-var pop_cap = []::int
-var stock = []::[int]  // [resource][player]; in a stocked economy the sum of what the owner's stores hold
-var r_stocked = 0      // rules economy.model "stocked": goods sit in buildings (b_hold), not in one pool (#48)
-var rd_pct = []::int  // and a walker's speed on it, per cent
-var rd_cost = []::int  // and a path's cost to cross it, per cent of open ground's: how much paths keep to it (#129)
-var rd_middle = []::int  // and 1 if walkers on it go tile centre to tile centre down its middle, never cutting off it
-var road = []::int  // per cell: 0, or 1 + the road kind on it; empty until the first road is laid (#51)
-var step_s = []::int  // per cell, with roads on the map: the flow field's cost to cross it straight (10, less on a road)
-var step_d = []::int  // and diagonally (14, less on a road)
-var gathered = []::[int]
+// Navigation areas (lib/map's set_area, #268): as a navmesh's area types, an area makes crossing a cell cost more or
+// less and walkers on it faster or slower (the strategy addon's roads are areas). Empty until the first is set.
+var area_speed = []::int   // per area: a walker's speed on it, per cent (flyers ignore areas)
+var area_cost = []::int    // per area: a path's cost to cross it, per cent of open ground's: how much paths keep to it (#129)
+var area_centre = []::int  // per area: 1 if walkers on it go tile centre to tile centre, never cutting off it
+var nav_area = []::int     // per cell: 0, or 1 + its area
+var step_s = []::int  // per cell, with areas on the map: the flow field's cost to cross it straight (10 on open ground)
+var step_d = []::int  // and diagonally (14 on open ground)
 var next_id = 0
 
 // Whether unit i is inside a building now, out of the crowd and not drawn: one a pack's rule put inside (hc: inside_col()),
@@ -389,18 +328,21 @@ var sp_cell = []::int
 var sp_cursor = []::int
 var sp_used = []::int  // the cells that hold units since the last build (spatial_build empties only these)
 
+// What goes with a building besides its columns (an addon's lists by building: building_remove_add), run first.
+def building_fn(b:int) -> void
+class BuildingHook:
+    owner:string
+    run:building_fn
+var building_removers = []::BuildingHook  // not state: filled at import (building_remove_add)
+def building_remove_add(owner:string, run:building_fn): building_removers.push(BuildingHook { owner, run })
+
 def remove_building(b:int):
-    if r_stocked and bt_store[b_kind[b]]:  // what a store held goes with it
-        for(b_hold[b]) n, r: stock[r][b_owner[b]] -= n
+    for(building_removers) h:
+        let f = h.run
+        f(b)
     for(building_columns()) col: col.remove(b)
     b_queue.remove(b)
     b_inside.remove(b)
-    b_hold.remove(b)
-    b_want.remove(b)
-    b_resv.remove(b)
-    b_coming.remove(b)
-    b_make.remove(b)
-    b_site.remove(b)
 
 var fog_ground = []::[int]   // per player: the terrain per cell as they last saw it (Fog's fog_ground: the view draws it)
 var fog_left = []::[int]     // per player: what was left per cell as they last saw it
@@ -422,8 +364,6 @@ let B_NONE = 0
 var br_id = []::int
 var br_cells = []::[int]
 
-// Walls you stand on, gates, ladders (walls.gd, buildings.json), per building type.
-var bt_ladder = []::int
 var rubble = dictionary<int, [int]>(64)  // cell -> [terrain it was, owner, kind, cx, cy, along]
 
 // Packs' rules (lua/api, #239): units held still, sight lent for a while, and cells kept secret until found.
@@ -452,14 +392,13 @@ def cell_known(p:int, c:int) -> bool:
 // Worn trails (trails.gd), read by the moves.
 var wear = []::int
 
-// The market's rules as they were before they were rules (a save from before #189 has none).
-def trade_rules_default():
-    r_currency = max(0, find(resource_names) n: n == "gold")
-    r_trade_lot = TRADE_LOT
-    r_trade_step = TRADE_STEP
-    r_trade_low = TRADE_LOW
-    r_trade_high = TRADE_HIGH
-    r_trade_sell_pct = TRADE_SELL_PCT
+// An addon's own fixes for a save from an older build, run by pad_saved_columns (saved_pad_add).
+def saved_pad_fn() -> void
+class SavedPad:
+    owner:string
+    run:saved_pad_fn
+var saved_padders = []::SavedPad  // not state: filled at import (saved_pad_add)
+def saved_pad_add(owner:string, run:saved_pad_fn): saved_padders.push(SavedPad { owner, run })
 
 // Saves outlive builds (D-141): a per-unit or per-building variable added since a save was made comes back from it
 // empty (flexbuffers give a missing field its empty value), so it's padded here with 0 for every unit and building.
@@ -468,20 +407,9 @@ def pad_saved_columns():
     while t_form_r.length < t_gap.length: t_form_r.push(0)
     while u_mount.length < u_id.length: u_mount.push([])
     while u_inside.length < u_id.length: u_inside.push([])
-    if r_dock_holds == 0: r_dock_holds = DOCK_HOLDS  // (a save from before #157)
-    if r_trade_lot == 0: trade_rules_default()  // (a save from before #189)
-    while b_hold.length < b_id.length: b_hold.push([])  // (a save from before #48: a pool economy's empty holds)
-    while b_want.length < b_id.length: b_want.push([])
-    while b_resv.length < b_id.length: b_resv.push([])
-    while b_coming.length < b_id.length: b_coming.push([])
-    while b_make.length < b_id.length: b_make.push(0)
-    while b_site.length < b_id.length: b_site.push([])
-    while bt_road.length < bt_ladder.length: bt_road.push(-1)  // (a save from before road plans, #51)
-    while bt_bridge.length < bt_ladder.length: bt_bridge.push(0)
-    while bt_ground.length < bt_ladder.length: bt_ground.push(-1)  // (a save from before, #123)
-    while bt_drag.length < bt_ladder.length: bt_drag.push(0)
-    while bt_foundation.length < bt_ladder.length: bt_foundation.push(-1)  // (a save from before, #192)
-    while bt_stages.length < bt_ladder.length: bt_stages.push([])  // (a save from before, #193)
+    for(saved_padders) h:  // (an addon's own: saved_pad_add)
+        let f = h.run
+        f()
     for(unit_columns()) col:
         while col.length < u_id.length: col.push(0)
     for(building_columns()) col:

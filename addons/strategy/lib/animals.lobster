@@ -34,7 +34,7 @@ def set_terrain(cell:int, k:int):
 def can_plant(c:int, k:int) -> bool:
     if c < 0 or c >= W * H or k < 0 or k >= tr_grows.length or tr_grows[k] < 0: return false
     if tr_walk[terrain[c]] == 0 or occupied[c] != 0 or amount[c] != 0 or pool[c] >= 0: return false
-    if road.length and road[c] != 0: return false
+    if nav_area.length and nav_area[c] != 0: return false  // (a road: a navigation area)
     let found, _ = binary_search(grow_cells, c)
     return not found
 
