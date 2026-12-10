@@ -32,7 +32,7 @@ def plan(i:int, x:int, y:int, stuck:int) -> int, int:
     // (how near it is, in a field's cost: a road's tiles cost less to cross than they are long, so near by cost isn't near, #129)
     let gx = if u_reach[i] == 1: clamp(x, u_rx0[i], u_rx1[i]) else: tx
     let gy = if u_reach[i] == 1: clamp(y, u_ry0[i], u_ry1[i]) else: ty
-    let near = if road.length and cost < INF: max(cost, isqrt(dist2(x, y, gx, gy)) * STRAIGHT / TILE) else: cost
+    let near = if nav_area.length and cost < INF: max(cost, isqrt(dist2(x, y, gx, gy)) * STRAIGHT / TILE) else: cost
     if cost >= INF:
         let kind = (u_fkey[i] / LANES) % 4
         if kind == FIELD_CELL_NEAR or kind == FIELD_BUILDING_NEAR: return -2, -2
@@ -41,8 +41,8 @@ def plan(i:int, x:int, y:int, stuck:int) -> int, int:
         if near <= 2 * DIAGONAL:  // within two cells: make for a free spot before meeting the crowd
             let sx, sy = if u_task[i] == T_RETURN and u_gspot[i] >= 0: drop_spot(i, x, y) else: spot(i, x, y)
             // (with roads, the spot only once the way to it is clear: a road round a field to a door, not across it, #129)
-            if not road.length or sx < 0 or clear_path(x, y, sx, sy, u_radius[i], lane(i)): return sx, sy
-    elif cost == 0 or (near <= DIRECT_COST and not on_middle(cell) and (not road.length or isqrt(dist2(x, y, tx, ty)) * STRAIGHT / TILE <= cost + STRAIGHT) and stuck < STUCK_LIMIT / 2 and clear_path(x, y, tx, ty, u_radius[i], lane(i))):
+            if not nav_area.length or sx < 0 or clear_path(x, y, sx, sy, u_radius[i], lane(i)): return sx, sy
+    elif cost == 0 or (near <= DIRECT_COST and not on_centre(cell) and (not nav_area.length or isqrt(dist2(x, y, tx, ty)) * STRAIGHT / TILE <= cost + STRAIGHT) and stuck < STUCK_LIMIT / 2 and clear_path(x, y, tx, ty, u_radius[i], lane(i))):
         return tx, ty
     elif u_reach[i] == 2 and near <= 4 * STRAIGHT:
         let cx, cy = round_corner(i, x, y, tx, ty)  // its place is round the far side of the building
@@ -213,7 +213,7 @@ def progress(i:int, x:int, y:int) -> int, int:
             let cell = cell_of(x, y)
             let d = field_vals[n].dist[cell]
             if d < INF and d > DIAGONAL and not (d <= DIRECT_COST and u_arrive[i] == SLOT_ARRIVE and u_reach[i] != 1):
-                return d, if road.length: max(STRAIGHT_PER_CHECK * step_s[cell] / STRAIGHT, 1) else: STRAIGHT_PER_CHECK  // (a road's tiles cost less: less to gain on one, #129)
+                return d, if nav_area.length: max(STRAIGHT_PER_CHECK * step_s[cell] / STRAIGHT, 1) else: STRAIGHT_PER_CHECK  // (a road's tiles cost less: less to gain on one, #129)
     return isqrt(dist2(x, y, u_tx[i], u_ty[i])), u_speed[i] * PROGRESS_EVERY / 4
 
 def queued(i:int, x:int, y:int) -> bool:
@@ -533,7 +533,7 @@ def separate():
                     if dx >= rr or dx <= -rr or dy >= rr or dy <= -rr: continue
                     let d2 = dx * dx + dy * dy
                     if d2 >= rr * rr: continue
-                    if r_solid == 0 and (mv[u] == 1 or mv[v] == 1) and owners[u] == owners[v] and on_middle(sp_cell[u]) and on_middle(sp_cell[v]): continue  // (one of a side walking down a road's middle passes another there, walking or standing, as the genre's do, trading places, not shoving off it: #129)
+                    if r_solid == 0 and (mv[u] == 1 or mv[v] == 1) and owners[u] == owners[v] and on_centre(sp_cell[u]) and on_centre(sp_cell[v]): continue  // (one of a side walking down a road's middle passes another there, walking or standing, as the genre's do, trading places, not shoving off it: #129)
                     var i = u
                     var j = v
                     if v < u:

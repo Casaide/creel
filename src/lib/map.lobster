@@ -220,7 +220,7 @@ def sync_map():
         let ln = key % LANES
         let op = []::int
         let cl = []::int
-        var stale = road.length > 0  // (with roads on the map a field solves again: the patches count every step the same)
+        var stale = nav_area.length > 0  // (with areas on the map a field solves again: the patches count every step the same)
         if ln < lanes:
             for(opened[ln]) c:
                 if touches(f, c):
@@ -251,26 +251,26 @@ def sync_map():
     field_vals = reverse_list(keep_vals)
     clear_fresh()
 
-// ------------------------------------------------------------------ roads (#51)
-// A road kind on a cell makes a walker faster there (rules economy.roads: speed_pct), and flow fields count it cheaper
-// to cross (cost_pct, by default what its speed saves), so paths keep to roads: a town builder's road can be no quicker
-// and still be the way everyone walks (#129). Nothing is allocated until the first road is laid: a map with no road
-// solves and patches its fields as before.
+// ------------------------------------------------------------------ navigation areas (#51, #268)
+// An area on a cell makes a walker faster or slower there (area_speed), and flow fields count it cheaper or dearer to
+// cross (area_cost), so paths keep to cheap areas: an area can be no quicker and still be the way everyone walks
+// (#129). Walkers look ahead only along the area they're on, so they keep to it, and down an area_centre one's middle.
+// Nothing is allocated until the first area is set: a map with none solves and patches its fields as before.
 
-// Movement class c's speed on the cell, per cent: its terrain's, times the road's (flyers ignore roads).
+// Movement class c's speed on the cell, per cent: its terrain's, times its area's (flyers ignore areas).
 def set_cell_speed(cell:int, c:int):
     var pct = speed_row[c][terrain[cell]]
-    if road.length and road[cell] > 0 and c != FLYING: pct = pct * rd_pct[road[cell] - 1] / 100
+    if nav_area.length and nav_area[cell] > 0 and c != FLYING: pct = pct * area_speed[nav_area[cell] - 1] / 100
     speed_pct[c][cell] = pct
 
-// Lay road kind k on the cell (-1 takes it up). Every cached field is dropped: they solve again with the road in them.
-def set_road(cell:int, k:int):
-    if not road.length:
-        road = zeros(W * H)
+// Area k on the cell (-1 takes it off). Every cached field is dropped: they solve again with the area in them.
+def set_area(cell:int, k:int):
+    if not nav_area.length:
+        nav_area = zeros(W * H)
         step_s = map(W * H): STRAIGHT
         step_d = map(W * H): DIAGONAL
-    road[cell] = k + 1
-    let cost = if k >= 0: rd_cost[k] else: 100
+    nav_area[cell] = k + 1
+    let cost = if k >= 0: area_cost[k] else: 100
     step_s[cell] = max(STRAIGHT * cost / 100, 1)
     step_d[cell] = max(DIAGONAL * cost / 100, 1)
     for(speed_pct.length) c: set_cell_speed(cell, c)

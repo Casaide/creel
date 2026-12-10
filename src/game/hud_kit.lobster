@@ -198,6 +198,15 @@ def wrap(s:string, size:int, font:int, w:float) -> [string]:
         out.push(line)
     return out
 
+// Whether the player has less than n of resource r: their first by-resource list (list_field_add, the strategy addon's
+// stock). With none, nothing is short.
+def hud_short(r:int, n:int) -> bool:
+    let k = find(list_fields): _.per == "player" and _.by_resource
+    if k < 0: return false
+    let f = list_fields[k].get
+    let have = f(ME)
+    return r < have.length and have[r] < n
+
 // The cost along a button's foot: each part a number and the resource's icon, shrunk to fit; red when short.
 def cost_row(c:[int], at:float2, w:float):
     let s = hud_s()
@@ -213,7 +222,7 @@ def cost_row(c:[int], at:float2, w:float):
     for(parts) n:
         let txt = string(c[n])
         let tw = tb_text_w(txt, int(fs), 1)
-        edged_text(float2 { x, at.y }, txt, int(fs), if stock[n][ME] < c[n]: PANEL_SHORT else: float4_1, 1)
+        edged_text(float2 { x, at.y }, txt, int(fs), if hud_short(n, c[n]): PANEL_SHORT else: float4_1, 1)
         tb_icon("res_" + resource_names[n], float2 { x + tw + 1.0 * s, at.y + 1.0 * s }, fs * 1.15, 1.0)
         x += tw + fs * 1.15 + 2.0 * s
 
@@ -267,7 +276,7 @@ def tip_card(m:float2, name:string, costv:[int], tip:string, ok:bool):
         for(parts) r:
             let txt = string(costv[r])
             let tw = tb_text_w(txt, int(ifs), 1)
-            edged_text(float2 { x, y }, txt, int(ifs), if stock[r][ME] < costv[r]: PANEL_SHORT else: float4_1, 1)
+            edged_text(float2 { x, y }, txt, int(ifs), if hud_short(r, costv[r]): PANEL_SHORT else: float4_1, 1)
             tb_icon("res_" + resource_names[r], float2 { x + tw + 2.0 * s, y + 1.0 * s }, ifs * 1.15, 1.0)
             x += tw + ifs * 1.2 + 10.0 * s
         y += cost_h

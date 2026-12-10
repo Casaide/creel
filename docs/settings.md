@@ -131,6 +131,20 @@ units bake as before.
   [thigh, shin] }` sets how long they are, in body units (default `[6.7, 5.0]`, as before). Smyana's men use
   `[9.0, 8.5]` so their feet hang below the horse's belly.
 
+## The UI's look
+
+Set from the game's data, `data/ui.json`, read by `game/ui`: `"directions"` holds named looks and `"direction"` picks
+one (default `"timber"`). A direction's keys:
+
+| Key | What it is |
+|---|---|
+| `frame_colour`, `colour`, `button_colour`, `primary_colour`, `well`, `accent`, `text`, `dim`, `title`, `metal` | Colours as `#rrggbb`: the frames, the panels' faces, buttons, the primary button, sunk wells, highlights, text, quiet text, titles, studs. |
+| `frame`, `panel`, `button`, `primary` | Each role's painted material: one of wood, bronze, gold, iron, marble, stone, sandstone, parchment, felt, leather, reed, lacquer, bone. |
+
+A game can lay its own blocks over the direction by a theme name: `ui_theme_add(name): theme -> JV` at import, then
+`ui_setup(theme)` or `ui_look_of(theme)`. `ui_dir_of(theme)` gives the merged direction, for any keys of the game's
+own, and `ui_look_dir(dir)` makes a look from any direction object. Theme `""` is the direction alone.
+
 ## Sounds
 
 Set from the game's data, `data/audio.json`, read by `sounds_load()` (`game/audio`), which a game calls once before its
