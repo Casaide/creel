@@ -11,6 +11,7 @@ import lib.orders
 import lib.movement
 import lib.steering
 import lib.scenario
+import gen.kit_mods  // (a mod may change the kit's own files: checked there)
 
 // The kit's commands by code, in their order in lib/consts (CMD_MOVE is 0).
 let KIT_COMMAND_NAMES = [ "move", "attack_move", "stance", "gather", "build", "help_build", "train", "rally", "reseed", "age_up",

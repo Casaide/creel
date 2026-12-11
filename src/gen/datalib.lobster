@@ -95,6 +95,17 @@ def pack_reader_add(name:string, apply:pack_reader_fn):
 def lib_reset_add(name:string, reset:lib_reset_fn):
     if (find(lib_resets): _.name == name) < 0: lib_resets.push(LibReset { name, reset })
 
+// An addon's or game's own moddable files, and its check of a mod's data against the data before it ("" or what's
+// wrong), run by gen/mods after core's (pack_data_add, #346): the strategy addon's buildings, tech and AI, a game's words.
+def pack_data_check_fn(d:JV) -> string
+class PackData:
+    owner:string
+    files:[string]
+    check:pack_data_check_fn
+var pack_data_added = []::PackData  // not state: filled at import (pack_data_add)
+def pack_data_add(owner:string, files:[string], check:pack_data_check_fn):
+    if (find(pack_data_added): _.owner == owner) < 0: pack_data_added.push(PackData { owner, files, check })
+
 def lx_no_cr(text:string) -> string:
     if find_string(text, "\r") < 0: return text
     var out = ""
