@@ -100,6 +100,47 @@ function run (args, cwd) {
   return { code: r.status === null ? 1 : r.status, out: (r.stdout || '') + (r.stderr || '') }
 }
 
+// The same, without holding up the event loop (so a live line keeps moving while it runs).
+function runAsync (args, cwd) {
+  return new Promise((resolve) => {
+    let out = ''
+    const child = spawn(args[0], args.slice(1), { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
+    child.stdout.on('data', (b) => { out += b })
+    child.stderr.on('data', (b) => { out += b })
+    child.on('error', (e) => resolve({ code: 127, out: out + e.message }))
+    child.on('close', (code) => resolve({ code: code === null ? 1 : code, out }))
+  })
+}
+
+// Work on each of items, at most at a time at once, with a live line on stderr saying what's under way ("compiling
+// 3/18 · main.lobster"), so a long check never looks hung; not on a terminal, a line as each starts. Results in items' order. quiet (--json): no line.
+async function each (items, { doing, name, at = 1, quiet }, work) {
+  const live = quiet || !items.length ? null : progress(ue)
+  const results = new Array(items.length)
+  const busy = new Set()
+  let next = 0
+  let done = 0
+  const tty = ue.stream.isTTY
+  const show = () => live && tty && live.update(`${doing} ${done}/${items.length} ${ue.dim('·')} ${[...busy].join(', ')}`)
+  const worker = async () => {
+    while (next < items.length) {
+      const k = next++
+      busy.add(name(items[k]))
+      if (live && !tty) live.update(ue.dim(`${doing} ${name(items[k])} (${k + 1}/${items.length})`))  // (a log: a line as each starts)
+      show()
+      results[k] = await work(items[k])
+      busy.delete(name(items[k]))
+      done++
+      if (busy.size) show()
+    }
+  }
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(at, items.length)) }, worker))
+  if (live) live.stop()
+  return results
+}
+// Compiles at once: one a core, but not so many that a big game's compiles crowd out memory.
+const COMPILES = Math.max(1, Math.min(os.cpus().length, 8))
+
 const tail = (out, n) => out.split('\n').filter((l) => l.trim() && !/warning/.test(l)).slice(-n).join('\n')
 const plural = (n, word, many = word + 's') => `${n} ${n === 1 ? word : many}`
 
@@ -120,7 +161,7 @@ async function setUp (reason) {
     die(`building Lobster needs ${missing.map((t) => t.name).join(' and ')}`, ...[...new Set(missing.map((t) => t.how))].map((how) => [how, '']), ['creel doctor --fix', 'then this again'])
   }
   const live = progress(ue)
-  const r = await L.setupLobster((stage, text) => live.update(text))
+  const r = await L.setupLobster((stage, text) => (stage === 'log' ? live.note(ue.dim(`    log: ${ue.path(text)}`)) : live.update(text)))
   live.stop()
   if (!r.ok) {
     const lines = fs.existsSync(r.log) ? fs.readFileSync(r.log, 'utf8').split('\n').filter((l) => l.trim()).slice(-15).join('\n') : ''
@@ -270,10 +311,10 @@ async function cmdNew ({ args, flags }) {
 }
 
 // One test suite: its exit, and the last lines of what it said.
-function runSuite (p, n) {
+async function runSuite (p, n) {
   const suite = p.tests[n]
   if (!suite) return { suite: n, ok: false, missing: true }
-  const r = run(fill(suite, p), p.cwdAbs)
+  const r = await runAsync(fill(suite, p), p.cwdAbs)
   const t = tail(r.out, r.code === 0 ? 1 : 30)
   return { suite: n, ok: r.code === 0 && !/ [1-9]\d* failed/.test(t), code: r.code, said: t }
 }
@@ -290,7 +331,7 @@ async function cmdTest ({ flags }, names) {
   const p = await projectWithLobster()
   names = names.length ? names : Object.keys(p.tests)
   if (!names.length) die('no tests in creel.json', ['"tests": { "sim": ["{lobster}", "test_sim.lobster"] }', 'in creel.json names one'])
-  const results = names.map((n) => runSuite(p, n))
+  const results = await each(names, { doing: 'testing', name: (n) => n, quiet: flags.json }, (n) => runSuite(p, n))
   const bad = results.filter((s) => !s.ok)
   if (flags.json) { say(JSON.stringify({ ok: !bad.length, tests: results }, null, 2)); return bad.length ? 1 : 0 }
   say(u.title('test', p.name, plural(names.length, 'suite')))
@@ -302,14 +343,14 @@ async function cmdTest ({ flags }, names) {
 
 async function cmdCheck ({ flags }) {
   const p = await projectWithLobster()
-  const programs = (p.check || []).map((prog) => {
-    const r = run([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs)
+  const programs = await each(p.check || [], { doing: 'compiling', name: (prog) => prog, at: COMPILES, quiet: flags.json }, async (prog) => {
+    const r = await runAsync([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs)
     const errors = r.out.split('\n').filter((l) => /error:/.test(l))
     return { program: prog, ok: !errors.length && !r.code, errors: errors.length ? errors.slice(0, 10) : r.code ? [tail(r.out, 10)] : [] }
   })
   const known = addons()
   const missing = Object.keys(p.addons).filter((a) => !known[a])
-  const tests = Object.keys(p.tests).map((n) => runSuite(p, n))
+  const tests = await each(Object.keys(p.tests), { doing: 'testing', name: (n) => n, quiet: flags.json }, (n) => runSuite(p, n))
   const bad = programs.filter((x) => !x.ok).length + missing.length + tests.filter((s) => !s.ok).length
   if (flags.json) { say(JSON.stringify({ ok: !bad, programs, tests, addons: { missing, renamed: p.renamed.map((a) => ({ from: a, to: RENAMED[a] })) } }, null, 2)); return bad ? 1 : 0 }
   say(u.title('check', p.name, plural(programs.length, 'program'), plural(tests.length, 'test suite')))
@@ -342,7 +383,7 @@ async function cmdLint ({ flags }) {
       ['unset LOBSTER', 'and Creel uses its own, which has it'], ['LOBSTERFMT=<path>', 'or name a lobsterfmt'])
   }
   const imports = p.imports.flatMap((a) => (a === '--import' ? ['-import'] : [a]))
-  const r = run([fmt, flags.fix ? '-w' : '-l', ...imports, ...programs], p.cwdAbs)
+  const [r] = await each([programs], { doing: flags.fix ? 'formatting' : 'checking layout', name: () => plural(programs.length, 'program'), quiet: flags.json }, (progs) => runAsync([fmt, flags.fix ? '-w' : '-l', ...imports, ...progs], p.cwdAbs))
   if (/unknown flag -import/.test(r.out)) {
     die('this lobsterfmt is older than the one Creel needs', p.found.own ? ['creel doctor --fix', 'builds the one Creel needs'] : ['unset LOBSTER', 'and Creel uses its own, kept at the right version for you'])
   }
@@ -356,8 +397,9 @@ async function cmdLint ({ flags }) {
   const unformatted = flags.fix ? [] : r.out.split('\n').filter((l) => /\.lobster$/.test(l.trim())).map((l) => path.relative(p.cwdAbs, path.resolve(p.cwdAbs, l.trim())))
   const fmtErrors = r.code !== 0 ? r.out.split('\n').filter((l) => l.trim() && !/\.lobster$/.test(l.trim())) : []
   const warnings = []
-  for (const prog of programs) {
-    for (const l of run([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs).out.split('\n')) {
+  const compiled = await each(programs, { doing: 'compiling', name: (prog) => prog, at: COMPILES, quiet: flags.json }, (prog) => runAsync([p.lobster, '--compile-only', ...p.imports, prog], p.cwdAbs))
+  for (const c of compiled) {
+    for (const l of c.out.split('\n')) {
       const m = /^(.+?)\((\d+)\): warning: (.*)$/.exec(l.trim())
       if (m && own(m[1]) && !warnings.some((x) => x.line === l.trim())) warnings.push({ file: path.relative(p.cwdAbs, path.resolve(p.cwdAbs, m[1])), at: Number(m[2]), warning: m[3], line: l.trim() })
     }

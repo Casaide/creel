@@ -32,6 +32,11 @@ check(cfg.creel === undefined && !/import from/.test(fs.readFileSync(path.join(g
 check(JSON.parse(fs.readFileSync(path.join(game, '.mcp.json'), 'utf8')).mcpServers.skiff.command === 'creel', 'and its .mcp.json runs the installed creel')
 r = run(['check'], path.join(game, 'src'))
 check(r.code === 0 && /mcp_server.lobster +compiles/.test(r.out) && /test_game: 1 passed, 0 failed/.test(r.out), 'check compiles the new game and runs its test, from a folder inside it (' + r.out.slice(-400) + ')')
+// #352: check says what it's doing as it goes (on stderr; a line as each starts when that isn't a terminal), and --json says nothing but JSON
+r = spawnSync(process.execPath, [creel, 'check'], { cwd: game, encoding: 'utf8', env: process.env })
+check(/compiling mcp_server\.lobster \(\d\/\d\)/.test(r.stderr) && /testing game \(1\/1\)/.test(r.stderr) && !/compiling|testing/.test(r.stdout), 'check shows its progress on stderr (' + r.stderr + ')')
+r = spawnSync(process.execPath, [creel, 'check', '--json'], { cwd: game, encoding: 'utf8', env: process.env })
+check(r.status === 0 && JSON.parse(r.stdout).ok && !/compiling|testing/.test(r.stderr), 'and --json has none (' + r.stderr + ')')
 check(Object.keys(cfg.addons).length === 0 && !/import strategy|import visibility/.test(fs.readFileSync(path.join(game, 'src', 'sim_modules.lobster'), 'utf8')), 'a new game is core alone: no addon in its sim')
 r = run(['new', 'keep', '--template', 'rts'], tmp)
 const rts = JSON.parse(fs.readFileSync(path.join(tmp, 'keep', 'creel.json'), 'utf8'))

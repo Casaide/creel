@@ -86,7 +86,7 @@ function tools () {
   if (linux) {
     const inc = ['/usr/include', '/usr/local/include']
     const has = (f) => inc.some((d) => fs.existsSync(path.join(d, f)))
-    out.push({ name: 'X11 and OpenGL headers', found: has('X11/Xlib.h') && has('GL/gl.h'), how: apt('libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxinerama-dev libgl-dev') })
+    out.push({ name: 'X11 and OpenGL headers', found: has('X11/Xlib.h') && has('GL/gl.h'), how: apt('libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxss-dev libxinerama-dev libxtst-dev libgl-dev') })
   }
   return out
 }
@@ -107,7 +107,7 @@ function step (cmd, args, cwd, log) {
 }
 
 // Creel's own Lobster at LOBSTER_VERSION: cloned (or fetched), checked out, built with lobsterfmt. Takes a few minutes
-// the first time. on(stage, text) reports each stage. Resolves to { ok, bin, log, why }.
+// the first time. on(stage, text) reports each stage (and on('log', path) where its log is, first). Resolves to { ok, bin, log, why }.
 async function setupLobster (on = () => {}) {
   const missing = tools().filter((t) => !t.found)
   if (!canBuild()) return { ok: false, why: 'windows' }
@@ -117,6 +117,7 @@ async function setupLobster (on = () => {}) {
   fs.mkdirSync(path.join(creelHome(), 'logs'), { recursive: true })
   const log = path.join(creelHome(), 'logs', `lobster-${w.slice(0, 8)}-${new Date().toISOString().replace(/[:.]/g, '-')}.log`)
   fs.writeFileSync(log, `Creel's own Lobster at ${w}, in ${dir}\n`)
+  on('log', log)
   const fail = (what) => ({ ok: false, why: 'step', what, log })
   const git = (args) => step('git', ['-C', dir].concat(args), null, log)
   fs.rmSync(path.join(dir, STAMP), { force: true })  // (half a build is no build)

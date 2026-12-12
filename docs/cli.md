@@ -51,7 +51,9 @@ creel check [--json]
 ```
 
 Compiles each program in `creel.json` `"check"` (`lobster --compile-only`, with Creel on the import path), then runs
-every test suite in `"tests"`. Also says if an addon `creel.json` names isn't in this Creel, or goes by an old name. Run
+every test suite in `"tests"`. The programs compile side by side (one a core, up to 8), and a live line on stderr says
+what's under way (`compiling 7/18 · main.lobster`, `testing 1/3 · game`) with the time so far, so a long check never
+looks hung; when stderr isn't a terminal, a line as each starts instead. Also says if an addon `creel.json` names isn't in this Creel, or goes by an old name. Run
 it from anywhere inside the game. Exit 0 when everything compiles and passes, 1 otherwise.
 
 `--json`: `{ ok, programs: [{ program, ok, errors }], tests: [{ suite, ok, code, said }], addons: { missing, renamed } }`.
@@ -64,7 +66,7 @@ creel test [suite ...] [--json]
 
 Runs the game's test suites (`creel.json` `"tests"`), all of them by default. Each suite is a command; `{lobster}` in
 it is Lobster with Creel on the import path. A suite passes when it exits 0 and its last line has no `N failed` with N
-above 0. A failing suite shows its last 30 lines. `--json`: `{ ok, tests: [...] }` as for check.
+above 0. A failing suite shows its last 30 lines. Suites run one at a time, with the same live line as check. `--json`: `{ ok, tests: [...] }` as for check.
 
 ### creel lint
 
@@ -296,7 +298,7 @@ Found from the current folder up, so any command works anywhere in the game.
 npm installs the `creel` command but not Lobster, which is C++ built with CMake. So the first command that needs it
 (`new`, `check`, `test`, `lint`, `run`, `lobster`, `build`, `call`, `replay`) builds Creel's own: the
 [fork](https://github.com/Drache93/lobster) at `LOBSTER_VERSION`, cloned and compiled with `lobsterfmt` into
-`~/.creel/lobster`, a few minutes once, with a live line and the whole log in `~/.creel/logs`. When `LOBSTER_VERSION`
+`~/.creel/lobster`, a few minutes once, with a live line and the whole log in `~/.creel/logs` (its path printed first, to `tail -f`). When `LOBSTER_VERSION`
 moves, the next command builds that one. Building needs git, CMake and a C++ compiler (on Linux, the X11 and OpenGL
 headers too). On Windows, Lobster is built from its Visual Studio project and named with `LOBSTER`.
 
@@ -324,7 +326,8 @@ All of them, with the settings a game sets in code, are in [settings.md](setting
 What a person sees is in Creel's blue on a terminal, with marks that read without colour too: ✔ fine, ✘ wrong,
 ! worth knowing, • information, → a command to run next. Piped or redirected, it's the same text with no colour, and
 `--json` (check, test, lint, doctor, addons) gives a program the same results. Errors go to stderr, each with what to
-do next; setup's progress goes to stderr too, so a program's own output stays clean.
+do next; progress (setup's, and the live line of check, test and lint) goes to stderr too, so a program's own output
+stays clean, and `--json` has none.
 
 | Exit | Means |
 |---|---|
