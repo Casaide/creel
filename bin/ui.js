@@ -64,19 +64,24 @@ function progress (u) {
     return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
   }
   if (!u.stream.isTTY) {
-    return { update (text) { u.stream.write(`  ${u.mark('info')} ${text}\n`) }, stop () {}, elapsed: secs }
+    return { update (text) { u.stream.write(`  ${u.mark('info')} ${text}\n`) }, note (line) { u.stream.write(line + '\n') }, stop () {}, elapsed: secs }
   }
   const frames = '⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
   let text = ''
   let i = 0
   const draw = () => {
-    const line = `  ${u.blue(frames[i++ % frames.length])} ${text} ${u.dim(secs())}`
+    if (!text) return
+    const room = (u.stream.columns || 80) - 12  // (a line that wraps can't be drawn over)
+    const shown = text.length > room ? text.slice(0, Math.max(0, room - 1)) + '…' : text
+    const line = `  ${u.blue(frames[i++ % frames.length])} ${shown} ${u.dim(secs())}`
     u.stream.write('\r\x1b[2K' + line)
   }
   const timer = setInterval(draw, 100)
   timer.unref()
   return {
     update (t) { text = t; draw() },
+    // A line kept above the live one.
+    note (line) { u.stream.write('\r\x1b[2K' + line + '\n'); draw() },
     stop () { clearInterval(timer); u.stream.write('\r\x1b[2K') },
     elapsed: secs
   }
