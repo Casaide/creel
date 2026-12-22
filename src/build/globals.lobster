@@ -186,3 +186,42 @@ def load_source(globals:[SimGlobal], rec:string) -> string:
     for(globals) g:
         if g.dict: s += "    {rec}.{g.name}.forkv() k, v: {g.name}.set(k, v)\n"
     return s
+
+// ---- live scenes (#357)
+
+// The globals that are the match's, not any one scene's (lib/world's live scenes): every scene shares them. The rest are
+// a scene's own.
+let MATCH_GLOBALS = [ "bodies_made", "scene_index", "scene_now", "ctrl_by", "ctrl_owner", "in_axes", "in_buttons", "sim_seed",
+    "num_players", "teams", "lane_base", "lost", "winner", "defeated", "next_id", "tick", "events", "events_on", "tokens",
+    "tp", "scenario_mode", "cmds", "next_cmd", "pending", "next_seq" ]
+
+// The module that holds a match's scenes, as Lobster source: a record of every global in `globals` but the match's own
+// (MATCH_GLOBALS, and the game's in `shared`), the scenes held, and the functions lib/world's scenes_set takes. `header`:
+// its first lines (the comment and the imports). A name in `shared` that's no global stops the build.
+//
+// Holding a scene keeps its arrays themselves, not copies, so going from one to another costs an assignment a global.
+def scenes_source(globals:[SimGlobal], shared:[string], header:string) -> string:
+    let match_own = append(MATCH_GLOBALS, shared)
+    for(match_own) n:
+        let at = find(globals): _.name == n
+        if at < 0: print "live scenes: no global named {n}"
+        assert at >= 0
+    let own = filter(globals) g: (find(match_own): _ == g.name) < 0
+    let vars = filter(own) g: not g.dict
+    let dicts = filter(own) g: g.dict
+    var s = "{header}\n// A scene that\'s live but not in the globals.\nclass SceneState:\n    scene_key:int\n"
+    s += save_fields_source(own)
+    s += "\nvar scenes_held = []::SceneState  // (saved and hashed with the match: the save record has them beside the globals)\n"
+    s += "\n// A new match: none held (call it before world_new).\ndef scenes_clear():\n    scenes_held = []\n    scene_now = 0\n"
+    s += "\ndef scenes_held_keys() -> [int]: return map(scenes_held) r: r.scene_key\n"
+    s += "\ndef scene_hold(key:int):\n"
+    for(dicts) g: s += "    let held_{g.name} = {g.init}\n    {g.name}.forkv() k, v: held_{g.name}.set(k, v)\n"
+    s += "    scenes_held.push(SceneState \{\n        key,\n"
+    for(vars) g: s += "        {g.name},\n"
+    for(dicts) g: s += "        held_{g.name},\n"
+    s += "    \})\n"
+    s += "\ndef scene_bring(key:int):\n    let at = find(scenes_held) r: r.scene_key == key\n    let rec = scenes_held[at]\n    scenes_held.remove(at)\n"
+    s += load_source(own, "rec")
+    s += "\ndef scene_part(_key:int):\n"
+    for(vars) g: if gl_starts(g.full, "["): s += "    {g.name} = copy({g.name})\n"
+    return s
