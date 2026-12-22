@@ -296,6 +296,9 @@ def scene_catch_up(to:int):
         run()
     tick = was
 
+// Whether id is a body, unit or building of the scene that's in.
+def scene_has(id:int) -> bool: return entity_what(id) != E_NONE
+
 // Every scene brought up to date between ticks: to save the match, show it, or check its hash against another machine's.
 def scenes_level():
     if scene_roughs.length: scenes_each(): scene_catch_up(tick)
@@ -354,7 +357,7 @@ def step_cmds(now:[Cmd]):
     stepping = true
     if not schedule_set: sim_schedule()
     scenes_each():
-        if now.length: scene_catch_up(tick)
+        if scene_lag > 0 and (exists(now) c: not c.ids.length or exists(c.ids) id: scene_has(id)): scene_catch_up(tick)
         for(now) c: command_run(c)  // (with several scenes live, each has the tick's orders: one acts where its ids are)
         let rough = scene_rough()
         if rough <= 1:
