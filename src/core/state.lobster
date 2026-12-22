@@ -22,10 +22,19 @@ var bd_stop = []::int  // 1: it ends at its first contact
 var bd_skip = []::int  // an id it never touches (its shooter), or 0
 var bd_last = []::int  // the nearest id it touched last tick (0: none)
 var bd_alive = []::int // 0 once destroyed: it goes at the end of the tick's bodies step
+var lg_id = []::int     // timed legs (body_leg): body lg_id[k] goes in a straight line from (lg_x0, lg_y0) at tick lg_t0 to
+var lg_x0 = []::int     // (lg_x1, lg_y1) at tick lg_t1, its position worked out from the tick alone
+var lg_y0 = []::int
+var lg_t0 = []::int
+var lg_x1 = []::int
+var lg_y1 = []::int
+var lg_t1 = []::int
 var bd_touching = []::int  // what each body touched last tick, as body id << 32 | touched id, sorted: a contact is said
                           // once, as it starts, however many a body touches at once (#267). Saved with the bodies.
 var bodies_made = 0    // bodies ever made this match (the hash leaves bodies out while it's 0)
 var scene_index = 0    // scene changes this match (lib/world's scene_new; the hash leaves it out while it's 0)
+var scene_now = 0      // the key of the scene in the globals, of those live (lib/world's scene_open): this machine's, never hashed
+var scene_lag = 0  // the ticks this scene has still to run (lib/world's scenes_rough; 0: it's up to date)
 
 // Seats and attachment (core/control)
 var ctrl_by = []::int     // grants: player ctrl_by[k] may command what ctrl_owner[k] owns

@@ -177,6 +177,167 @@ def grow_scratch():
         let f = g.run
         f(n)
 
+// ------------------------------------------------------------------ live scenes (#357)
+// A match may keep several scenes live, on one clock: each has its own map, units, buildings, bodies and whatever the
+// game keeps a scene. One is in the globals at a time (scene_now, its key), so everything written for one map works in
+// it; the others are held whole. A tick runs its orders and the schedule once in each, in key order whichever is in,
+// then the game's after-steps (scenes_after: what goes from one scene to another), then counts. It leaves in the scene
+// it found, so each machine shows the one its player is in.
+//
+// The match's own state (MATCH_GLOBALS in build/globals: the tick, ids, orders, players, seed, input) isn't any scene's:
+// all of them share it. The game's generated code holds the scenes (build/globals' scenes_source) and gives it here
+// (scenes_set); a match that never opens a second scene runs as if none of this were here.
+def scene_key_fn(key:int) -> void
+def scene_keys_fn() -> [int]
+
+class SceneKeeper:
+    owner:string
+    keys:scene_keys_fn   // the scenes held (not the one that's in), in any order
+    hold:scene_key_fn    // hold the globals as scene `key`
+    bring:scene_key_fn   // held scene `key` into the globals, no longer held
+    part:scene_key_fn    // the globals' arrays copied, so filling the next scene leaves the one just held alone
+
+var scene_keepers = []::SceneKeeper  // not state: filled at import (scenes_set)
+var scene_afters = []::System  // not state: the same (scenes_after)
+var scenes_stepped = false  // not state: every scene has run this tick (the after-steps are running)
+
+def scenes_set(owner:string, keys:scene_keys_fn, hold:scene_key_fn, bring:scene_key_fn, part:scene_key_fn):
+    scene_keepers = [ SceneKeeper { owner, keys, hold, bring, part } ]
+
+// `run` once a tick, after every scene's schedule, whichever scene is in: it goes to the ones it needs (scene_to).
+def scenes_after(name:string, owner:string, run:system_fn): scene_afters.push(System { name, owner, run })
+
+// Every live scene's key, rising: the one that's in, and those held.
+def scene_keys() -> [int]:
+    var out = [ scene_now ]
+    if scene_keepers.length:
+        let f = scene_keepers[0].keys
+        out = append(out, f())
+    sort_ints(out)
+    return out
+
+def scene_live(key:int) -> bool: return key == scene_now or (find(scene_keys()): _ == key) >= 0
+
+// Scene `key` into the globals, the one there held. It must be live.
+def scene_to(key:int):
+    if key == scene_now: return
+    assert scene_live(key)
+    let hold = scene_keepers[0].hold
+    hold(scene_now)
+    let bring = scene_keepers[0].bring
+    bring(key)
+    scene_now = key
+
+// A new, empty scene, `key`, of w by h tiles. It's in from here on; the one that was in is held, live.
+def scene_open(key:int, w:int, h:int):
+    assert scene_keepers.length and not scene_live(key)
+    let hold = scene_keepers[0].hold
+    hold(scene_now)
+    let part = scene_keepers[0].part
+    part(key)
+    scene_now = key
+    scene_new(w, h, [])
+
+// Runs f with each live scene in, in key order, and leaves in the one that was.
+def scenes_each(f):
+    let shown = scene_now
+    for(scene_keys()) key:
+        scene_to(key)
+        f()
+    scene_to(shown)
+
+// How much detail a scene runs at (#357): `every`, asked in each scene each tick, gives 0 or 1 for all of it, the whole
+// schedule every tick, or n for roughly: the scene puts its ticks off (scene_lag) and runs n of them at once, or what
+// it owes sooner: when something in it is due, it's wanted in full again, or bodies are carried in or out. Those run from one thing due to the next:
+// the end of a body's leg or life (core's bodies_due), or the next tick the game's own `due` names (-1: none). The bodies
+// go straight there, touching nothing (core's bodies_coast), then the game's `run` does what's due, with `tick` set to
+// that tick. Nothing depends on how the ticks are parcelled, so one step of n leaves what n steps of one would: two
+// machines may take different n and still have the same scene once both are up to date (scenes_level).
+//
+// `run` must keep to that: act only on what's due at its tick, never "once a call". And in a match over a network
+// `every` says whether it's rough or in full from the match's state, never from what this machine shows.
+def rough_every_fn() -> int
+def rough_due_fn() -> int
+def rough_run_fn() -> void
+class SceneRough:
+    owner:string
+    every:rough_every_fn
+    due:rough_due_fn
+    run:rough_run_fn
+var scene_roughs = []::SceneRough  // not state: filled at import (scenes_rough)
+def scenes_rough(owner:string, every:rough_every_fn, due:rough_due_fn, run:rough_run_fn):
+    scene_roughs = [ SceneRough { owner, every, due, run } ]
+
+// How roughly the scene that's in runs now: 0 or 1, in full.
+def scene_rough() -> int:
+    if not scene_roughs.length: return 0
+    let f = scene_roughs[0].every
+    return f()
+
+// The next tick after `since` something's due in the scene that's in, or MAX_DUE for never.
+let MAX_DUE = 1 << 40
+def scene_due(since:int) -> int:
+    let due = scene_roughs[0].due
+    var next = MAX_DUE
+    for([ bodies_due(since), due() ]) d: if d >= 0: next = min(next, max(d, since + 1))
+    return next
+
+// The scene that's in runs the ticks it owes, up to tick `to`.
+def scene_catch_up(to:int):
+    if scene_lag == 0: return
+    let was = tick
+    tick = to - scene_lag
+    scene_lag = 0
+    let run = scene_roughs[0].run
+    while tick < to:
+        let next = min(to, scene_due(tick))
+        bodies_coast(tick, next - tick)
+        tick = next
+        run()
+    tick = was
+
+// Whether id is a body, unit or building of the scene that's in.
+def scene_has(id:int) -> bool: return entity_what(id) != E_NONE
+
+// Every scene brought up to date between ticks: to save the match, show it, or check its hash against another machine's.
+def scenes_level():
+    if scene_roughs.length: scenes_each(): scene_catch_up(tick)
+
+// Bodies `ids` of the scene that's in go to live scene `key`, as they are: their ids, columns, seats, and attachments to
+// each other. What the game keeps for them is the game's to carry; it leaves in the scene it found. Both are brought up to date
+// first; a leg a body was on stays behind.
+def scene_carry(ids:[int], key:int):
+    guard key != scene_now: return
+    let upto = if scenes_stepped: tick + 1 else: tick
+    scene_catch_up(upto)
+    let going = filter(ids): body_index(_) >= 0
+    let rows = map(going) id: map(body_columns()) col: col[body_index(id)]
+    let ents = filter(ctrl_ent.length) k: exists(going) id: id == ctrl_ent[k]
+    let ent_rows = map(ents) k: [ ctrl_ent[k], ctrl_player[k] ]
+    let rides = filter(at_child.length) k: (exists(going) id: id == at_child[k]) and (exists(going) id: id == at_parent[k])
+    let ride_rows = map(rides) k: [ at_child[k], at_parent[k], at_dx[k], at_dy[k] ]
+    for(going) id: body_drop(id)
+    let was = scene_now
+    scene_to(key)
+    scene_catch_up(upto)
+    for(rows) row:
+        let _found, at = binary_search(bd_id, row[0])  // (bodies stay in id order, whoever's here already)
+        for(body_columns()) col, c: col.insert(at, row[c])
+    for(ent_rows) r:
+        ctrl_ent.push(r[0])
+        ctrl_player.push(r[1])
+    for(ride_rows) r: for([ at_child, at_parent, at_dx, at_dy ]) col, c: col.push(r[c])
+    scene_to(was)
+
+// The match's hash over every live scene: `one` is a scene's own. The same whichever is in; with one scene, its own.
+def scenes_hash(one:hash_fn) -> int:
+    let keys = scene_keys()
+    if keys.length == 1: return one()
+    var h = FNV_START
+    scenes_each():
+        h = mix(mix(mix(h, scene_now), scene_lag), one())
+    return h
+
 // World.step, for the systems ported: commands, training, jobs, combat, fog, map changes,
 // flow-field solves, moves, separation.
 def step():
@@ -194,9 +355,22 @@ def step_cmds(now:[Cmd]):
     events.remove_range(0, events.length)  // (World.step: the last tick's events go)
     rb_stepping = rb_on
     stepping = true
-    for(now) c: command_run(c)
     if not schedule_set: sim_schedule()
-    schedule_run()
+    scenes_each():
+        if scene_lag > 0 and (exists(now) c: not c.ids.length or exists(c.ids) id: scene_has(id)): scene_catch_up(tick)
+        for(now) c: command_run(c)  // (with several scenes live, each has the tick's orders: one acts where its ids are)
+        let rough = scene_rough()
+        if rough <= 1:
+            scene_catch_up(tick)
+            schedule_run()
+        else:
+            scene_lag++
+            if scene_lag >= rough or scene_due(tick + 1 - scene_lag) <= tick + 1: scene_catch_up(tick + 1)
+    scenes_stepped = true
+    for(scene_afters) a:
+        let f = a.run
+        f()
+    scenes_stepped = false
     rb_stepping = false
     stepping = false
     tick++
@@ -338,6 +512,8 @@ def world_new(w:int, h:int, players:int):
     next_id = 0
     bodies_made = 0
     bd_touching = []
+    for(leg_columns()) col: col.remove_range(0, col.length)
+    scene_lag = 0
     winner = -1
     scene_index = 0
     unit_changes++
@@ -398,6 +574,8 @@ def scene_new(w:int, h:int, keep:[int]):
     let seat_player = map(seats) k: ctrl_player[k]
     let rides = filter(at_child.length) k: is_kept(at_child[k]) and is_kept(at_parent[k])
     let ride_rows = map([ at_child, at_parent, at_dx, at_dy ]) col: map(rides) k: col[k]
+    let legs = filter(lg_id.length) k: is_kept(lg_id[k])
+    let leg_rows = map(leg_columns()) col: map(legs) k: col[k]
     let grant_by = copy(ctrl_by)
     let grant_owner = copy(ctrl_owner)
     let held = [ copy(in_axes), copy(in_buttons) ]  // (#303: what the players hold carries into the new scene)
@@ -418,6 +596,7 @@ def scene_new(w:int, h:int, keep:[int]):
         ctrl_player.push(seat_player[k])
     for([ at_child, at_parent, at_dx, at_dy ]) col, c:
         for(ride_rows[c]) v: col.push(v)
+    for(leg_columns()) col, c: for(leg_rows[c]) v: col.push(v)
     for(grant_by) p, k:
         ctrl_by.push(p)
         ctrl_owner.push(grant_owner[k])

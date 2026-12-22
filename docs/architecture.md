@@ -75,6 +75,17 @@ What every game builds on, in core:
 - **Scenes** (`scene_new` in `src/lib/world.lobster`): a fresh map inside the running match, keeping the bodies a game
   names (their ids, columns, seats and attachments) and the run itself (the tick, orders, ids, players). `scene_index`
   counts the changes and an `EV_SCENE` event says so; what a scene is and what carries over are the game's.
+- **Live scenes** (`scene_open`, `scene_to`, `scene_carry` in `src/lib/world.lobster`): several scenes on one clock. One is in
+  the sim's globals at a time, so code written for one map works in each; the others are held whole, by key. A tick runs
+  its orders and the schedule in every one, in key order, then the game's `scenes_after` steps, where bodies go from one
+  scene to another. It ends in the scene it began in, so each machine of a network match shows the one its player is in
+  while all of them run them all. The hash covers every scene and doesn't depend on which is shown.
+  `scenes_rough` lets a scene run roughly: it puts its ticks off and runs many at once, straight from one thing due to
+  the next, with the bodies going along their timed legs (`body_leg`) or velocities and touching nothing. A place nobody
+  is in goes on for next to nothing, and is somewhere true when somebody comes. One step of n ticks leaves exactly what n
+  steps of one would, so machines that step it differently still agree on its hash. Whether it's rough has to come from
+  the match's state. `scenes_source` in `src/build/globals.lobster`
+  writes the code that holds the scenes, from the sim's globals and the names of the game's that all scenes share.
 - **Attachment**: an entity carried by another.
 - **Ending a match** from rules, with a result per player.
 - **3D cameras and wireframe meshes** (`src/view/wire.lobster`): a camera by yaw, pitch and roll or its own axes,

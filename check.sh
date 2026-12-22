@@ -24,6 +24,10 @@ echo "$out" | grep -q "test_lua: .* 0 failed" || bad=1
 out="$("$LOBSTER" test_invariants.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
 echo "$out" | grep -q "test_invariants: .* 0 failed" || bad=1
+# (and several scenes live in one match, headless: one clock, bodies going between them, a rough one)
+out="$("$LOBSTER" test_scenes.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_scenes: .* 0 failed" || bad=1
 # (and the draw probe, headless: a site's stage from the sim, the probe's JSON)
 out="$("$LOBSTER" test_draw_probe.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
