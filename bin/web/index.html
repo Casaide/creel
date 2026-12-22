@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>{{title}}</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #07090c; overflow: hidden; overscroll-behavior: none; }
+  #canvas { position: fixed; inset: 0; margin: auto; display: block; outline: none; width: 100vw; height: 100vh; height: 100dvh;
+            touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+          background: #07090c; color: #d7dee6; font: 17px/1.4 system-ui, sans-serif; text-align: center; }
+  #load[hidden] { display: none; }
+  h1 { margin: 0 16px; font-size: 32px; font-weight: 600; }
+  #bar { width: min(60vw, 360px); height: 4px; background: #232a33; }
+  #fill { width: 0; height: 100%; background: #d7dee6; }
+  #what { min-height: 1.4em; margin: 0 16px; }
+  #play { min-width: 160px; min-height: 52px; border: 0; border-radius: 4px; background: #d7dee6; color: #07090c; font: inherit; font-weight: 600; cursor: pointer; }
+  #play:focus-visible { outline: 3px solid #6aa9ff; outline-offset: 3px; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1"></canvas>
+<div id="load"><h1>{{title}}</h1><div id="bar"><div id="fill"></div></div><div id="what" role="status">Loading</div><button id="play" hidden>Play</button></div>
+<script>
+// The page `creel build --target web` puts round a game (Creel's docs/settings.md, "Building for the browser"). It
+// fetches the game's files and program, waits for Play (a browser gives sound and full screen only to a click), then runs it.
+// The address can carry ?play (don't wait), ?args=<words> (more arguments), ?touch or ?mouse (which it is, by hand) and
+// ?pixels=<n> (the most it draws for each of the page's pixels).
+{
+  const GAME = {{config}}  // (creel.json's "web", and what the build made)
+  const $ = (id) => document.getElementById(id)
+  const canvas = $('canvas')
+  const ask = new URLSearchParams(location.search)
+  const touch = ask.has('touch') || (!ask.has('mouse') && matchMedia('(pointer: coarse)').matches)
+
+  const fail = (why) => { $('load').hidden = false; $('play').hidden = true; $('what').textContent = 'It stopped: ' + why }
+  addEventListener('error', (e) => { if (e.message) fail(e.message) })
+  addEventListener('unhandledrejection', (e) => fail(String((e.reason && e.reason.message) || e.reason)))
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault())
+
+  // The canvas fills the window, or is the biggest of its shape that fits.
+  if (GAME.shape) {
+    const [w, h] = GAME.shape
+    canvas.style.width = `min(100vw, calc(100vh * ${w} / ${h}))`
+    canvas.style.height = `min(100vh, calc(100vw * ${h} / ${w}))`
+  }
+  // A phone has 3 pixels for each of the page's, more than it can fill at speed.
+  const ratio = Math.min(devicePixelRatio || 1, Number(ask.get('pixels')) || GAME.pixels)
+  Object.defineProperty(window, 'devicePixelRatio', { get: () => ratio, configurable: true })
+
+  // The wheel in whole steps. A trackpad sends many small events and Lobster makes a step of each, so here a turn of a
+  // mouse wheel is a step at once and a trackpad's is one for each stretch it scrolls. Two fingers pinching are the wheel too.
+  const wheel = (dir, x, y) => canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: dir * 100, clientX: x, clientY: y, bubbles: true, cancelable: true }))
+  const STRETCH = 100
+  let scrolled = 0
+  let lastWheel = 0
+  let lastDir = 0
+  addEventListener('wheel', (e) => {
+    if (!e.isTrusted) return  // (one of ours)
+    e.preventDefault()
+    e.stopImmediatePropagation()
+    const dy = e.deltaY * [1, 33, 600][e.deltaMode] * (e.ctrlKey ? 10 : 1)  // (a trackpad's pinch comes with Ctrl held, and smaller)
+    if (Math.abs(dy) < Math.abs(e.deltaX) || !dy) return
+    const dir = Math.sign(dy)
+    if (e.timeStamp - lastWheel > 250 || dir !== lastDir) {
+      scrolled = 0
+      wheel(dir, e.clientX, e.clientY)
+    } else {
+      for (scrolled += Math.abs(dy); scrolled >= STRETCH; scrolled -= STRETCH) wheel(dir, e.clientX, e.clientY)
+    }
+    lastDir = dir
+    lastWheel = e.timeStamp
+  }, { capture: true, passive: false })
+  let pinch = 0
+  const apart = ([a, b]) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)
+  canvas.addEventListener('touchstart', (e) => { if (e.touches.length === 2) pinch = apart(e.touches) }, { passive: true })
+  canvas.addEventListener('touchend', () => { pinch = 0 }, { passive: true })
+  canvas.addEventListener('touchmove', (e) => {
+    if (e.touches.length !== 2 || !pinch) return
+    const d = apart(e.touches)
+    if (Math.abs(d - pinch) < Math.max(40, innerHeight * 0.12)) return
+    const [a, b] = e.touches
+    wheel(d > pinch ? -1 : 1, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2)
+    pinch = d
+  }, { passive: true })
+
+  // The files a game writes are in memory, gone when the page closes. Those "keep" names stay in the browser (IndexedDB):
+  // put back before the game starts, and stored when they change.
+  const kept = new Map()  // (path: when it last changed)
+  let db = null
+  const stored = (mode, act) => new Promise((resolve, reject) => {
+    const r = act(db.transaction('files', mode).objectStore('files'))
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  const openKept = () => new Promise((resolve, reject) => {
+    const r = indexedDB.open('creel-' + GAME.name, 1)
+    r.onupgradeneeded = () => r.result.createObjectStore('files')
+    r.onsuccess = () => resolve(r.result)
+    r.onerror = () => reject(r.error)
+  })
+  const filesAt = (FS, at) => {
+    if (!FS.analyzePath(at).exists) return []
+    if (!FS.isDir(FS.stat(at).mode)) return [at]
+    return FS.readdir(at).filter((f) => f !== '.' && f !== '..').flatMap((f) => filesAt(FS, at.replace(/\/$/, '') + '/' + f))
+  }
+  const putBack = async (FS) => {
+    db = await openKept()
+    const names = await stored('readonly', (s) => s.getAllKeys())
+    const datas = await stored('readonly', (s) => s.getAll())
+    names.forEach((f, i) => {
+      FS.mkdirTree(f.slice(0, f.lastIndexOf('/')) || '/')
+      FS.writeFile(f, datas[i])
+      kept.set(f, FS.stat(f).mtime.getTime())
+    })
+  }
+  const store = (FS) => {
+    const now = GAME.keep.flatMap((k) => filesAt(FS, k))
+    for (const f of now) {
+      const at = FS.stat(f).mtime.getTime()
+      if (kept.get(f) === at) continue
+      kept.set(f, at)
+      stored('readwrite', (s) => s.put(FS.readFile(f), f)).catch(console.warn)
+    }
+    for (const f of [...kept.keys()].filter((k) => !now.includes(k))) {
+      kept.delete(f)
+      stored('readwrite', (s) => s.delete(f)).catch(console.warn)
+    }
+  }
+
+  // The game's files, in parts small enough for any host, and its program: one bar for both.
+  const load = async () => {
+    const files = [...GAME.data, GAME.wasm]
+    const total = files.reduce((n, f) => n + f.bytes, 0)
+    let got = 0
+    const fetched = await Promise.all(files.map(async (f) => {
+      const r = await fetch(f.name)
+      if (!r.ok) throw new Error(`${f.name} didn't load (${r.status})`)
+      const out = new Uint8Array(f.bytes)
+      const reader = r.body.getReader()
+      for (let at = 0; ;) {
+        const { done, value } = await reader.read()
+        if (done) return out
+        out.set(value, at)
+        at += value.length
+        got += value.length
+        $('fill').style.width = 100 * got / total + '%'
+        $('what').textContent = `Loading, ${Math.round(got / 1e6)} of ${Math.round(total / 1e6)} MB`
+      }
+    }))
+    const wasm = fetched.pop()
+    const parts = fetched.map((p) => p.subarray(8))  // (each starts with "creelweb": web.js)
+    const data = new Uint8Array(parts.reduce((n, p) => n + p.length, 0))
+    let at = 0
+    for (const p of parts) { data.set(p, at); at += p.length }
+    return { wasm, data }
+  }
+
+  const start = async () => {
+    if (!WebAssembly.Suspending) throw new Error('it needs a newer browser (Chrome 137, Firefox 153 or Safari 27, or later)')
+    const { wasm, data } = await load()
+    $('what').textContent = 'Getting ready'
+    const ready = new Promise((resolve) => {
+      window.Module = {
+        canvas,
+        noInitialRun: true,
+        wasmBinary: wasm,
+        getPreloadedPackage: () => data.buffer,
+        preRun: [() => { Module.ENV.LOBSTER_WEB_HIGH_DPI = '1' }],
+        onRuntimeInitialized: resolve,
+        onAbort: (why) => fail(String(why)),
+        print: (t) => console.log(t),
+        printErr: (t) => console.warn(t)
+      }
+    })
+    const script = document.createElement('script')
+    script.src = GAME.script
+    script.onerror = () => fail(`${GAME.script} didn't load`)
+    document.body.append(script)
+    await ready
+    if (GAME.keep.length) {
+      try {
+        await putBack(Module.FS)
+        setInterval(() => store(Module.FS), 2000)
+        addEventListener('visibilitychange', () => store(Module.FS))
+      } catch (e) { console.warn('nothing is kept between visits here:', e) }
+    }
+    if (!ask.has('play')) {
+      $('bar').hidden = true
+      $('what').textContent = ''
+      $('play').hidden = false
+      $('play').focus()
+      await new Promise((resolve) => $('play').addEventListener('click', resolve, { once: true }))
+      if (touch && document.documentElement.requestFullscreen) {
+        await document.documentElement.requestFullscreen().then(() => screen.orientation.lock('landscape')).catch(() => {})
+      }
+    }
+    $('load').hidden = true
+    canvas.focus()
+    Module.callMain(['web', ...(touch ? ['touch'] : []), ...GAME.args, ...(ask.get('args') || '').split(' ').filter(Boolean)])
+  }
+  start()
+}
+</script>
+</body>
+</html>

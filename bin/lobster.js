@@ -96,11 +96,11 @@ function tools () {
 const canBuild = () => process.platform !== 'win32'
 
 // Run a step, its output to the log; resolves to its exit code.
-function step (cmd, args, cwd, log) {
+function step (cmd, args, cwd, log, env = process.env) {
   return new Promise((resolve) => {
     fs.appendFileSync(log, `\n$ ${[cmd].concat(args).join(' ')}${cwd ? `   (in ${cwd})` : ''}\n`)
     const fd = fs.openSync(log, 'a')
-    const child = spawn(cmd, args, { cwd, stdio: ['ignore', fd, fd] })
+    const child = spawn(cmd, args, { cwd, env, stdio: ['ignore', fd, fd] })
     child.on('error', (e) => { fs.appendFileSync(log, String(e.message) + '\n'); resolve(127) })
     child.on('close', (code) => { fs.closeSync(fd); resolve(code === null ? 1 : code) })
   })
@@ -143,4 +143,4 @@ async function setupLobster (on = () => {}) {
   return { ok: true, bin: ownBin(), log }
 }
 
-module.exports = { REPO, EXE, want, creelHome, ownDir, ownBin, findLobster, lobsterCommit, versionOf, findFmt, tools, canBuild, setupLobster, onPath }
+module.exports = { REPO, EXE, want, creelHome, ownDir, ownBin, findLobster, lobsterCommit, versionOf, findFmt, tools, canBuild, setupLobster, onPath, step }

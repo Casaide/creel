@@ -253,7 +253,7 @@ Exit 0 when it holds, 1 when it doesn't.
 ### creel build
 
 ```
-creel build [program] [--target linux|macos|windows|android] [--cpu <arch>] [--zip]
+creel build [program] [--target linux|macos|windows|android|web] [--cpu <arch>] [--quick] [--zip]
 ```
 
 A runnable build in `dist/<name>-<os>`: the program (`creel.json` `"main"` by default) compiled to a pak, beside
@@ -266,6 +266,11 @@ arguments to the game. `--zip` makes one file to hand out.
   runs no JIT), from `"android": { "id", "label", "sdk", "ndk", "version" }`. With `ANDROID_HOME` set, Gradle builds a
   debug APK into `dist/`; without, the project is ready for Android Studio. It needs Lobster's source:
   `"lobster_src"`, or the folder above Lobster's `bin/`.
+- **The browser:** `--target web` makes a folder for any web host: a page, the game as WebAssembly and its files. It needs
+  [Emscripten](https://emscripten.org/docs/getting_started/downloads.html) (`EMSDK`, `~/emsdk` or on the `PATH`), make,
+  and Lobster's source as Android does; with ffmpeg, `.wav` sounds go as Ogg Vorbis. The first build compiles Lobster
+  too. `--quick` compiles in about half the time and plays a little slower, for trying a change.
+  [Building for the browser](settings.md#building-for-the-browser) has the page's settings.
 - **Online play:** a game with the `net-p2p` addon gets its sidecar beside it, with the native parts for that OS and
   `--cpu`.
 
@@ -289,6 +294,7 @@ Found from the current folder up, so any command works anywhere in the game.
 | `"ship"` | Folders a build takes along. |
 | `"lobster_for"` | Each other OS's Lobster, for `creel build --target`. |
 | `"lobster_src"`, `"android"` | For `creel build --target android`. |
+| `"web"` | For `creel build --target web` ([its keys](settings.md#building-for-the-browser)). |
 | `"pack_check"` | A command `creel pack` runs on a pack first; `{pack}` is its folder. |
 | `"mcp"` | The MCP's settings ([mcp/README.md](../mcp/README.md)): `server`, `start_help`, `capture`, `timeout_s`, ... |
 | `"creel"`, `"creel_vendored"` | A Creel of its own (`creel vendor` writes them). |

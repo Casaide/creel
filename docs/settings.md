@@ -160,15 +160,32 @@ left or right, `pan` from -1 (all left) to 1 (all right). The player's own `soun
 
 ## Building for the browser
 
-A game on Creel can be built for the web with Emscripten (wasm32, WebGL 2), from the C++ that `lobster --cpp` writes. It
-needs Lobster at `LOBSTER_VERSION` or later (3b1f968c has the fork's web fixes). What Lobster's web build reads:
+`creel build --target web` compiles a game to WebAssembly and WebGL 2, from the C++ that `lobster --cpp` writes, into
+`dist/<name>-web`: a page (`index.html`), the program (`game.js`, `game.wasm`) and the game's files in parts of at most
+24 MB (`game.0.bin` and on), since many hosts refuse a bigger one. Any web host serves the folder. It runs in Chrome 137,
+Firefox 153 and Safari 27 or later, the first with JSPI, which lets `gl.frame` wait for the browser.
 
-| What | Where it's set |
+`"web"` in `creel.json`, every key optional:
+
+| Key | What it is |
 |---|---|
-| The game's files | Packed into the page with `--preload-file <folder>@/`. Lobster starts in `/`, so the game's folders go at the root (`/data`, `/art`) as it would see them beside `src/` on a desktop. |
-| `LOBSTER_WEB_HIGH_DPI` | An SDL hint, read when the window is made: `1` draws at the screen's pixels rather than the page's (a Retina screen has 2 for each). Off by default. Set it from the page, e.g. `ENV.LOBSTER_WEB_HIGH_DPI = '1'` in `Module.preRun`. |
+| `"title"` | The page's title and the name over the loading bar. Default: the game's name. |
+| `"shape"` | `"16:9"`: the picture keeps that shape, with the page dark round it. Default: it fills the window. |
+| `"args"` | Arguments for the program, a list. |
+| `"keep"` | Files or folders the game writes (from its `"cwd"`), kept in the browser between visits: settings, saves. The rest are forgotten when the page closes. |
+| `"pixels"` | The most pixels it draws for each of the page's. A phone has 3; the default, 1.5, trades sharpness for speed. |
+| `"sounds"` | `"wav"`: `.wav` files go as they are. Default: as Ogg Vorbis under the same names, where ffmpeg is installed. |
+| `"page"` | A page of the game's own, from `creel.json`'s folder, for Creel's [index.html](../bin/web/index.html). `{{title}}` and `{{config}}` in it are filled in. |
 
-Smyana's `tools/web/build.sh` and `tools/web/shell.html` are a worked example.
+The files are where the program would find them beside its `"cwd"`: `"ship": ["../data", "sounds"]` are `/data` and
+`/sounds`, and the program starts in `/`.
+
+The program gets `web` as its first argument, then `touch` on a phone or tablet, so it can leave out what a browser can't
+do (Quit, a sidecar) and take a tap for a click. One finger is the mouse and its left button; two fingers pinching are
+the wheel. The page takes `?args=<words>` (more arguments), `?touch` or `?mouse`, `?pixels=<n>`, and `?play` to start
+without the Play button, which is there because a browser gives sound and full screen only to a click.
+
+There are no sockets, so `net/lan` and the `net-p2p` addon don't work in a browser.
 
 ## Lobster and the creel command
 

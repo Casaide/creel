@@ -1,0 +1,42 @@
+# A browser build of a game on Creel (#359): a new bare game compiled to WebAssembly with Creel's own Lobster at
+# LOBSTER_VERSION (built by creel new) and Emscripten, then opened in Chrome: it draws, and what it's told to keep is
+# there after a reload.
+name: Web
+on:
+  pull_request:
+    paths: ['bin/**', 'package.json', 'package-lock.json', 'examples/bare/**', 'src/**', 'LOBSTER_VERSION', '.github/workflows/web.yml']
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - name: What building Lobster needs (creel new builds Creel's own at LOBSTER_VERSION)
+        run: |
+          sudo apt-get update && sudo apt-get install -y mesa-common-dev libgl1-mesa-dev libegl1-mesa-dev libgles2-mesa-dev libx11-dev libxext-dev \
+            libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libxkbcommon-dev libwayland-dev \
+            wayland-protocols libdrm-dev libgbm-dev libasound2-dev libpulse-dev libudev-dev
+      - name: Emscripten
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install 7.0.5 && ~/emsdk/emsdk activate 7.0.5
+      - name: The creel command's packages
+        run: npm ci --no-audit --no-fund
+      - name: A new game, built for the browser
+        run: |
+          node bin/creel.js new "$RUNNER_TEMP/skiff"
+          cd "$RUNNER_TEMP/skiff"
+          node "$GITHUB_WORKSPACE/bin/creel.js" build --target web
+          ls -la dist/skiff-web
+      - name: It draws, and keeps what it's told to
+        run: |
+          mkdir "$RUNNER_TEMP/look" && cd "$RUNNER_TEMP/look" && npm init -y > /dev/null && npm install --no-audit --no-fund playwright-core
+          NODE_PATH="$PWD/node_modules" CHROME="$(which google-chrome)" node "$GITHUB_WORKSPACE/bin/test/web.js" "$RUNNER_TEMP/skiff/dist/skiff-web" skiff.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: skiff-web
+          path: |
+            ${{ runner.temp }}/skiff/dist/skiff-web
+            ${{ runner.temp }}/look/skiff.png
