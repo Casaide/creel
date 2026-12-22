@@ -67,17 +67,23 @@ async function shrinkSounds (dir) {
   if (!L.onPath('ffmpeg')) return -1
   const cache = path.join(L.creelHome(), 'ogg')
   fs.mkdirSync(cache, { recursive: true })
-  const queue = wavs.slice()
+  const same = new Map()  // (its hash: the files with that sound, since a game often has one under several names)
+  for (const f of wavs) {
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex')
+    same.set(hash, [...(same.get(hash) || []), f])
+  }
+  const queue = [...same]
   const work = async () => {
-    for (let f = queue.pop(); f; f = queue.pop()) {
-      const ogg = path.join(cache, crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex') + '.ogg')
+    for (let next = queue.pop(); next; next = queue.pop()) {
+      const [hash, files] = next
+      const ogg = path.join(cache, hash + '.ogg')
       if (!fs.existsSync(ogg)) {
         const part = ogg.replace(/ogg$/, 'part.ogg')
-        const code = await new Promise((resolve) => spawn('ffmpeg', ['-v', 'error', '-y', '-i', f, '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '4', part], { stdio: 'ignore' }).on('close', resolve).on('error', () => resolve(127)))
+        const code = await new Promise((resolve) => spawn('ffmpeg', ['-v', 'error', '-y', '-i', files[0], '-map_metadata', '-1', '-c:a', 'libvorbis', '-q:a', '4', part], { stdio: 'ignore' }).on('close', resolve).on('error', () => resolve(127)))
         if (code !== 0) continue  // (one it can't read stays as it is)
         fs.renameSync(part, ogg)
       }
-      fs.copyFileSync(ogg, f)
+      for (const f of files) fs.copyFileSync(ogg, f)
     }
   }
   await Promise.all(os.cpus().map(work))
