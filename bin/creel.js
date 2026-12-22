@@ -833,8 +833,9 @@ async function cmdBuild ({ args, flags }) {
   const prog = args.program || p.main
   if (!prog) die('creel build needs a program', ['creel build game.lobster', ''], ['"main": "game.lobster"', 'in creel.json, to build that by default'])
   if (String(flags.target || '').toLowerCase() === 'android') return buildAndroid(p, prog)
+  if (String(flags.target || '').toLowerCase() === 'web') return buildWeb(p, prog, flags)
   const target = flags.target ? OS[String(flags.target).toLowerCase()] : process.platform
-  if (!target) die(`--target ${flags.target}: linux, macos, windows or android`)
+  if (!target) die(`--target ${flags.target}: linux, macos, windows, android or web`)
   // The Lobster that runs it there: this one for this OS, else creel.json's "lobster_for" (the pak is the same for all).
   const lf = p.lobster_for || {}
   const runner = target === process.platform && !lf[OS_NAME[target]] ? p.lobster : home(lf[OS_NAME[target]] || lf[target] || '')
@@ -867,11 +868,7 @@ async function cmdBuild ({ args, flags }) {
   fs.writeFileSync(path.join(out, launcher), target === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} -- %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} -- "$@"\n`)
   if (target !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
   say(u.row('ok', `${p.name}: built for ${OS_NAME[target]}`, u.path(out)))
-  if (flags.zip) {  // (one file to hand out; the zip keeps the run bits)
-    const entries = filesUnder(out).map((f) => ({ name: p.name + '/' + f, data: fs.readFileSync(path.join(out, f)), mode: (fs.statSync(path.join(out, f)).mode & 0o111) ? 0o755 : 0o644 }))
-    fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
-    say(u.row('ok', 'zipped', u.path(out + '.zip')))
-  }
+  if (flags.zip) zipBuild(p, out)
   say(u.next(path.join(path.relative(process.cwd(), out) || '.', launcher), 'runs it'))
   return 0
 }
@@ -900,6 +897,40 @@ function shipSidecar (out, target, cpuOpt) {
   return 0
 }
 
+// The game's data for a build whose code goes in as C++: its pak, and what it ships at place(<its path from the cwd>),
+// into dir. Says what's wrong and returns false when it can't.
+function packGame (p, prog, dir, place) {
+  const pak = path.join(p.cwdAbs, 'default.lpak')
+  fs.rmSync(pak, { force: true })
+  const r = run([p.lobster, '--pak', ...p.imports, prog], p.cwdAbs)
+  if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return false }
+  fs.copyFileSync(pak, path.join(dir, 'default.lpak'))  // (dir can be on another disk, where a rename fails)
+  fs.rmSync(pak)
+  for (const s of p.ship || []) {
+    const from = path.resolve(p.cwdAbs, s)
+    if (!fs.existsSync(from)) { say(u.row('bad', `ship: ${s} isn't there`)); return false }
+    fs.cpSync(from, path.join(dir, place(path.relative(p.cwdAbs, from))), { recursive: true })
+  }
+  return true
+}
+
+// The program as C++, which Lobster writes into its own dev/compiled_lobster: the file, or null when it didn't compile.
+function compileToCpp (p, prog, lsrc) {
+  const cpp = path.join(lsrc, 'dev', 'compiled_lobster', 'src', 'compiled_lobster.cpp')
+  fs.rmSync(cpp, { force: true })
+  const r = run([p.lobster, '--cpp', ...p.imports, prog], p.cwdAbs)
+  if (fs.existsSync(cpp)) return cpp
+  say(u.row('bad', `${prog} didn't compile to C++`)); say(u.quote(tail(r.out, 20), 6))
+  return null
+}
+
+// One file to hand out, beside the build; the zip keeps the run bits.
+function zipBuild (p, out) {
+  const entries = filesUnder(out).map((f) => ({ name: p.name + '/' + f, data: fs.readFileSync(path.join(out, f)), mode: (fs.statSync(path.join(out, f)).mode & 0o111) ? 0o755 : 0o644 }))
+  fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
+  say(u.row('ok', 'zipped', u.path(out + '.zip')))
+}
+
 // Android: Lobster's own Android project (its dev/android-project), with the game's pak in its assets and the game
 // compiled to C++ (Android runs no JIT), the game's id and name in it. With ANDROID_HOME (or ANDROID_SDK_ROOT) and an
 // NDK there, Gradle builds the APK; without, the project is ready for Android Studio.
@@ -914,25 +945,12 @@ function buildAndroid (p, prog) {
   const out = path.join(p.root, 'dist', p.name + '-android')
   fs.rmSync(out, { recursive: true, force: true })
   fs.cpSync(tpl, out, { recursive: true, filter: (f) => !/[\\/](build|\.gradle|\.cxx|local\.properties)$/.test(f) })
-  // the pak (the data; the code goes in as C++)
-  const pak = path.join(p.cwdAbs, 'default.lpak')
-  fs.rmSync(pak, { force: true })
-  let r = run([p.lobster, '--pak', ...p.imports, prog], p.cwdAbs)
-  if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
   const assets = path.join(out, 'app', 'src', 'main', 'assets')
   fs.mkdirSync(assets, { recursive: true })
   fs.rmSync(path.join(assets, 'put_lbc_and_other_files_here.txt'), { force: true })
-  fs.renameSync(pak, path.join(assets, 'default.lpak'))
-  for (const sh of p.ship || []) {
-    const from = path.resolve(p.cwdAbs, sh)
-    if (!fs.existsSync(from)) { say(u.row('bad', `ship: ${sh} isn't there`)); return 1 }
-    fs.cpSync(from, path.join(assets, path.relative(p.cwdAbs, from)), { recursive: true })
-  }
-  // the code, as C++ (Lobster writes it into its own dev/compiled_lobster)
-  const cpp = path.join(lsrc, 'dev', 'compiled_lobster', 'src', 'compiled_lobster.cpp')
-  fs.rmSync(cpp, { force: true })
-  r = run([p.lobster, '--cpp', ...p.imports, prog], p.cwdAbs)
-  if (!fs.existsSync(cpp)) { say(u.row('bad', `${prog} didn't compile to C++`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
+  if (!packGame(p, prog, assets, (rel) => rel)) return 1
+  const cpp = compileToCpp(p, prog, lsrc)
+  if (!cpp) return 1
   const jni = path.join(out, 'app', 'jni')
   fs.copyFileSync(cpp, path.join(jni, 'compiled_lobster.cpp'))
   const devRel = path.relative(jni, path.join(lsrc, 'dev')).split(path.sep).join('/')
@@ -966,6 +984,49 @@ function buildAndroid (p, prog) {
   if (g.status !== 0 || !fs.existsSync(apk)) { say(u.row('bad', 'Gradle didn\'t build the APK', 'its output is above')); return 1 }
   fs.copyFileSync(apk, path.join(p.root, 'dist', p.name + '.apk'))
   say(u.row('ok', 'APK', `${u.path(path.join(p.root, 'dist', p.name + '.apk'))} (a debug build: sign a release one for a store)`))
+  return 0
+}
+
+// The web (web.js): the game's pak and what it ships packed for the browser, its code compiled with Emscripten, and the
+// page round it. Any web host serves the folder.
+async function buildWeb (p, prog, flags) {
+  const W = require('./web.js')
+  const lsrc = home(p.lobster_src || path.resolve(path.dirname(p.lobster), '..'))
+  if (!fs.existsSync(path.join(lsrc, 'dev', 'emscripten', 'Makefile'))) die(`no ${u.path(path.join(lsrc, 'dev', 'emscripten'))}: web builds need Lobster's source`, ['"lobster_src": "<the folder with dev/>"', 'in creel.json'])
+  const em = W.findEmscripten()
+  if (!em) {
+    die('no Emscripten, which compiles a game for the browser', ['git clone https://github.com/emscripten-core/emsdk ~/emsdk', 'gets it'],
+      ['~/emsdk/emsdk install latest && ~/emsdk/emsdk activate latest', 'sets it up (about 1.5 GB)'], ['EMSDK=<its folder>', 'if it\'s somewhere else'])
+  }
+  if (!L.onPath('make')) die('no make, which runs Lobster\'s web build', [process.platform === 'darwin' ? 'xcode-select --install' : 'sudo apt-get install make', ''])
+  let web
+  try { web = W.webConfig(p) } catch (e) { die(e.message) }
+  if (!fs.existsSync(web.page)) die(`creel.json web.page: ${u.path(web.page)} isn't there`)
+  say(u.title('build', p.name, prog, 'web'))
+  const out = path.join(p.root, 'dist', p.name + '-web')
+  fs.rmSync(out, { recursive: true, force: true })
+  fs.mkdirSync(out, { recursive: true })
+  const files = fs.mkdtempSync(path.join(os.tmpdir(), 'creel-web-'))
+  try {
+    if (!packGame(p, prog, files, W.webPath)) return 1
+    const sounds = web.sounds === 'ogg' ? await W.shrinkSounds(files) : 0
+    if (sounds > 0) say(u.row('ok', `${sounds} sounds as Ogg Vorbis`))
+    if (sounds < 0) say(u.row('info', 'no ffmpeg', 'so its .wav sounds go as they are, about ten times the download'))
+    if (!compileToCpp(p, prog, lsrc)) return 1
+    say(u.row('ok', `${prog} compiled`, 'to C++'))
+    fs.mkdirSync(path.join(L.creelHome(), 'logs'), { recursive: true })
+    const log = path.join(L.creelHome(), 'logs', `web-${p.name}.log`)
+    fs.writeFileSync(log, `${p.name} for the web\n`)
+    say(u.row('info', 'compiling it to WebAssembly', flags.quick ? 'a minute or two (the first build is always whole: several)' : 'several minutes'))
+    if (!await W.compile(em, lsrc, files, out, log, flags.quick)) { say(u.row('bad', 'Emscripten didn\'t build it', u.path(log))); say(u.quote(tail(fs.readFileSync(log, 'utf8'), 20), 6)); return 1 }
+  } finally { fs.rmSync(files, { recursive: true, force: true }) }
+  const data = W.split(path.join(out, 'game.data'))
+  const wasm = { name: 'game.wasm', bytes: fs.statSync(path.join(out, 'game.wasm')).size }
+  fs.writeFileSync(path.join(out, 'index.html'), W.page(fs.readFileSync(web.page, 'utf8'), web.title, { ...web.game, script: 'game.js', wasm, data }))
+  const mb = [...data, wasm].reduce((n, f) => n + f.bytes, 0) / 1e6
+  say(u.row('ok', `${p.name}: built for the web, ${mb.toFixed(1)} MB`, u.path(out)))
+  if (flags.zip) zipBuild(p, out)
+  say(u.next(`python3 -m http.server -d ${path.relative(process.cwd(), out) || '.'}`, 'serves it here, at http://localhost:8000 (a browser won\'t load it from a file)'))
   return 0
 }
 
@@ -1205,9 +1266,10 @@ function cli () {
     command('keygen', summary('Make a key for signing packs: keys/<name>.key and .pub'), arg('[name]', 'Its name (default packs)'), go(cmdKeygen)),
     command('verify', summary('Check a pack\'s signature'), arg('<zip>', 'The pack'), flag('--key <pub>', 'Only this signer'), go(cmdVerify)),
     command('build', summary('A runnable build: the game as a pak beside Lobster and what it ships'),
-      description('For another OS with creel.json "lobster_for" naming its Lobster. android: Lobster\'s\nAndroid project with the game in it (creel.json "android": { "id", "label", "sdk",\n"ndk" }), and the APK where ANDROID_HOME is set.'),
-      arg('[program]', 'Default: creel.json "main"'), flag('--target <os>', 'linux, macos, windows or android (default: this one)'),
-      flag('--cpu <arch>', 'For the net-p2p sidecar (default: this one)'), flag('--zip', 'A zip of it too'), go(cmdBuild))
+      description('For another OS with creel.json "lobster_for" naming its Lobster. android: Lobster\'s\nAndroid project with the game in it (creel.json "android": { "id", "label", "sdk",\n"ndk" }), and the APK where ANDROID_HOME is set. web: a page to put on any web host\n(creel.json "web": { "title", "shape", "args", "keep", "pixels", "sounds",\n"page" }), compiled with Emscripten.'),
+      arg('[program]', 'Default: creel.json "main"'), flag('--target <os>', 'linux, macos, windows, android or web (default: this one)'),
+      flag('--cpu <arch>', 'For the net-p2p sidecar (default: this one)'), flag('--quick', 'web: compiled in about half the time and a little slower to play, to try a change'),
+      flag('--zip', 'A zip of it too'), go(cmdBuild))
   ]
   const names = commands.map((c) => c.name)
   const onbail = (b) => {

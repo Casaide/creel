@@ -274,6 +274,38 @@ if (fs.existsSync(path.resolve(path.dirname(lobster), '..', 'dev', 'android-proj
     fs.existsSync(path.join(ad, 'app', 'jni', lp, 'src', 'vm.cpp')) && /applicationId "org\.creel\.skiff"/.test(fs.readFileSync(path.join(ad, 'app', 'build.gradle'), 'utf8')),
     'an Android project: the pak in its assets, the game as C++, Lobster found from it, the game\'s id (' + r.out.slice(-300) + ')')
 }
+// the web: what it needs is named, and the page's own parts (the build itself is .github/workflows/web.yml's)
+if (fs.existsSync(path.resolve(path.dirname(lobster), '..', 'dev', 'emscripten'))) {
+  const was = { ...process.env }
+  Object.assign(process.env, { HOME: tmp, EMSDK: '', LOBSTER: lobster })
+  process.env.PATH = was.PATH.split(path.delimiter).filter((d) => !fs.existsSync(path.join(d, 'em++'))).join(path.delimiter)
+  r = run(['build', '--target', 'web'], game)
+  check(r.code === 2 && /no Emscripten/.test(r.out) && /emsdk/.test(r.out), 'a web build without Emscripten says how to get it (' + r.out + ')')
+  for (const k of Object.keys(process.env)) if (!(k in was)) delete process.env[k]
+  Object.assign(process.env, was)
+}
+const web = require('../web.js')
+check(web.webPath('../data') === '/data' && web.webPath('sounds') === '/sounds', 'a file is where the program looks for it from the browser\'s root')
+const wc = web.webConfig({ root: game, name: 'skiff', web: { shape: '16:9', keep: ['save.sav', '../settings'] } })
+check(wc.title === 'skiff' && wc.game.shape.join() === '16,9' && wc.game.keep.join() === '/save.sav,/settings' && fs.existsSync(wc.page), 'creel.json\'s "web", its defaults filled in')
+let shapeWhy = ''
+try { web.webConfig({ root: game, name: 'skiff', web: { shape: 'wide' } }) } catch (e) { shapeWhy = e.message }
+check(/isn't a shape/.test(shapeWhy), 'and a shape that isn\'t one is refused')
+check(web.page('<title>{{title}}</title>{{config}}', 'A & B', { name: '</script>$&' }) === '<title>A &amp; B</title>{"name":"\\u003c/script>$&"}', 'the page\'s title and settings can\'t break out of it')
+const big = path.join(tmp, 'game.data')
+fs.writeFileSync(big, Buffer.alloc(24 * 1024 * 1024 + 5, 7))
+const parts = web.split(big)
+check(parts.map((q) => q.name + ' ' + q.bytes).join() === 'game.0.bin 25165832,game.1.bin 13' && !fs.existsSync(big) && fs.readFileSync(path.join(tmp, 'game.1.bin')).toString('latin1') === 'creelweb' + '\x07'.repeat(5), 'its files are cut into parts a host takes')
+if (spawnSync('ffmpeg', ['-version']).status === 0) {
+  const snd = path.join(tmp, 'sounds')
+  fs.mkdirSync(snd)
+  const pcm = Buffer.alloc(44 + 8820)
+  pcm.write('RIFF', 0); pcm.writeUInt32LE(36 + 8820, 4); pcm.write('WAVEfmt ', 8); pcm.writeUInt32LE(16, 16); pcm.writeUInt16LE(1, 20); pcm.writeUInt16LE(1, 22)
+  pcm.writeUInt32LE(44100, 24); pcm.writeUInt32LE(88200, 28); pcm.writeUInt16LE(2, 32); pcm.writeUInt16LE(16, 34); pcm.write('data', 36); pcm.writeUInt32LE(8820, 40)
+  for (let i = 0; i < 4; i++) fs.writeFileSync(path.join(snd, `shot_${i}.wav`), pcm)
+  const shrink = spawnSync(process.execPath, ['-e', `require(${JSON.stringify(path.join(__dirname, '..', 'web.js'))}).shrinkSounds(${JSON.stringify(snd)}).then((n) => console.log(n))`], { encoding: 'utf8', env: { ...process.env, HOME: tmp } })
+  check(shrink.stdout.trim() === '4' && fs.readdirSync(snd).every((f) => fs.readFileSync(path.join(snd, f)).toString('latin1', 0, 4) === 'OggS'), 'one sound under several names is shrunk under each (' + shrink.stderr.slice(0, 300) + ')')
+}
 r = run(['fly'], game)
 check(r.code === 2 && /no command "fly"/.test(r.out) && /creel --help/.test(r.out), 'an unknown command says so, and where the list is')
 r = run(['chek'], game)

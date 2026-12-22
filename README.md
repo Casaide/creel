@@ -60,7 +60,7 @@ One command over a game, in Creel's colours, that always says what to do next. E
 | **Addons and packs** | [`creel addons`](docs/cli.md#creel-addons), [`creel add`](docs/cli.md#creel-add) | The off-the-shelf systems, and taking one |
 | | [`creel pack`](docs/cli.md#creel-pack) | A mod as a zip, checked, hashed and optionally signed |
 | | [`creel keygen`](docs/cli.md#creel-keygen), [`creel verify`](docs/cli.md#creel-verify) | A signing key, and checking a signed pack |
-| **Shipping** | [`creel build`](docs/cli.md#creel-build) | The game as a pak and a launcher, for this OS, Windows or Android |
+| **Shipping** | [`creel build`](docs/cli.md#creel-build) | The game as a pak and a launcher, for this OS, Windows, Android or the browser |
 
 `creel --help` lists them and `creel <command> --help` explains one. A mistyped command gets a "did you mean", and
 `--json` on check, test, lint, doctor and addons is for agents and CI.
