@@ -257,8 +257,17 @@ creel build [program] [--target linux|macos|windows|android|web] [--cpu <arch>] 
 ```
 
 A runnable build in `dist/<name>-<os>`: the program (`creel.json` `"main"` by default) compiled to a pak, beside
-Lobster, with the folders `"ship"` lists and a launcher (`run.sh`, `run.command` or `run.bat`) that passes its
-arguments to the game. `--zip` makes one file to hand out.
+Lobster, with the folders `"ship"` lists and a launcher (`run.sh` or `run.bat`) that passes `"app"` `"args"` and then its
+own arguments to the game. The build keeps the game's layout: the program sits in the `"cwd"` folder, and a `"ship"`
+entry beside it (`"../data"`) lands beside it too, where the game reads it. `--zip` makes one file to hand out (with
+`ditto` on macOS, else `zip` where it's installed).
+
+- **macOS:** the build is an app, `<title>.app`, from `"app": { "title", "id", "icon", "version" }` (a `.png` icon
+  becomes the app's icon when the build runs on a Mac; a `.icns` goes as it is). The app runs the game from
+  `~/Library/Application Support/<id>`, where every folder the build has is a link back into the app, so what the game
+  writes (saves, caches, settings) stays there and a download opened where it is still runs. Its output goes to
+  `last_run.log` there. The app isn't signed: the first time, a player opens it, then goes to System Settings, Privacy
+  and Security, and presses Open Anyway.
 
 - **Another OS:** the pak is the same for every OS, so `--target windows` needs only that OS's Lobster, named in
   `"lobster_for": { "windows": "<path>/lobster.exe" }` (its DLLs go too).
@@ -291,7 +300,8 @@ Found from the current folder up, so any command works anywhere in the game.
 | `"addons"` | The addons it uses, `{ name: version }` (`creel add` writes it). |
 | `"lobster"` | No longer used: ignored, and `creel doctor --fix` takes it out (see below). |
 | `"stack_traces"` | `false`: `creel run` without them. |
-| `"ship"` | Folders a build takes along. |
+| `"ship"` | Files and folders a build takes along, from `"cwd"`: inside it, or beside it in the game (`"../data"`). |
+| `"app"` | For `creel build`: `"args"` (every start passes these first), and for macOS `"title"`, `"id"`, `"icon"`, `"version"`. |
 | `"lobster_for"` | Each other OS's Lobster, for `creel build --target`. |
 | `"lobster_src"`, `"android"` | For `creel build --target android`. |
 | `"web"` | For `creel build --target web` ([its keys](settings.md#building-for-the-browser)). |

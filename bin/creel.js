@@ -19,7 +19,7 @@
 //     "main": "game.lobster", "check": ["game.lobster", "mcp_server.lobster"], "lint": ["game.lobster"],
 //     "tests": { "sim": ["{lobster}", "test_sim.lobster"] },
 //     "addons": { "synth": "0.1.0" },
-//     "ship": ["data", "assets"], "lobster_for": { "windows": "~/lobster-win/lobster.exe" }, "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
+//     "ship": ["data", "../assets"], "app": { "title": "My Game", "id": "com.example.game", "args": ["menu"] }, "lobster_for": { "windows": "~/lobster-win/lobster.exe" }, "pack_check": ["{lobster}", "check_pack.lobster", "{pack}"],
 //     "mcp": { "server": "mcp_server.lobster", "start_help": "...", "capture": [...] } }
 // An old "lobster" key is ignored (doctor --fix takes it out). "creel": "vendor/creel" with
 // "creel_vendored": { "from", "ref", "commit" } is a vendored Creel (creel vendor writes both).
@@ -841,36 +841,146 @@ async function cmdBuild ({ args, flags }) {
   const runner = target === process.platform && !lf[OS_NAME[target]] ? p.lobster : home(lf[OS_NAME[target]] || lf[target] || '')
   if (!runner) die(`no Lobster for ${OS_NAME[target]}`, [`"lobster_for": { "${OS_NAME[target]}": "<path>" }`, `in creel.json, once it's built there (or from its release)`])
   if (!fs.existsSync(runner)) die(`${u.path(runner)} (Lobster for ${OS_NAME[target]}) isn't there`)
+  // What ships is checked before anything is made: each entry inside the project (beside the program's folder is fine)
+  const ships = []
+  for (const s of p.ship || []) {
+    const from = path.resolve(p.cwdAbs, s)
+    const rel = path.relative(p.root, from)
+    if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) die(`ship: ${s} is outside the game's folder`, ['"ship": ["data", "../assets"]', 'paths from "cwd", inside the folder with creel.json'])
+    if (!fs.existsSync(from)) die(`ship: ${s} isn't there`)
+    ships.push({ from, rel })
+  }
+  const app = p.app || {}
+  const appArgs = (app.args || []).map(String)
   say(u.title('build', p.name, prog, OS_NAME[target]))
-  const out = path.join(p.root, 'dist', p.name + '-' + OS_NAME[target])
-  fs.rmSync(out, { recursive: true, force: true })
-  fs.mkdirSync(out, { recursive: true })
+  // The build keeps the game's layout from its root (#361): the program's folder (Lobster, the pak, sidecar/) at its place
+  // in it, so what the game reads beside that folder (../data) is beside it here too. On macOS all of it goes in an app.
+  const dist = path.join(p.root, 'dist', p.name + '-' + OS_NAME[target])
+  const title = String(app.title || p.name)
+  const bundle = target === 'darwin' ? path.join(dist, title.replace(/[/:]/g, '-') + '.app') : null
+  const out = bundle ? path.join(bundle, 'Contents', 'Resources', p.name) : dist
+  const progRel = path.relative(p.root, p.cwdAbs)
+  const at = path.join(out, progRel)
+  fs.rmSync(dist, { recursive: true, force: true })
+  fs.mkdirSync(at, { recursive: true })
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
   const r = run([p.lobster, '--rpak', ...p.imports, prog], p.cwdAbs)
   if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
   say(u.row('ok', `${prog} compiled`, 'default.lpak'))
-  fs.renameSync(pak, path.join(out, 'default.lpak'))
+  fs.renameSync(pak, path.join(at, 'default.lpak'))
   const bin = path.basename(runner)
-  fs.copyFileSync(runner, path.join(out, bin))
-  fs.chmodSync(path.join(out, bin), 0o755)
+  fs.copyFileSync(runner, path.join(at, bin))
+  fs.chmodSync(path.join(at, bin), 0o755)
   if (target === 'win32') {  // (the DLLs beside lobster.exe go too)
-    for (const f of fs.readdirSync(path.dirname(runner))) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(path.dirname(runner), f), path.join(out, f))
+    for (const f of fs.readdirSync(path.dirname(runner))) if (/\.dll$/i.test(f)) fs.copyFileSync(path.join(path.dirname(runner), f), path.join(at, f))
   }
-  for (const s of p.ship || []) {
-    const from = path.resolve(p.cwdAbs, s)
-    if (!fs.existsSync(from)) { say(u.row('bad', `ship: ${s} isn't there`)); return 1 }
-    fs.cpSync(from, path.join(out, path.relative(p.cwdAbs, from)), { recursive: true })
+  // Lobster's own data (its fonts, shaders, controllers), which it looks for beside itself, past a bin/ it sits in
+  const lfrom = path.join(path.dirname(runner), path.basename(path.dirname(runner)) === 'bin' ? '..' : '.', 'data')
+  if (fs.existsSync(path.join(lfrom, 'shaders'))) fs.cpSync(lfrom, path.join(at, 'data'), { recursive: true })
+  for (const s of ships) fs.cpSync(s.from, path.join(out, s.rel), { recursive: true })
+  if (ships.length) say(u.row('ok', `shipped ${p.ship.join(', ')}`))
+  if (addonNames(p.addons).includes('net-p2p') && shipSidecar(at, target, flags.cpu) !== 0) return 1
+  // The launcher starts Lobster in the program's folder with creel.json's "app" "args", then the player's (after --, so
+  // Lobster takes none of them as its own).
+  const sq = (a) => `'${a.replace(/'/g, `'\\''`)}'`
+  const shArgs = appArgs.map(sq).concat(['"$@"']).join(' ')
+  let launcher
+  if (bundle) {
+    launcher = macApp(p, bundle, title, bin, progRel, shArgs)
+  } else {
+    launcher = { win32: 'run.bat', linux: 'run.sh' }[target]
+    const dir = progRel ? '/' + progRel.split(path.sep).join('/') : ''
+    fs.writeFileSync(path.join(out, launcher), target === 'win32'
+      ? `@echo off\r\ncd /d "%~dp0${dir.split('/').join('\\')}"\r\n${bin} -- ${appArgs.map((a) => `"${a}"`).concat(['%*']).join(' ')}\r\n`
+      : `#!/bin/sh\ncd "$(dirname "$0")${dir}" && exec ./${bin} -- ${shArgs}\n`)
+    if (target !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
   }
-  if ((p.ship || []).length) say(u.row('ok', `shipped ${p.ship.join(', ')}`))
-  if (addonNames(p.addons).includes('net-p2p') && shipSidecar(out, target, flags.cpu) !== 0) return 1
-  const launcher = { win32: 'run.bat', darwin: 'run.command', linux: 'run.sh' }[target]  // (the game's args after --, so Lobster takes none of them as its own)
-  fs.writeFileSync(path.join(out, launcher), target === 'win32' ? `@echo off\r\ncd /d "%~dp0"\r\n${bin} -- %*\r\n` : `#!/bin/sh\ncd "$(dirname "$0")" && exec ./${bin} -- "$@"\n`)
-  if (target !== 'win32') fs.chmodSync(path.join(out, launcher), 0o755)
-  say(u.row('ok', `${p.name}: built for ${OS_NAME[target]}`, u.path(out)))
-  if (flags.zip) zipBuild(p, out)
-  say(u.next(path.join(path.relative(process.cwd(), out) || '.', launcher), 'runs it'))
+  say(u.row('ok', `${p.name}: built for ${OS_NAME[target]}`, u.path(bundle || out)))
+  if (flags.zip && !zipBuild(p, bundle || out)) return 1
+  say(u.next(bundle ? `open "${path.relative(process.cwd(), bundle)}"` : path.join(path.relative(process.cwd(), out) || '.', launcher), 'runs it'))
   return 0
+}
+
+// A macOS app round a build (#361): Contents/Resources/<name> holds it, Contents/MacOS/<name> starts it, and Info.plist
+// names it (creel.json "app": { "title", "id", "icon" }). The app may be read-only (a download opened where it is runs from
+// a translocated copy), so the game runs from a writable home, ~/Library/Application Support/<id>: the folders down to the
+// program's are real there, everything else in them a link back into the app, so what the game writes stays out of the
+// app. Its output goes to last_run.log there. Returns the launcher's path in the app.
+function macApp (p, bundle, title, bin, progRel, shArgs) {
+  const app = p.app || {}
+  const id = String(app.id || 'org.creel.' + p.name.replace(/-/g, '_'))
+  if (!/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(id)) die(`creel.json app.id: "${id}" isn't a bundle id (like com.example.game)`)
+  const contents = path.join(bundle, 'Contents')
+  fs.mkdirSync(path.join(contents, 'MacOS'), { recursive: true })
+  const prog = progRel.split(path.sep).join('/')
+  const down = prog ? prog.split('/') : []
+  const launch = path.join(contents, 'MacOS', p.name)
+  fs.writeFileSync(launch, `#!/bin/sh
+# ${title}: the build in ../Resources/${p.name}, run from a writable home (creel build, #361)
+build="$(cd "$(dirname "$0")/../Resources/${p.name}" && pwd)"
+home="$HOME/Library/Application Support/${id}"
+# (each folder down to the program's is real in the home; whatever else the build has is a link into the app, made again
+# every start, as a translocated app moves; links to what's gone are taken out)
+mirror() {
+	mkdir -p "$2"
+	find "$2" -maxdepth 1 -type l ! -exec test -e {} \\; -exec rm -f {} \\;
+	for e in "$1"/* "$1"/.[!.]*; do
+		[ -e "$e" ] || continue
+		n="$(basename "$e")"
+		[ "$n" = "$3" ] && continue
+		[ -e "$2/$n" ] && [ ! -L "$2/$n" ] && continue
+		ln -sfn "$e" "$2/$n"
+	done
+}
+b="$build"; h="$home"
+for d in ${down.map((d) => `'${d}'`).join(' ')} ''; do
+	mirror "$b" "$h" "$d"
+	[ -n "$d" ] || break
+	b="$b/$d"; h="$h/$d"
+done
+cd "$h" || exit 1
+exec "$b/${bin}" -- ${shArgs} > "$home/last_run.log" 2>&1
+`)
+  fs.chmodSync(launch, 0o755)
+  let icon = ''
+  if (app.icon) {
+    const from = path.resolve(p.root, app.icon)
+    if (!fs.existsSync(from)) die(`creel.json app.icon: ${app.icon} isn't there`)
+    fs.mkdirSync(path.join(contents, 'Resources'), { recursive: true })
+    const to = path.join(contents, 'Resources', 'AppIcon.icns')
+    if (/\.icns$/i.test(from)) { fs.copyFileSync(from, to); icon = 'AppIcon' } else if (process.platform === 'darwin') {
+      const set = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'creel-icon-')), 'AppIcon.iconset')
+      fs.mkdirSync(set)
+      for (const s of [16, 32, 128, 256, 512]) {
+        spawnSync('sips', ['-z', String(s), String(s), from, '--out', path.join(set, `icon_${s}x${s}.png`)])
+        spawnSync('sips', ['-z', String(s * 2), String(s * 2), from, '--out', path.join(set, `icon_${s}x${s}@2x.png`)])
+      }
+      spawnSync('iconutil', ['-c', 'icns', set, '-o', to])
+      fs.rmSync(path.dirname(set), { recursive: true, force: true })
+      if (fs.existsSync(to)) icon = 'AppIcon'
+    }
+    say(u.row(icon ? 'ok' : 'info', icon ? 'the app\'s icon' : 'no icon', icon ? app.icon : 'a .png becomes the app\'s icon only when the build runs on a Mac (or give a .icns)'))
+  }
+  const x = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  fs.writeFileSync(path.join(contents, 'Info.plist'), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleExecutable</key><string>${x(p.name)}</string>
+	<key>CFBundleIdentifier</key><string>${x(id)}</string>
+	<key>CFBundleName</key><string>${x(title)}</string>
+	<key>CFBundleDisplayName</key><string>${x(title)}</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>${x(app.version || p.version || '0.1')}</string>
+	<key>CFBundleVersion</key><string>${x(app.version || p.version || '0.1')}</string>
+${icon ? `	<key>CFBundleIconFile</key><string>${icon}</string>\n` : ''}	<key>LSApplicationCategoryType</key><string>${x(app.category || 'public.app-category.games')}</string>
+	<key>NSHighResolutionCapable</key><true/>
+</dict>
+</plist>
+`)
+  say(u.row('ok', `${path.basename(bundle)}`, `${id}, runs from ~/Library/Application Support/${id}`))
+  return launch
 }
 
 // The net-p2p addon's sidecar beside a build (#297), where net/swarm looks when $CREEL_SIDECAR isn't set: sidecar.js
@@ -924,11 +1034,30 @@ function compileToCpp (p, prog, lsrc) {
   return null
 }
 
-// One file to hand out, beside the build; the zip keeps the run bits.
-function zipBuild (p, out) {
-  const entries = filesUnder(out).map((f) => ({ name: p.name + '/' + f, data: fs.readFileSync(path.join(out, f)), mode: (fs.statSync(path.join(out, f)).mode & 0o111) ? 0o755 : 0o644 }))
-  fs.writeFileSync(out + '.zip', require('./zip.js').zip(entries))
-  say(u.row('ok', 'zipped', u.path(out + '.zip')))
+// One file to hand out, beside the build (dir: its folder, or its macOS app); the zip keeps the run bits. ditto on macOS
+// (it keeps an app whole), else zip where it's installed (zip.js holds it all in memory, so it's only for small builds).
+// Says what went wrong and returns false when it can't.
+function zipBuild (p, dir) {
+  const app = dir.endsWith('.app')
+  const zipFile = (app ? path.dirname(dir) : dir) + '.zip'
+  fs.rmSync(zipFile, { force: true })
+  const has = (cmd) => spawnSync(cmd, ['-h'], { stdio: 'ignore' }).error === undefined
+  let r = null
+  if (process.platform === 'darwin') r = spawnSync('ditto', ['-c', '-k', '--sequesterRsrc', '--keepParent', dir, zipFile], { encoding: 'utf8' })
+  else if (has('zip')) {
+    const name = app ? path.basename(dir) : p.name
+    const stage = app ? path.dirname(dir) : fs.mkdtempSync(path.join(path.dirname(dir), '.zip-'))
+    if (!app) fs.symlinkSync(dir, path.join(stage, name))
+    r = spawnSync('zip', ['-q', '-r', zipFile, name], { cwd: stage, encoding: 'utf8' })
+    if (!app) fs.rmSync(stage, { recursive: true, force: true })
+  } else {
+    const top = app ? path.basename(dir) : p.name
+    const entries = filesUnder(dir).map((f) => ({ name: top + '/' + f, data: fs.readFileSync(path.join(dir, f)), mode: (fs.statSync(path.join(dir, f)).mode & 0o111) ? 0o755 : 0o644 }))
+    fs.writeFileSync(zipFile, require('./zip.js').zip(entries))
+  }
+  if (r && (r.status !== 0 || !fs.existsSync(zipFile))) { say(u.row('bad', 'the zip failed')); say(u.quote(tail((r.stdout || '') + (r.stderr || ''), 10), 6)); return false }
+  say(u.row('ok', 'zipped', u.path(zipFile)))
+  return true
 }
 
 // Android: Lobster's own Android project (its dev/android-project), with the game's pak in its assets and the game

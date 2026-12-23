@@ -233,7 +233,7 @@ check(r.code === 1 && /"id"/.test(r.out) && /"version"/.test(r.out) && /"name"/.
 // a build that runs on its own
 r = run(['build', 'test_game.lobster'], game)
 const dist = path.join(game, 'dist', 'skiff-' + ({ linux: 'linux', darwin: 'macos', win32: 'windows' })[process.platform])
-check(r.code === 0 && fs.existsSync(path.join(dist, 'default.lpak')) && fs.existsSync(path.join(dist, 'run.sh')), 'build makes a pak beside Lobster (' + r.out.slice(-300) + ')')
+check(r.code === 0 && fs.existsSync(path.join(dist, 'src', 'default.lpak')) && fs.existsSync(path.join(dist, 'src', 'lobster')) && fs.existsSync(path.join(dist, 'src', 'data', 'fonts')) && fs.existsSync(path.join(dist, 'run.sh')), 'build makes a pak beside Lobster, in the program\'s folder as in the game (' + r.out.slice(-300) + ')')
 const ran = spawnSync(path.join(dist, 'run.sh'), [], { encoding: 'utf8' })
 check(/test_game: 1 passed, 0 failed/.test(ran.stdout + ran.stderr), 'and it runs from there (' + (ran.stdout + ran.stderr).slice(-200) + ')')
 // signed packs: a key, a signature beside the zip, and what verify says
@@ -261,7 +261,44 @@ cj.lobster_for = { windows: path.join(winDir, 'lobster.exe') }
 fs.writeFileSync(path.join(game, 'creel.json'), JSON.stringify(cj, null, 2))
 r = run(['build', 'test_game.lobster', '--target', 'windows', '--zip'], game)
 const wd = path.join(game, 'dist', 'skiff-windows')
-check(r.code === 0 && ['default.lpak', 'lobster.exe', 'SDL2.dll', 'run.bat'].every((f) => fs.existsSync(path.join(wd, f))) && fs.existsSync(wd + '.zip'), 'with it, a Windows build and its zip (' + r.out + ')')
+check(r.code === 0 && ['src/default.lpak', 'src/lobster.exe', 'src/SDL2.dll', 'run.bat'].every((f) => fs.existsSync(path.join(wd, f))) && fs.existsSync(wd + '.zip'), 'with it, a Windows build and its zip (' + r.out + ')')
+// #361: what ships beside the program's folder, launch arguments, and a macOS app that runs from a writable home
+fs.mkdirSync(path.join(game, 'data'), { recursive: true }); fs.writeFileSync(path.join(game, 'data', 'map.json'), '{}')
+fs.mkdirSync(path.join(game, 'src', 'baked'), { recursive: true }); fs.writeFileSync(path.join(game, 'src', 'baked', 'a.png'), 'png')
+const macDir = path.join(tmp, 'lobster-mac')
+fs.mkdirSync(macDir)
+fs.writeFileSync(path.join(macDir, 'lobster'), '#!/bin/sh\necho "cwd $(pwd)"; echo "args $*"; ls ../data/map.json baked/a.png default.lpak && mkdir -p saves && echo hi > saves/one.txt\n')
+cj.lobster_for.macos = path.join(macDir, 'lobster')
+cj.ship = ['../data', 'baked']
+cj.app = { title: 'Skiff & Sail', id: 'com.example.skiff', args: ['lobby', "it's"] }
+fs.writeFileSync(path.join(game, 'creel.json'), JSON.stringify(cj, null, 2))
+r = run(['build', 'test_game.lobster', '--target', 'windows'], game)
+check(r.code === 0 && fs.existsSync(path.join(wd, 'data', 'map.json')) && fs.existsSync(path.join(wd, 'src', 'baked', 'a.png')) && /lobster\.exe -- "lobby" "it's" %\*/.test(fs.readFileSync(path.join(wd, 'run.bat'), 'utf8')), 'ship takes what\'s beside the program\'s folder, where the game reads it, and the launcher passes app.args (' + r.out + ')')
+cj.ship = ['../../elsewhere']
+fs.writeFileSync(path.join(game, 'creel.json'), JSON.stringify(cj, null, 2))
+r = run(['build', 'test_game.lobster', '--target', 'windows'], game)
+check(r.code === 2 && /outside the game's folder/.test(r.out), 'but nothing outside the game (' + r.out + ')')
+cj.ship = ['../data', 'baked']
+fs.writeFileSync(path.join(game, 'creel.json'), JSON.stringify(cj, null, 2))
+r = run(['build', 'test_game.lobster', '--target', 'macos', '--zip'], game)
+const appDir = path.join(game, 'dist', 'skiff-macos', 'Skiff & Sail.app')
+const res = path.join(appDir, 'Contents', 'Resources', 'skiff')
+const plist = fs.existsSync(path.join(appDir, 'Contents', 'Info.plist')) ? fs.readFileSync(path.join(appDir, 'Contents', 'Info.plist'), 'utf8') : ''
+check(r.code === 0 && /<key>CFBundleExecutable<\/key><string>skiff<\/string>/.test(plist) && /<string>com\.example\.skiff<\/string>/.test(plist) && /<string>Skiff &amp; Sail<\/string>/.test(plist) &&
+  ['src/default.lpak', 'src/lobster', 'src/baked/a.png', 'data/map.json'].every((f) => fs.existsSync(path.join(res, f))) && fs.existsSync(path.join(game, 'dist', 'skiff-macos.zip')), 'a macOS build is an app with the game inside, and its zip (' + r.out + ')')
+const fakeHome = path.join(tmp, 'mac-home')
+fs.mkdirSync(fakeHome)
+const launch = (n) => spawnSync(path.join(appDir, 'Contents', 'MacOS', 'skiff'), [n], { encoding: 'utf8', env: Object.assign({}, process.env, { HOME: fakeHome }) })
+launch('first')
+const where = path.join(fakeHome, 'Library', 'Application Support', 'com.example.skiff')
+const log = () => fs.existsSync(path.join(where, 'last_run.log')) ? fs.readFileSync(path.join(where, 'last_run.log'), 'utf8') : ''
+check(/cwd .*com\.example\.skiff\/src\n/.test(log()) && /args -- lobby it's first\n/.test(log()) && !/No such file/.test(log()) && fs.readFileSync(path.join(where, 'src', 'saves', 'one.txt'), 'utf8') === 'hi\n' &&
+  !fs.existsSync(path.join(res, 'src', 'saves')) && fs.lstatSync(path.join(where, 'data')).isSymbolicLink(), 'the app runs the game from a writable home: what it ships read through links, what it writes kept there (' + log() + ')')
+fs.rmSync(path.join(res, 'src', 'baked'), { recursive: true })
+launch('again')
+check(/args -- lobby it's again\n/.test(log()) && !fs.existsSync(path.join(where, 'src', 'baked')) && fs.existsSync(path.join(where, 'src', 'saves', 'one.txt')), 'and the next start drops links to what\'s gone, and keeps what it wrote (' + log() + ')')
+delete cj.app; delete cj.ship
+fs.writeFileSync(path.join(game, 'creel.json'), JSON.stringify(cj, null, 2))
 // Android: Lobster's project with the game in it, where Lobster's source is beside its binary (the APK needs an SDK)
 const lobster = require('../lobster.js').findLobster().path
 if (fs.existsSync(path.resolve(path.dirname(lobster), '..', 'dev', 'android-project'))) {
