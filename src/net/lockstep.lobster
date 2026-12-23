@@ -28,6 +28,7 @@ class Link:
     inb = ""
     closed = false
     error = ""
+    hello_packs = ""  // the mods a joiner said it has, in its hello (lan's door)
 
 class Lockstep:
     link:Link

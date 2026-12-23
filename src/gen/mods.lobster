@@ -194,3 +194,89 @@ def mods_use(ids:[string], roots = mod_roots) -> [string]:
     packs_loaded(lib_root)  // (the game's turn: what it works out from the merged data)
     for(mods_refused.get_keys()) id: print "Mod \'{id}\' refused: {mods_refused.get(id, "")}"
     return map(pack_mods()) p: p.id
+
+// ---- a mod sent from one machine to another (the network lobby, net/room): its files as one bundle, and the bundle
+// written out on the other side. What comes in is someone else's: it's checked whole before anything is written.
+
+let MOD_BUNDLE_HEAD = "creel-mod/1"
+let MOD_BUNDLE_MAX = 32 * 1024 * 1024  // the most a bundle may be, in bytes
+let MOD_BUNDLE_FILES = 2000
+let MOD_BUNDLE_KINDS = [ "json", "lua", "png", "vox", "txt", "md" ]  // the files a mod sends (no programs, no other kinds)
+
+// A plain name: letters, digits, _ and -, 1 to 64 of them.
+def mod_plain_name(s:string) -> bool:
+    if s.length < 1 or s.length > 64: return false
+    for(s) c: if not ((c >= 'a' and c <= 'z') or (c >= 'A' and c <= 'Z') or (c >= '0' and c <= '9') or c == '_' or c == '-'): return false
+    return true
+
+// A path a bundle may name: relative, plain names joined by /, the last with one of the kinds' endings.
+def mod_bundle_path_ok(path:string) -> bool:
+    if path.length < 1 or path.length > 200: return false
+    let parts = tokenize(path, "/", "")
+    for(parts) p, i:
+        let last = i == parts.length - 1
+        let dot = if last: find_string_reverse(p, ".") else: -1
+        if last and dot <= 0: return false
+        let stem = if last: substring(p, 0, dot) else: p
+        if not mod_plain_name(stem): return false
+        if last and not has_s(MOD_BUNDLE_KINDS, lowercase(substring(p, dot + 1, p.length - dot - 1))): return false
+    return true
+
+// The files of a mod a bundle carries (its manifest and data; the kinds above only).
+def mod_bundle_files(p:Pack) -> [string]: return filter(mod_files(p.dir, "")) f: mod_bundle_path_ok(f)
+
+// A mod's files in one string: the head, the id, then each file as its path, its length and its bytes, a line each.
+def mod_bundle(p:Pack) -> string:
+    var out = MOD_BUNDLE_HEAD + "\n" + p.id + "\n"
+    for(mod_bundle_files(p)) f:
+        let bytes = read_file(p.dir + "/" + f, true) or ""
+        out += "{f}\n{bytes.length}\n" + bytes
+    return out
+
+// A bundle's files, checked whole: its id and [path, bytes], or "" and why it's refused.
+def mod_bundle_read(data:string) -> string, [[string]], string:
+    let files = []::[string]
+    if data.length > MOD_BUNDLE_MAX: return "", files, "the mod is bigger than {MOD_BUNDLE_MAX / (1024 * 1024)} MB"
+    var at = 0
+    def line() -> string:
+        let nl = find_string(data, "\n", at)
+        if nl < 0:
+            at = data.length + 1
+            return ""
+        let s = substring(data, at, nl - at)
+        at = nl + 1
+        return s
+    if line() != MOD_BUNDLE_HEAD: return "", files, "that isn\'t a mod"
+    let id = line()
+    if not mod_plain_name(id): return "", files, "the mod\'s name \'{id}\' isn\'t a plain name"
+    while at < data.length:
+        let path = line()
+        let len_s = line()
+        let n = string_to_int(len_s)
+        if not mod_bundle_path_ok(path): return "", files, "the mod has a file it may not have: \'{path}\'"
+        if len_s != string(n) or n < 0 or at + n > data.length: return "", files, "the mod\'s files are cut short"
+        if (find(files) f: f[0] == path) >= 0: return "", files, "the mod names \'{path}\' twice"
+        files.push([ path, substring(data, at, n) ])
+        at += n
+        if files.length > MOD_BUNDLE_FILES: return "", files, "the mod has more than {MOD_BUNDLE_FILES} files"
+    let manifest = find(files) f: f[0] == "pack.json"
+    if manifest < 0: return "", files, "the mod has no pack.json"
+    let m = parse_json(files[manifest][1])
+    if m.kind != J_OBJ or gstr(m, "id", "") != id: return "", files, "the mod\'s pack.json doesn\'t name it \'{id}\'"
+    return id, files, ""
+
+// A bundle written into <root>/<id>/ (a mod of that name there is replaced, file by file): its id, or "" and why.
+def mod_unbundle(data:string, root:string) -> string, string:
+    let id, files, why = mod_bundle_read(data)
+    if why != "": return "", why
+    let dirs = []::string
+    for(files) f:
+        let slash = find_string_reverse(f[0], "/")
+        push_new(dirs, root + "/" + id + (if slash > 0: "/" + substring(f[0], 0, slash) else: ""))
+    for(dirs) d:
+        let code, _out = launch_subprocess([ "/bin/mkdir", "-p", d ])
+        if code != 0: return "", "couldn\'t make the folder {d}"
+    for(files) f:
+        let path = root + "/" + id + "/" + f[0]
+        if not write_file(path, f[1], 0, if starts_with(path, "/"): 1 else: 0): return "", "couldn\'t write {f[0]}"
+    return id, ""
