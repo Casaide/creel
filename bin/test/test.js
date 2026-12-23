@@ -236,6 +236,12 @@ const dist = path.join(game, 'dist', 'skiff-' + ({ linux: 'linux', darwin: 'maco
 check(r.code === 0 && fs.existsSync(path.join(dist, 'src', 'default.lpak')) && fs.existsSync(path.join(dist, 'src', 'lobster')) && fs.existsSync(path.join(dist, 'src', 'data', 'fonts')) && fs.existsSync(path.join(dist, 'run.sh')), 'build makes a pak beside Lobster, in the program\'s folder as in the game (' + r.out.slice(-300) + ')')
 const ran = spawnSync(path.join(dist, 'run.sh'), [], { encoding: 'utf8' })
 check(/test_game: 1 passed, 0 failed/.test(ran.stdout + ran.stderr), 'and it runs from there (' + (ran.stdout + ran.stderr).slice(-200) + ')')
+// #369: a build keeps stack traces, so a crash on a player's machine names where
+fs.writeFileSync(path.join(game, 'src', 'crash.lobster'), 'let xs = [1, 2]\nprint xs[5]\n')
+r = run(['build', 'crash.lobster'], game)
+const crashed = spawnSync(path.join(dist, 'run.sh'), [], { encoding: 'utf8' })
+check(r.code === 0 && /VM error \(crash\.lobster:2\)/.test(crashed.stdout + crashed.stderr), 'a build\'s crash names its file and line (' + (crashed.stdout + crashed.stderr).slice(-200) + ')')
+fs.rmSync(path.join(game, 'src', 'crash.lobster'))
 // signed packs: a key, a signature beside the zip, and what verify says
 r = run(['keygen', 'mine'], game)
 check(r.code === 0 && fs.existsSync(path.join(game, 'keys', 'mine.key')) && /\*\.key/.test(fs.readFileSync(path.join(game, 'keys', '.gitignore'), 'utf8')), 'keygen makes a key, kept out of git (' + r.out + ')')

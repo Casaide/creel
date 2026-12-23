@@ -425,10 +425,14 @@ async function cmdLint ({ flags }) {
 
 // The game, compiled with code locations and stack traces (#287; creel.json "stack_traces": false: without), its output
 // passed through and its tail kept: on an error exit, written to .creel/crash-<time>.log beside creel.json.
+// Code locations and stack traces in a VM error (#287), for creel run and every build's pak (#369): a crash on a player's
+// machine names the file, line and calls. creel.json "stack_traces": false turns them off.
+const stackFlags = (p) => (p.stack_traces === false ? [] : ['--runtime-stack-traces'])
+
 async function cmdRun (rest) {
   const p = await projectWithLobster()
   if (!p.main) die('no "main" in creel.json, so there\'s nothing to run', ['"main": "main.lobster"', 'in creel.json'], ['creel lobster <program>', 'runs any other'])
-  const sflags = p.stack_traces === false ? [] : ['--runtime-stack-traces']
+  const sflags = stackFlags(p)
   const argv = sflags.concat(p.imports, [p.main], rest.length ? ['--'].concat(rest) : [])
   const child = spawn(p.lobster, argv, { cwd: p.cwdAbs, stdio: ['inherit', 'pipe', 'pipe'] })
   let kept = ''
@@ -865,7 +869,7 @@ async function cmdBuild ({ args, flags }) {
   fs.mkdirSync(at, { recursive: true })
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
-  const r = run([p.lobster, '--rpak', ...p.imports, prog], p.cwdAbs)
+  const r = run([p.lobster, ...stackFlags(p), '--rpak', ...p.imports, prog], p.cwdAbs)
   if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return 1 }
   say(u.row('ok', `${prog} compiled`, 'default.lpak'))
   fs.renameSync(pak, path.join(at, 'default.lpak'))
@@ -1012,7 +1016,7 @@ function shipSidecar (out, target, cpuOpt) {
 function packGame (p, prog, dir, place) {
   const pak = path.join(p.cwdAbs, 'default.lpak')
   fs.rmSync(pak, { force: true })
-  const r = run([p.lobster, '--pak', ...p.imports, prog], p.cwdAbs)
+  const r = run([p.lobster, ...stackFlags(p), '--pak', ...p.imports, prog], p.cwdAbs)
   if (!fs.existsSync(pak)) { say(u.row('bad', `${prog} didn't compile`)); say(u.quote(tail(r.out, 20), 6)); return false }
   fs.copyFileSync(pak, path.join(dir, 'default.lpak'))  // (dir can be on another disk, where a rename fails)
   fs.rmSync(pak)
@@ -1028,7 +1032,7 @@ function packGame (p, prog, dir, place) {
 function compileToCpp (p, prog, lsrc) {
   const cpp = path.join(lsrc, 'dev', 'compiled_lobster', 'src', 'compiled_lobster.cpp')
   fs.rmSync(cpp, { force: true })
-  const r = run([p.lobster, '--cpp', ...p.imports, prog], p.cwdAbs)
+  const r = run([p.lobster, ...stackFlags(p), '--cpp', ...p.imports, prog], p.cwdAbs)
   if (fs.existsSync(cpp)) return cpp
   say(u.row('bad', `${prog} didn't compile to C++`)); say(u.quote(tail(r.out, 20), 6))
   return null

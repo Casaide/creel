@@ -258,7 +258,7 @@ creel build [program] [--target linux|macos|windows|android|web] [--cpu <arch>] 
 
 A runnable build in `dist/<name>-<os>`: the program (`creel.json` `"main"` by default) compiled to a pak, beside
 Lobster, with the folders `"ship"` lists and a launcher (`run.sh` or `run.bat`) that passes `"app"` `"args"` and then its
-own arguments to the game. The build keeps the game's layout: the program sits in the `"cwd"` folder, and a `"ship"`
+own arguments to the game, compiled with stack traces as `creel run` is, so a crash names its file, line and calls. The build keeps the game's layout: the program sits in the `"cwd"` folder, and a `"ship"`
 entry beside it (`"../data"`) lands beside it too, where the game reads it. `--zip` makes one file to hand out (with
 `ditto` on macOS, else `zip` where it's installed).
 
@@ -299,7 +299,7 @@ Found from the current folder up, so any command works anywhere in the game.
 | `"tests"` | Test suites by name, each a command; `{lobster}` is Lobster with Creel on the import path. |
 | `"addons"` | The addons it uses, `{ name: version }` (`creel add` writes it). |
 | `"lobster"` | No longer used: ignored, and `creel doctor --fix` takes it out (see below). |
-| `"stack_traces"` | `false`: `creel run` without them. |
+| `"stack_traces"` | `false`: `creel run` and `creel build` without them. |
 | `"ship"` | Files and folders a build takes along, from `"cwd"`: inside it, or beside it in the game (`"../data"`). |
 | `"app"` | For `creel build`: `"args"` (every start passes these first), and for macOS `"title"`, `"id"`, `"icon"`, `"version"`. |
 | `"lobster_for"` | Each other OS's Lobster, for `creel build --target`. |
