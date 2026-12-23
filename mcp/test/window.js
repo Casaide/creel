@@ -25,6 +25,15 @@ check(feedLines([{ text: 'a\nb' }], '/s').error, 'text with a line break refused
 check(feedLines([{ shot: '../x' }], '/s').error, 'a shot outside the scratch folder refused')
 check(feedLines([{ nope: 1 }], '/s').error, 'an unknown step refused')
 
+// The command from a game's main and app.args (no "window" in its config): its arguments after --, so Lobster takes none
+// of them as its own (#372).
+const { GameWindow } = require('../window.js')
+const cmd = new GameWindow({ main: 'game.lobster', app: { args: ['none', 'lobby'] } }, () => {}).command(['mute:1'])
+check(JSON.stringify(cmd) === JSON.stringify(['{lobster}', 'game.lobster', '--', 'none', 'lobby', 'mute:1']), 'main + app.args + args after --: ' + JSON.stringify(cmd))
+const bare = new GameWindow({ main: 'game.lobster' }, () => {}).command([])
+check(JSON.stringify(bare) === JSON.stringify(['{lobster}', 'game.lobster']), 'main alone, no --: ' + JSON.stringify(bare))
+check(new GameWindow({}, () => {}).command([]) === null, 'no window and no main: none')
+
 async function live () {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'creel-scratch-'))
   const proc = spawn(process.execPath, [path.join(root, 'mcp/creel-mcp.js'), path.join(root, 'examples/plain/creel-mcp.json')], { stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, CREEL_SCRATCH: scratch } })

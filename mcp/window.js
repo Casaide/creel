@@ -79,9 +79,10 @@ class GameWindow {
   }
 
   command (extra) {
-    const c = this.cfg.window || ['{lobster}', this.cfg.main].concat((this.cfg.app && this.cfg.app.args) || [])
-    if (!c[1] && c[0] === '{lobster}') return null
-    return c.concat(extra)
+    if (this.cfg.window) return this.cfg.window.concat(extra)
+    if (!this.cfg.main) return null
+    const rest = ((this.cfg.app && this.cfg.app.args) || []).concat(extra)  // (after --, so Lobster takes none of them as its own)
+    return ['{lobster}', this.cfg.main].concat(rest.length ? ['--'].concat(rest) : [])
   }
 
   // Opens it and waits for its first frames (a game that bakes art first takes a while).
