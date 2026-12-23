@@ -2,6 +2,8 @@
   "name": "plain",
   "cwd": "src",
   "server": "mcp_server.lobster",
+  "window": ["{lobster}", "demo_input.lobster", "--", "{scratch}"],
+  "window_help": "examples/plain's window is demo_input.lobster: a box under the mouse, and each input it sees in demo_input.txt.",
   "start_help": "examples/plain has no data, so start always refuses; a game says here what its args are.",
   "tests": {
     "edge_scroll": ["{lobster}", "test_edge_scroll.lobster"]

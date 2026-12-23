@@ -6,7 +6,7 @@
 LOBSTER="${LOBSTER:-$(node -e "process.stdout.write(require(process.argv[1]).findLobster().path)" "$(cd "$(dirname "$0")" && pwd)/bin/lobster.js" 2>/dev/null || echo "$HOME/.creel/lobster/bin/lobster")}"
 cd "$(dirname "$0")/examples/plain/src" || exit 1
 bad=0
-for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster demo_shapes.lobster; do
+for prog in sim_only.lobster all_modules.lobster mcp_server.lobster addon_synth.lobster demo_wire.lobster demo_shapes.lobster demo_input.lobster; do
 	out="$("$LOBSTER" --compile-only "$prog" 2>&1 | grep 'error:')"
 	if [ -n "$out" ]; then
 		echo "$prog:"
@@ -106,6 +106,12 @@ if command -v node >/dev/null; then
 	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/bare.js 2>&1)"
 	echo "$out" | tail -1
 	echo "$out" | grep -q "test_mcp_bare: .* 0 failed" || { echo "$out"; bad=1; }
+fi
+# (and the game's real window played with keys, mouse and a pad, where there's Xvfb: mcp/test/window.js)
+if command -v node >/dev/null; then
+	out="$(LOBSTER="$LOBSTER" node ../../../mcp/test/window.js 2>&1)"
+	echo "$out" | tail -1
+	echo "$out" | grep -q "test_window: .* 0 failed" || { echo "$out" | grep -v warning | tail -20; bad=1; }
 fi
 # (and the MCP Apps in a host, where there's Playwright: mcp/test/apps.js)
 if command -v node >/dev/null; then
