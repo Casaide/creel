@@ -52,6 +52,9 @@ async function main () {
 
   const st = await tool('creel_state', {})
   check(!st.isError && body(st).tick === 0 && body(st).started === false, 'state before a match: tick 0, not started (' + JSON.stringify(st) + ')')
+  check(body(st).winner === -1 && Array.isArray(body(st).defeated) && body(st).over === false, 'state says whether the match is over: winner -1, who is defeated, over false (' + JSON.stringify(st) + ')')
+  const stepTool = (await rpc('tools/list', {})).result.tools.find(t => t.name === 'creel_step')
+  check(/winner/.test(stepTool.description), 'creel_step says it stops when the match has a winner')
   const names = body(await tool('creel_names', {}))
   check(names.commands[0] === 'move' && names.commands[27] === 'demolish' && names.tile === 1000, 'names: the order names and the tile')
   const early = await tool('creel_step', { ticks: 5 })

@@ -56,11 +56,11 @@ is missing is left out.
 | Tool | What it does |
 | --- | --- |
 | `creel_start` | Starts a fresh match. The args are the game's own; `start_help` says what they are. |
-| `creel_step` | Runs the sim for this many ticks (20 a second, up to an hour per call), then gives the tick and the hash. With `invariants`, it checks every tick and stops on the first that breaks. |
+| `creel_step` | Runs the sim for this many ticks (20 a second, up to an hour per call), then gives the state. It stops on the tick the match gets a winner (`over: true`); a match already over steps on. With `invariants`, it checks every tick and stops on the first that breaks. |
 | `creel_events` | What happened since the start: goods picked up, dropped, gathered, made, used, lost; built, trained, deaths; packs' own. Filtered by kind, unit, building, resource, tick. `creel_step`'s `until` stops on one. A pack's own events show as `pack:<code>`, and a filter takes that name or `100 + code`. |
 | `creel_invariants` | Checks the invariants now: the engine's and the packs' own (`src/testkit/invariants.lobster`). |
 | `creel_pack_tests` | Runs a pack's own tests (`data/tests/*.lua`, [docs/lua.md](../docs/lua.md#a-packs-own-tests)), each in a fresh match from the start args, with every invariant checked each tick. It gives a line a test, `ok` or `FAIL` and why. |
-| `creel_state` | Gives the tick, the hash and whether a match is running. |
+| `creel_state` | Gives the tick, the hash, whether a match is running, and whether it's over: `winner` (the winning team, -1 while it runs), `defeated` (per player, the tick it was defeated, 0 while it plays) and `over`. |
 | `creel_names` | Gives unit types, building types, resources and order names by index, plus the tile size and the map size. |
 | `creel_units`, `creel_buildings` | Give the state of units or buildings, filtered by ids, owner, kind or a rectangle. A unit on a pack's own task has its `task_name`, as the panel says it. |
 | `creel_players`, `creel_cell` | Give each player's population and stock, or one cell's navigation area, building and the addons' cell columns (the strategy addon's resource and amount). |
