@@ -32,6 +32,10 @@ echo "$out" | grep -q "test_scenes: .* 0 failed" || bad=1
 out="$("$LOBSTER" test_draw_probe.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1
 echo "$out" | grep -q "test_draw_probe: .* 0 failed" || bad=1
+# (and a mod sent between machines, headless: its bundle round-trips, a bad one is refused whole; the lobby's mods match)
+out="$("$LOBSTER" test_mod_bundle.lobster 2>&1)"
+echo "$out" | grep -v warning | tail -1
+echo "$out" | grep -q "test_mod_bundle: .* 0 failed" || bad=1
 # (and the delivery market, headless: which deliveries go first as the rules say)
 out="$("$LOBSTER" test_market.lobster 2>&1)"
 echo "$out" | grep -v warning | tail -1

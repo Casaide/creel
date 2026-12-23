@@ -189,6 +189,7 @@ class HostDoor:
     name = ""
     map = ""
     error = ""
+    check_packs = true  // a joiner with other mods is refused at the door (a network lobby checks them itself: net/room)
 
 def door_open(port:int, name:string, map_id:string) -> HostDoor:
     let l, err = tcp.listen("0.0.0.0", port)
@@ -219,7 +220,8 @@ def door_tick(d:HostDoor) -> Link?:
                     k.closed = true
                 elif f[0] == "J":
                     let hello = tokenize(f[1], "|", "")
-                    let why = if hello[0] != net_version(): "this host plays another build of the game ({net_version()}, yours {hello[0]})" else: packs_differ(if hello.length > 1: hello[1] else: "")
+                    let why = if hello[0] != net_version(): "this host plays another build of the game ({net_version()}, yours {hello[0]})" elif d.check_packs: packs_differ(if hello.length > 1: hello[1] else: "") else: ""
+                    k.hello_packs = if hello.length > 1: hello[1] else: ""
                     if why == "": joined = k
                     else:
                         net_send(k, 'X', why)
