@@ -67,6 +67,8 @@ is missing is left out.
 | `creel_order` | Gives a player's order. Like any player's order, it runs at the start of the turn after next. |
 | `creel_save`, `creel_load` | Save or load a match by name. |
 | `creel_capture` | Takes a picture of the match as it is now. Only offered when the game sets `capture`. With `{save}` in the command, the game's window loads a save of the match; with `{replay}`, it rebuilds the match from its start and orders (below), so a game with no saves yet has pictures too. |
+| `creel_window` | Opens the game's real window to play with keys, mouse and a pad ([below](#playing-the-real-window)): on a virtual display of its own where the machine has Xvfb, else on the screen. `close: true` ends it. |
+| `creel_input` | Plays the open window: keys, typed text, mouse moves, clicks and the wheel, a gamepad's buttons and sticks, waits in frames, and pictures of the frames it asks for. |
 | `creel_run_tests` | Runs one of the suites the game names under `tests`. |
 | `creel_schema` | What this build has, in the engine's words: its systems in tick order and who added each (core, an addon, the game), the event kinds, the Lua functions with their owner and whether they change the sim, the commands, the query masks, the tick rate, the tile, the map size and the game's addons. |
 | `creel_query` | Asks the colliders as any engine's physics does: a ray or a swept circle (every hit, nearest first, with the point and the surface normal), or what overlaps a circle or a box. |
@@ -81,6 +83,34 @@ is missing is left out.
 | `creel_vox` | A voxel model (a MagicaVoxel `.vox` in the game's folder) as four pictures, iso, front, side and top, with its size and objects; without a file, the `.vox` files there. Opens the models page in a client that shows MCP Apps. |
 | `creel_models` | Shows the person 3D meshes to look at and compare: a models board (below), checked, drawn as a picture for the agent and shown in the models page, where the person turns them, picks one a group and leaves notes. `save` writes it as one page for a phone. |
 | `creel_restart` | Starts a fresh sim process, after a code or data change. |
+
+## Playing the real window
+
+`creel_window` and `creel_input` play the game as a player meets it: the title screen, setup, the pause menu, the HUD,
+pad navigation. They use Lobster's input feed: the window runs with `LOBSTER_INPUT_FEED` naming a file in the scratch
+folder, reads the lines appended to it once a frame, and plays them through SDL as events from real devices (keys, mouse)
+and a virtual SDL gamepad, so `gl.button`, `gl.mouse_pos`, `gl.controller_axis` and Creel's input actions see them as
+they see a person's. The machine's own mouse and keyboard are never touched, even when the window is on its screen. The
+game needs no code for it.
+
+The window's command is the config's `window` (`{lobster}`, `{scratch}` as in the other commands), else the game's `main`
+with its `app.args`; `creel_window`'s `args` are added as `key:value`. Where the machine has `xvfb-run` (Linux, the cloud)
+it runs on a virtual display the size asked for; on a Mac or a Deck in desktop mode it opens on the screen. Opening waits
+for the window's first frames, as long as the config's `timeout_s`, since a game may bake its art first.
+
+```json
+{ "steps": [ { "click": [640, 420] }, { "frames": 30 }, { "shot": "setup" },
+             { "pad": "on" }, { "pad": "dpdown" }, { "pad": "a" }, { "axis": 0, "value": 1 }, { "frames": 5 },
+             { "axis": 0, "value": 0 }, { "key": "escape" }, { "text": "romans" }, { "shot": "after" } ] }
+```
+
+A step is one of `key` (an SDL key name: `a`, `space`, `return`, `escape`, `left shift`, `f1`), `text`, `move` and
+`click` (`[x, y]` in the picture's pixels, `button` 1, 2 or 3), `wheel` (notches, up positive), `pad` (`on` or `off`, or a
+button: `a b x y start back guide dpup dpdown dpleft dpright leftshoulder rightshoulder leftstick rightstick`), `axis` (0
+to 3 the sticks' x and y, -1 to 1, down and right positive; 4 and 5 the triggers, 0 to 1), `frames` (a wait) and `shot` (a
+picture of the next frame, given back in order). A key, click or pad button is a press, down and up two frames apart;
+`"down": true` or `false` holds it or lets it go. A step the window can't do (a key it has no name for) comes back as an
+error with the frame it was reached in. The feed's own lines are in Lobster's `sdlsystem.cpp`.
 
 ## Watching and steering
 

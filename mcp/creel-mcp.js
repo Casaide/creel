@@ -18,6 +18,7 @@ const { Viewer, Notes, frames, mapOf, viewerHtml, savedViewerHtml, voxHtml, save
 const vox = require('./vox.js')
 const models = require('./models.js')
 const raster = require('./raster.js')
+const { GameWindow, feedLines } = require('./window.js')
 
 const PREFIX = '@mcp '
 const LINE_MAX = 900 // get_line reads at most 999 characters a line, so longer requests go in pieces
@@ -208,6 +209,8 @@ function tools (cfg) {
     { name: 'creel_note_list', description: 'Every note and its reply (for the viewer app).', inputSchema: { type: 'object', properties: {} }, _meta: { ui: { visibility: ['app'] } } },
     { name: 'creel_restart', description: 'Stop the sim process; the next call starts a fresh one (after a code or data change).', inputSchema: { type: 'object', properties: {} } }
   ]
+  t.push({ name: 'creel_window', description: 'Open the game\'s real window to play it with keys, mouse and a gamepad (creel_input), as a player would: menus, the HUD, pad navigation. On a machine with Xvfb it runs on a virtual display of its own; otherwise it opens on the screen, but never moves the machine\'s own mouse or takes its keyboard. Waits for its first frames (a game that bakes art first takes a while). close: true ends it. ' + (cfg.window_help || ''), inputSchema: { type: 'object', properties: { args: { type: 'object', description: 'the game\'s own options, as key: value (key:value on its command line)' }, size: { type: 'array', items: { type: 'integer', minimum: 320, maximum: 3840 }, minItems: 2, maxItems: 2, description: 'the virtual display, [w, h] (default [1280, 800])' }, close: { type: 'boolean' } } } })
+  t.push({ name: 'creel_input', description: 'Play the open window: steps done in order, a frame apart where needed, with the pictures the shot steps took. A step is one of {"key": "escape"} (a press; "down": true or false to hold or let go), {"text": "hello"}, {"move": [x, y]}, {"click": [x, y], "button": 1 (2 middle, 3 right)}, {"wheel": 1}, {"pad": "on"} (plug in a gamepad first), {"pad": "a"} (b x y start back guide dpup dpdown dpleft dpright leftshoulder rightshoulder leftstick rightstick; down as for keys), {"axis": 0, "value": -1 to 1} (0 leftx, 1 lefty, 2 rightx, 3 righty, 4 and 5 the triggers, 0 to 1), {"frames": 30} (wait), {"shot": "name"} (a picture of the next frame). Spots are pixels of the picture. Keys by SDL name: a, space, return, escape, tab, backspace, up, left shift, f1.', inputSchema: { type: 'object', properties: { steps: { type: 'array', items: { type: 'object' } }, timeout_s: { type: 'integer', minimum: 1, maximum: 600 } }, required: ['steps'] } })
   if (cfg.capture) t.push({ name: 'creel_capture', description: 'A picture of the match as it is now, drawn by the game. ' + (cfg.capture_help || ''), inputSchema: { type: 'object', properties: { args: { type: 'object', description: 'the capture\'s own options' } } } })
   const suites = Object.keys(cfg.tests)
   if (suites.length) t.push({ name: 'creel_run_tests', description: 'Run one of the game\'s test suites and give its result and the end of its output. Suites: ' + suites.join(', ') + '.', inputSchema: { type: 'object', properties: { suite: { type: 'string', enum: suites } }, required: ['suite'] } })
@@ -426,6 +429,29 @@ async function call (cfg, sim, name, a) {
       return { content: [{ type: 'text', text: 'Ticks ' + uniq.map((f) => f.tick).join(', ') + ', left to right, top to bottom.' }, { type: 'image', data: png.toString('base64'), mimeType: 'image/png' }] }
     }
     case 'creel_restart': sim.stop(); return text('stopped; the next call starts a fresh sim')
+    case 'creel_window': {
+      if (!sim.window) sim.window = new GameWindow(cfg, () => {})
+      if (a.close) return text(sim.window.close() ? 'closed' : 'no window was open')
+      const extra = Object.entries(a.args || {}).map(([k, v]) => String(k) + ':' + String(v)).filter(s => /^[\w.,:|-]+$/.test(s))
+      const size = Array.isArray(a.size) && a.size.length === 2 ? a.size.map((v) => Math.max(320, Math.min(3840, Math.round(+v) || 0))) : [1280, 800]
+      const err = await sim.window.open(extra, size, cfg.timeout_s)
+      if (err) return text(err, true)
+      return text('open' + (sim.window.virtual ? ' on a virtual ' + size.join('x') + ' display' : ' on the screen') + '; creel_input to play it')
+    }
+    case 'creel_input': {
+      if (!sim.window) return text('no window: creel_window first', true)
+      const f = feedLines(a.steps, cfg.scratch)
+      if (f.error) return text(f.error, true)
+      for (const s of f.shots) { try { fs.unlinkSync(s) } catch (e) {} }
+      const r = await sim.window.send(f.lines, a.timeout_s || 120)
+      if (r.error) return text(r.error, true)
+      const content = [{ type: 'text', text: JSON.stringify({ frame: r.frame, errors: r.said.length ? r.said : undefined }) }]
+      for (const s of f.shots) {
+        if (fs.existsSync(s)) content.push({ type: 'image', data: fs.readFileSync(s).toString('base64'), mimeType: 'image/png' })
+        else content.push({ type: 'text', text: 'no picture for ' + path.basename(s) })
+      }
+      return { content, isError: r.said.length > 0 }
+    }
     case 'creel_capture': {
       if (!cfg.capture) break
       const save = path.join(cfg.scratch, '_capture.save')
@@ -479,7 +505,8 @@ function main () {
       queue = queue.then(() => handle(msg)).catch(e => log(e.stack || e))
     }
   })
-  process.stdin.on('end', () => { queue.then(() => { sim.stop(); if (sim.viewer) sim.viewer.stop(); process.exit(0) }) })
+  for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(sig, () => process.exit(0))  // (so an open window ends with it)
+  process.stdin.on('end', () => { queue.then(() => { sim.stop(); if (sim.viewer) sim.viewer.stop(); if (sim.window) sim.window.close(); process.exit(0) }) })
 
   async function handle (msg) {
     const reply = result => { if (msg.id !== undefined) send({ jsonrpc: '2.0', id: msg.id, result }) }
