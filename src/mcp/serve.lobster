@@ -188,6 +188,9 @@ def mcp_state() -> JV:
     o.set("tick", jint(tick))
     o.set("hash", jint(state_hash()))
     o.set("started", jbool(mcp_started))
+    o.set("winner", jint(winner))  // (the winning team; -1 while the match runs)
+    o.set("defeated", mcp_ints(defeated))  // (per player: the tick it was defeated, 0 while it plays)
+    o.set("over", jbool(winner >= 0))
     return o
 
 def mcp_unit(i:int) -> JV:
@@ -652,8 +655,9 @@ def mcp_handle(q:JV) -> string, JV:
             let stopping = has(q, "until")
             var broken = ""
             var met = jnull()
+            let running = winner < 0  // (a match already over may be stepped on: its end is watched)
             for(n):
-                if broken == "" and met.kind == J_NULL:
+                if broken == "" and met.kind == J_NULL and not (running and winner >= 0):
                     if checked: inv_before()
                     mcp_tick()
                     if checked: broken = inv_after()

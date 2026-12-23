@@ -117,7 +117,7 @@ const call = (args) => {
   return { code: c.status, out: (c.stdout || '') + (c.stderr || '') }
 }
 r = call(['start', '{"args":{"bodies":[[0,1,5000,5000,100,0,500]]}}', 'step', '{"ticks":20}', 'creel_bodies', 'viewer', '{"save":"run"}'])
-check(r.code === 0 && /creel_step: \{"hash":\d+,"started":true,"tick":20\}/.test(r.out) && /"x":7000/.test(r.out) && fs.existsSync(path.join(scratch, 'run.html')),
+check(r.code === 0 && /creel_step: \{"defeated":\[[0-9,]*\],"hash":\d+,"over":false,"started":true,"tick":20,"winner":-1\}/.test(r.out) && /"x":7000/.test(r.out) && fs.existsSync(path.join(scratch, 'run.html')),
   'call runs tools in turn on one sim, creel_ optional (' + r.out.slice(-400) + ')')
 r = call(['step', '{"ticks":5}'])
 check(r.code === 1 && /creel_step \(error\)/.test(r.out), 'a tool that fails makes call fail')
