@@ -6,7 +6,7 @@
 // pixel, and water with sand, a wet edge, depth, the sky and ripples. The fog is drawn over it, per tile. Each culture's paths come from game/paths.lobster.
 
 let MASK_K = 4   // mask samples per tile
-let MASK_CH = 7  // build_masks' channels: the masks' four, the props' two and the fords'
+let MASK_CH = 9  // build_masks' channels: the masks' four, the props' two, the fords' and the water's flow (x, y)
 var relief_occlude = 2  // tiles: how far behind a hill's top lower ground makes it a near edge, drawn again over what stands behind it (2 hides behind a drop of a level or so; a higher drop hides more)
 let OCCLUDE_SORT = 6.0
 var relief_faces = []::resource<mesh>?  // per level group 1..MAX_LEVEL
@@ -137,7 +137,7 @@ SHADER terrain
         iworld = vec3(apos.xy / 1.5 + vec2(0.0, atc.x), 1.0 + atc.y);   // canvas units (64 x 32 a tile) on the base plane (raised ground says how far it was lifted), and a shade
     PIXEL
         INPUTS iworld:3
-        UNIFORMS tex0 tex1 tex2 tex3 tex4 tex5 tex6
+        UNIFORMS tex0 tex1 tex2 tex3 tex4 tex5 tex6 tex7
         UNIFORM float atlas_mix
         UNIFORM vec2 map_size
         UNIFORM float art_px
@@ -317,10 +317,41 @@ SHADER terrain
             vec2 sp = vec2(world.x * 0.018, world.y * 0.16);
             float sky = vnoise(sp + vec2(time * 0.03, 0.0)) * 0.6 + vnoise(sp * 2.3 + vec2(-time * 0.05, 3.0)) * 0.4;
             col = mix(col, vec3(0.52, 0.68, 0.70), smoothstep(0.6, 0.85, sky) * 0.25 * (0.4 + depth * 0.6));
-            vec2 rp = ap * vec2(0.055, 0.42) + vec2(time * 0.6, time * 0.08);
-            float rip = vnoise(rp) * 0.7 + vnoise(rp * 2.1 + 7.0) * 0.3;
-            float above = vnoise(rp - vec2(0.0, 0.42)) * 0.7 + vnoise((rp - vec2(0.0, 0.42)) * 2.1 + 7.0) * 0.3;
-            float gate = vnoise(ap * vec2(0.02, 0.1) + vec2(-time * 0.2, 4.0));
+            // The ripples run with the water (tex7, flow_tex: its flow, in tiles): two layers carried down the stream,
+            // each fading in and out as the other comes round, so the pattern never stretches out of shape. Each dab is
+            // drawn out along the flow (several taps down it), so the eye reads the way it runs, whichever way that is on
+            // the screen.
+            vec2 fl = texture(tex7, t / map_size).rg * 2.0 - 1.0;
+            vec2 fdv = vec2(32.0 * (fl.x - fl.y), tile_h * (fl.x + fl.y));
+            float fmag = length(fdv);
+            vec2 fdir = fmag > 0.5 ? fdv / fmag : vec2(1.0, 0.0);
+            float run = clamp(length(fl) * 2.0, 0.0, 1.0);  // (1 along a stream; 0 in still water)
+            float rip = 0.0;
+            float above = 0.0;
+            float gate = 0.0;
+            float wsum = 0.0;
+            for (int k = 0; k < 2; k++) {
+                float ph = fract(time * 0.5 + float(k) * 0.5);
+                float wk = 1.0 - abs(2.0 * ph - 1.0);
+                vec2 carried = ap - fdir * (run * ph * 66.0) + vec2(float(k) * 23.0, float(k) * 7.0);  // (33 art px a second: as fast as a stream sounds)
+                float r = 0.0;
+                float ab = 0.0;
+                for (int j = 0; j < 4; j++) {
+                    vec2 q = (carried - fdir * (float(j) * 2.5)) * 0.3;
+                    r += vnoise(q) * 0.7 + vnoise(q * 2.1 + 7.0) * 0.3;
+                    vec2 qa = q - vec2(0.0, 0.3);
+                    ab += vnoise(qa) * 0.7 + vnoise(qa * 2.1 + 7.0) * 0.3;
+                }
+                rip += wk * (r * 0.25 - 0.5) * 1.5;
+                above += wk * (ab * 0.25 - 0.5) * 1.5;
+                gate += wk * (vnoise(carried * 0.05 + vec2(0.0, 4.0)) - 0.5);
+                wsum += wk * wk;
+            }
+            // (blended so the pattern keeps its contrast as the layers cross)
+            float norm = inversesqrt(max(wsum, 0.0001));
+            rip = 0.5 + rip * norm;
+            above = 0.5 + above * norm;
+            gate = 0.5 + gate * norm;
             // (water_ripples: 0 a calm lake's few glints; toward 1 a running stream's white dabs all along it)
             float rip_at = 0.74 - 0.16 * water_ripples;
             float gate_at = 0.45 - 0.3 * water_ripples;
@@ -449,6 +480,7 @@ var ground_water_shallow = float3 { 0.310, 0.541, 0.549 }  // the water's colour
 var ground_water_deep = float3 { 0.141, 0.314, 0.416 }
 var ground_water_ripples = 0.0  // 0: a calm water's few glints; toward 1: a running stream's white dabs all along it
 var prop_tex:resource<texture>? = nil  // the ground under props (terrain.json "under")
+var flow_tex:resource<texture>? = nil  // the water's flow, MASK_K a tile: R and G its way in tiles, 0.5 still
 var mask_bytes = []::int               // the masks as Godot's image holds them (RGBA bytes, MASK_K a tile)
 var paths_tex:resource<texture>? = nil
 var arc_tex:resource<texture>? = nil
@@ -456,6 +488,7 @@ var wear_tex:resource<texture>? = nil
 var ground_quad:resource<mesh>? = nil
 var relief_snow = 0.0  // 0 to 1: how much snow lies on the cliff faces' ledges, lips and scree
 var fog_mesh:resource<mesh>? = nil
+var ground_clock = -1.0  // the clock the water moves by, seconds (a game's own, such as a film's frame-exact one); below 0: gl.time()
 let GROUND_HZ = 15.0  // how often still ground redraws (only its water moves; a fragment shader over every pixel: the laptop ran hot)
 var ground_tex:resource<texture>? = nil
 var ground_tex_size = int2_0
@@ -498,6 +531,81 @@ def look_channel(look:JV, key:string, names:[string]) -> int:
 
 def look_weight(look:JV, key:string) -> float: return if has(look, key): as_float(at(look, key)) else: 1.0
 
+// Which way each water tile runs, a unit vector in tiles (0, 0: still). Each body of water that reaches the map's edge
+// flows from where it does highest and furthest right on the screen, along its course (the way its distance from there
+// grows, smoothed), so it runs down the screen and off to the left. Water that never reaches the edge (a pond) is still.
+def water_flow(wet:[bool]) -> [float2]:
+    let n = W * H
+    let flow = map(n): float2_0
+    let comp = map(n): -1
+    var k = 0
+    for(n) c0:
+        if wet[c0] and comp[c0] < 0:
+            // the body of water, and its tiles at the map's edge
+            let body = [ c0 ]
+            comp[c0] = k
+            var i = 0
+            while i < body.length:
+                let c = body[i]
+                i++
+                let cx = c % W
+                let cy = c / W
+                for(3) dy: for(3) dx:
+                    let x = cx + dx - 1
+                    let y = cy + dy - 1
+                    if x >= 0 and y >= 0 and x < W and y < H:
+                        let m = y * W + x
+                        if wet[m] and comp[m] < 0:
+                            comp[m] = k
+                            body.push(m)
+            // (it comes in at the end highest and furthest right on the screen, and runs down and off to the left)
+            var seed = -1
+            var seed_d = 0.0
+            for(body) c:
+                let cx = c % W
+                let cy = c / W
+                if cx == 0 or cy == 0 or cx == W - 1 or cy == H - 1:
+                    let sp = iso(float(cx * 1000 + 500), float(cy * 1000 + 500))
+                    let d = sp.y - sp.x
+                    if seed < 0 or d < seed_d:
+                        seed = c
+                        seed_d = d
+            if seed >= 0:
+                let dist = map(n): -1.0
+                dist[seed] = 0.0
+                let q = [ seed ]
+                var j = 0
+                while j < q.length:
+                    let c = q[j]
+                    j++
+                    let cx = c % W
+                    let cy = c / W
+                    for(3) dy: for(3) dx:
+                        let x = cx + dx - 1
+                        let y = cy + dy - 1
+                        if x >= 0 and y >= 0 and x < W and y < H:
+                            let m = y * W + x
+                            if comp[m] == k and dist[m] < 0.0:
+                                dist[m] = dist[c] + (if dx != 1 and dy != 1: 1.41 else: 1.0)
+                                q.push(m)
+                // downstream: the way the distance grows, over the tiles two either side (so a bend turns smoothly)
+                for(body) c:
+                    let cx = c % W
+                    let cy = c / W
+                    var g = float2_0
+                    for(5) dy: for(5) dx:
+                        let x = cx + dx - 2
+                        let y = cy + dy - 2
+                        if x >= 0 and y >= 0 and x < W and y < H and (dx != 2 or dy != 2):
+                            let m = y * W + x
+                            if comp[m] == k:
+                                let o = float2 { float(dx - 2), float(dy - 2) }
+                                g += o * ((dist[m] - dist[c]) / dot(o, o))
+                    let l = magnitude(g)
+                    if l > 0.0001: flow[c] = g / l
+            k++
+    return flow
+
 // The masks (TerrainView.build): K samples a tile, each the weight of its terrain's channel, box
 // blurred five times, as bytes.
 def build_masks():
@@ -510,11 +618,15 @@ def build_masks():
     let mask_w = map(ground_looks) l: look_weight(l, "mask_weight")
     let under_ch = map(ground_looks) l: look_channel(l, "under", UNDER_NAMES)
     let under_w = map(ground_looks) l: look_weight(l, "under_weight")
+    let flow = water_flow(map(W * H) c: mask_ch[terrain[c]] == 0)
     for(h) y:
         for(w) x:
-            let t = terrain[(y / MASK_K) * W + x / MASK_K]
+            let c = (y / MASK_K) * W + x / MASK_K
+            let t = terrain[c]
             if mask_ch[t] >= 0: a[(y * w + x) * MASK_CH + mask_ch[t]] = mask_w[t]
             if under_ch[t] >= 0: a[(y * w + x) * MASK_CH + 4 + under_ch[t]] = under_w[t]
+            a[(y * w + x) * MASK_CH + 7] = flow[c].x
+            a[(y * w + x) * MASK_CH + 8] = flow[c].y
     let b = map(w * h * MASK_CH): 0.0
     for(5):
         for(h) y:
@@ -531,6 +643,7 @@ def build_masks():
     def texel(k:int, c:int) -> float4: return float4 { byte_of(a[k * MASK_CH + c]), byte_of(a[k * MASK_CH + c + 1]), byte_of(a[k * MASK_CH + c + 2]), byte_of(a[k * MASK_CH + c + 3]) }
     mask_tex = gl.create_texture(map(h) y: map(w) x: texel(y * w + x, 0), texture_format_clamp | texture_format_nomipmap)
     prop_tex = gl.create_texture(map(h) y: map(w) x: float4 { byte_of(a[(y * w + x) * MASK_CH + 4]), byte_of(a[(y * w + x) * MASK_CH + 5]), byte_of(a[(y * w + x) * MASK_CH + 6]), 0.0 }, texture_format_clamp | texture_format_nomipmap)
+    flow_tex = gl.create_texture(map(h) y: map(w) x: float4 { byte_of(a[(y * w + x) * MASK_CH + 7] * 0.5 + 0.5), byte_of(a[(y * w + x) * MASK_CH + 8] * 0.5 + 0.5), 0.0, 0.0 }, texture_format_clamp | texture_format_nomipmap)
     ground_stale = true
     if not paths_tex:  // (until the paths are painted: game/paths.lobster)
         let zero = map(4): map(4): float4_0
@@ -928,6 +1041,7 @@ def draw_terrain_mesh(m:resource<mesh>, art_px:float):
     gl.set_mesh_texture(m, 0, 4, ground_atlas())
     gl.set_mesh_texture(m, 0, 5, assert prop_tex)
     gl.set_mesh_texture(m, 0, 6, ground_atlas_next or ground_atlas())
+    gl.set_mesh_texture(m, 0, 7, assert flow_tex)
     gl.render_mesh(m)
 
 def draw_occluder(o:Occluder, art_px:float):
@@ -966,6 +1080,7 @@ def draw_ground(art_px:float):
     gl.set_mesh_texture(gq, 0, 4, ground_atlas())
     gl.set_mesh_texture(gq, 0, 5, assert prop_tex)
     gl.set_mesh_texture(gq, 0, 6, ground_atlas_next or ground_atlas())
+    gl.set_mesh_texture(gq, 0, 7, assert flow_tex)
     gl.render_mesh(gq)
 
 // The ground's heights for the low fog (view/atmosphere's atmo_low_begin), placed as draw_ground_at places the ground:
@@ -992,7 +1107,9 @@ def draw_occluder_heights(o:Occluder):
     gl.render_mesh(o.tops)
 
 // The time the terrain shader sees: in steps, so the water moves only when the still ground is redrawn.
-def ground_step() -> float: return floor(gl.time() * GROUND_HZ) / GROUND_HZ
+def ground_step() -> float:
+    let t = if ground_clock >= 0.0: ground_clock else: gl.time()
+    return floor(t * GROUND_HZ) / GROUND_HZ
 
 // The ground and hills under everything, as they lie in the world's transform.
 def draw_ground_at(fs:float2, cam_px:float2, zoom:float, art_px:float):
